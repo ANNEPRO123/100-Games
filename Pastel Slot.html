@@ -1,0 +1,844 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pastel Twist Slots 🎀✨</title>
+  <style>
+    :root {
+      --bg-a: #fff6fa;
+      --bg-b: #eefaf6;
+      --cabinet: #fff9fc;
+      --cabinet-trim: #f3d5ea;
+      --gold-pastel: #f7d58b;
+      --gold-shadow: #d9a959;
+      --ink: #463752;
+      --muted: #8b7a99;
+      --pink: #ff8fab;
+      --pink-deep: #fb6f92;
+      --mint: #80ed99;
+      --mint-deep: #2ec4b6;
+      --lavender: #e4d4f8;
+      --alert: #ff4d6d;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 12% 14%, #ffe5ec 0%, transparent 36%),
+        radial-gradient(circle at 88% 16%, #dffaf2 0%, transparent 38%),
+        radial-gradient(circle at 80% 90%, #fff3b0 0%, transparent 35%),
+        linear-gradient(180deg, var(--bg-a), var(--bg-b));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .cabinet {
+      width: 100%;
+      max-width: 780px;
+      background: linear-gradient(180deg, #ffffff 0%, var(--cabinet) 100%);
+      border: 4px solid var(--cabinet-trim);
+      border-radius: 36px;
+      padding: 20px 22px 22px;
+      box-shadow:
+        0 20px 44px rgba(139, 104, 158, 0.2),
+        inset 0 2px 0 rgba(255, 255, 255, 0.9),
+        inset 0 -6px 16px rgba(235, 204, 232, 0.45);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .marquee {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 6px 8px;
+    }
+
+    .title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .badge-twist {
+      background: linear-gradient(135deg, #ffd6e7, #e4d4f8);
+      border: 2px solid #f2c6e1;
+      color: #5a3e6e;
+      font-size: 0.72rem;
+      font-weight: 900;
+      letter-spacing: 0.8px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      text-transform: uppercase;
+    }
+
+    .game-name {
+      font-size: 1.32rem;
+      font-weight: 900;
+      letter-spacing: -0.2px;
+    }
+
+    .lamps {
+      display: flex;
+      gap: 7px;
+      align-items: center;
+    }
+
+    .lamp {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #ffe5ec;
+      border: 1.5px solid #f5bed0;
+      transition: transform 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .lamp.on {
+      background: #ff8fab;
+      box-shadow: 0 0 8px rgba(255, 143, 171, 0.85);
+      transform: scale(1.15);
+    }
+
+    .lamp.mint.on {
+      background: #2ec4b6;
+      border-color: #80ed99;
+      box-shadow: 0 0 8px rgba(46, 196, 182, 0.85);
+    }
+
+    .meters {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    @media (max-width: 560px) {
+      .meters {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .meter {
+      background: #fff8fc;
+      border: 2.5px solid #eedcf7;
+      border-radius: 20px;
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: inset 0 2px 6px rgba(145, 112, 168, 0.08);
+    }
+
+    .meter-lbl {
+      font-size: 0.74rem;
+      font-weight: 900;
+      color: var(--muted);
+      letter-spacing: 0.5px;
+    }
+
+    .meter-val {
+      font-size: 1.15rem;
+      font-weight: 900;
+    }
+
+    .meter-val.win-highlight {
+      color: #16796e;
+    }
+
+    .window-frame {
+      position: relative;
+      background: linear-gradient(180deg, #f3e8ff 0%, #fff6fa 50%, #e9fbf6 100%);
+      border: 4px solid var(--gold-pastel);
+      border-radius: 26px;
+      padding: 14px;
+      box-shadow:
+        inset 0 0 0 3px rgba(255, 255, 255, 0.85),
+        0 10px 22px rgba(217, 169, 89, 0.22);
+      overflow: hidden;
+    }
+
+    .reels-grid {
+      position: relative;
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 8px;
+      z-index: 2;
+    }
+
+    @media (max-width: 520px) {
+      .reels-grid {
+        gap: 5px;
+      }
+    }
+
+    .reel-col {
+      background: linear-gradient(180deg, #e9e2f5 0%, #ffffff 18%, #ffffff 82%, #e9e2f5 100%);
+      border: 2px solid #e4d5f5;
+      border-radius: 18px;
+      height: 246px;
+      overflow: hidden;
+      position: relative;
+      box-shadow: inset 0 10px 18px rgba(71, 57, 82, 0.09), inset 0 -10px 18px rgba(71, 57, 82, 0.09);
+    }
+
+    @media (max-width: 520px) {
+      .reel-col {
+        height: 204px;
+        border-radius: 14px;
+      }
+    }
+
+    .reel-strip {
+      position: relative;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      transition: transform 0.36s cubic-bezier(0.18, 0.89, 0.32, 1.12);
+    }
+
+    .reel-strip.spinning {
+      transition: none;
+    }
+
+    .cell {
+      width: 100%;
+      height: 82px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 2.55rem;
+      position: relative;
+    }
+
+    @media (max-width: 520px) {
+      .cell {
+        height: 68px;
+        font-size: 2rem;
+      }
+    }
+
+    .cell.pay-hit {
+      background: radial-gradient(circle, rgba(184, 242, 230, 0.65) 0%, rgba(255, 200, 221, 0.35) 75%, transparent 100%);
+      animation: popSymbol 0.45s ease;
+    }
+
+    @keyframes popSymbol {
+      0% { transform: scale(0.92); }
+      55% { transform: scale(1.16); }
+      100% { transform: scale(1); }
+    }
+
+    /* Líneas de pago decorativas sutiles sobre el centro */
+    .payline-guide {
+      position: absolute;
+      left: 14px;
+      right: 14px;
+      top: 50%;
+      height: 3px;
+      transform: translateY(-50%);
+      background: linear-gradient(90deg, rgba(255, 143, 171, 0.35), rgba(46, 196, 182, 0.55), rgba(255, 143, 171, 0.35));
+      border-radius: 999px;
+      pointer-events: none;
+      z-index: 3;
+    }
+
+    .status-bar {
+      min-height: 44px;
+      background: #fffdfd;
+      border: 2px solid #f0e2f8;
+      border-radius: 18px;
+      padding: 8px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 0.9rem;
+      font-weight: 800;
+      color: var(--muted);
+    }
+
+    .status-bar.win {
+      color: #166c62;
+      background: #ebfbf6;
+      border-color: #9ae8d9;
+    }
+
+    .status-bar.lose {
+      color: #9e2a45;
+      background: #fff1f4;
+      border-color: #ffc4d1;
+    }
+
+    .console-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      background: #faf3ff;
+      border: 2px solid #ebd9f7;
+      border-radius: 24px;
+      padding: 10px 14px;
+    }
+
+    .bet-selector {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .bet-pill-label {
+      font-size: 0.76rem;
+      font-weight: 900;
+      color: var(--muted);
+      margin-right: 2px;
+    }
+
+    .bet-btn {
+      border: 2px solid transparent;
+      background: #ffffff;
+      color: var(--ink);
+      font-family: inherit;
+      font-weight: 900;
+      font-size: 0.85rem;
+      padding: 7px 12px;
+      border-radius: 14px;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+
+    .bet-btn.active {
+      background: linear-gradient(135deg, #ffafd2, #ff8fab);
+      color: #fff;
+      box-shadow: 0 4px 10px rgba(255, 143, 171, 0.35);
+    }
+
+    .actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .btn-turbo {
+      border: 2px solid #e4d2f5;
+      background: #fff;
+      color: var(--ink);
+      font-family: inherit;
+      font-weight: 900;
+      font-size: 0.84rem;
+      padding: 10px 13px;
+      border-radius: 16px;
+      cursor: pointer;
+    }
+
+    .btn-turbo.active {
+      background: #fff3b0;
+      border-color: #f4c98b;
+      color: #5c4018;
+    }
+
+    .btn-auto {
+      border: 2px solid #9be8d9;
+      background: #effcf8;
+      color: #17665c;
+      font-family: inherit;
+      font-weight: 900;
+      font-size: 0.84rem;
+      padding: 10px 14px;
+      border-radius: 16px;
+      cursor: pointer;
+    }
+
+    .btn-auto.active {
+      background: linear-gradient(135deg, #b8f2e6, #2ec4b6);
+      color: #fff;
+      border-color: #2ec4b6;
+      box-shadow: 0 4px 12px rgba(46, 196, 182, 0.35);
+    }
+
+    .btn-spin {
+      border: none;
+      background: linear-gradient(180deg, #ff9ebb 0%, #ff6b9d 100%);
+      color: #fff;
+      font-family: inherit;
+      font-weight: 900;
+      font-size: 1rem;
+      letter-spacing: 0.5px;
+      padding: 12px 26px;
+      border-radius: 18px;
+      cursor: pointer;
+      box-shadow:
+        0 6px 0 #d94c7d,
+        0 10px 20px rgba(255, 107, 157, 0.35);
+      transition: transform 0.1s ease, box-shadow 0.1s ease;
+    }
+
+    .btn-spin:hover:not(:disabled) {
+      transform: translateY(-1px);
+    }
+
+    .btn-spin:active:not(:disabled) {
+      transform: translateY(4px);
+      box-shadow:
+        0 2px 0 #d94c7d,
+        0 4px 10px rgba(255, 107, 157, 0.25);
+    }
+
+    .btn-spin:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .footer-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 0.78rem;
+      font-weight: 800;
+      color: var(--muted);
+      padding: 0 6px;
+    }
+
+    .btn-topup {
+      border: none;
+      background: linear-gradient(135deg, #fff3b0, #ffd6a5);
+      color: #5b3f16;
+      font-family: inherit;
+      font-weight: 900;
+      font-size: 0.78rem;
+      padding: 6px 12px;
+      border-radius: 12px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <section class="cabinet">
+    <div class="marquee">
+      <div class="title-wrap">
+        <span class="game-name">🍓 Pastel Twist Slots</span>
+        <span class="badge-twist">5 Rodillos · 3 Filas</span>
+      </div>
+      <div class="lamps" id="lamps">
+        <span class="lamp on"></span>
+        <span class="lamp mint on"></span>
+        <span class="lamp on"></span>
+        <span class="lamp mint on"></span>
+        <span class="lamp on"></span>
+      </div>
+    </div>
+
+    <div class="meters">
+      <div class="meter">
+        <span class="meter-lbl">SALDO</span>
+        <span class="meter-val" id="balanceVal">1,000</span>
+      </div>
+      <div class="meter">
+        <span class="meter-lbl">APUESTA</span>
+        <span class="meter-val" id="betVal">20</span>
+      </div>
+      <div class="meter">
+        <span class="meter-lbl">GANANCIA</span>
+        <span class="meter-val" id="winVal">0</span>
+      </div>
+    </div>
+
+    <div class="window-frame">
+      <div class="payline-guide"></div>
+      <div class="reels-grid" id="reelsGrid"></div>
+    </div>
+
+    <div class="status-bar" id="statusBar">
+      <span id="statusText">Alinea 3, 4 o 5 simbolos iguales en una linea de pago para ganar.</span>
+      <span id="linesInfo">5 Lineas activas</span>
+    </div>
+
+    <div class="console-bar">
+      <div class="bet-selector" id="betSelector">
+        <span class="bet-pill-label">APUESTA:</span>
+        <button class="bet-btn" data-bet="10">10</button>
+        <button class="bet-btn active" data-bet="20">20</button>
+        <button class="bet-btn" data-bet="50">50</button>
+        <button class="bet-btn" data-bet="100">100</button>
+      </div>
+
+      <div class="actions">
+        <button class="btn-turbo" id="turboBtn">⚡ Turbo: OFF</button>
+        <button class="btn-auto" id="autoBtn">🔁 Auto: OFF</button>
+        <button class="btn-spin" id="spinBtn">GIRAR</button>
+      </div>
+    </div>
+
+    <div class="footer-strip">
+      <span>🎀 = Comodin (sustituye cualquier simbolo) · 🍓🍒🍑🧸🍰🌸💫</span>
+      <button class="btn-topup" id="topupBtn">+500 fichas</button>
+    </div>
+  </section>
+
+  <script>
+    const SYMBOLS = ["🎀", "🍓", "🍒", "🍑", "🧸", "🍰", "🌸", "💫"];
+    const WILD = "🎀";
+    const COLS = 5;
+    const ROWS = 3;
+    const STRIP_REPEAT = 14;
+    const INITIAL_BALANCE = 1000;
+
+    // 5 líneas de pago clásicas sobre matriz [fila 0..2][columna 0..4]
+    const PAYLINES = [
+      [[1, 0], [1, 1], [1, 2], [1, 3], [1, 4]], // Centro
+      [[0, 0], [0, 1], [0, 2], [0, 3], [0, 4]], // Arriba
+      [[2, 0], [2, 1], [2, 2], [2, 3], [2, 4]], // Abajo
+      [[0, 0], [1, 1], [2, 2], [1, 3], [0, 4]], // V suave
+      [[2, 0], [1, 1], [0, 2], [1, 3], [2, 4]]  // V invertida
+    ];
+
+    const PAYOUT_MULT = {
+      "💫": { 3: 3, 4: 8, 5: 25 },
+      "🍰": { 3: 2.5, 4: 6, 5: 18 },
+      "🧸": { 3: 2, 4: 5, 5: 15 },
+      "🍑": { 3: 1.5, 4: 4, 5: 12 },
+      "🍒": { 3: 1.5, 4: 3.5, 5: 10 },
+      "🍓": { 3: 1.5, 4: 3.5, 5: 10 },
+      "🌸": { 3: 1.2, 4: 3, 5: 8 },
+      "🎀": { 3: 4, 4: 12, 5: 40 }
+    };
+
+    const el = {
+      reelsGrid: document.getElementById("reelsGrid"),
+      balanceVal: document.getElementById("balanceVal"),
+      betVal: document.getElementById("betVal"),
+      winVal: document.getElementById("winVal"),
+      statusBar: document.getElementById("statusBar"),
+      statusText: document.getElementById("statusText"),
+      betSelector: document.getElementById("betSelector"),
+      turboBtn: document.getElementById("turboBtn"),
+      autoBtn: document.getElementById("autoBtn"),
+      spinBtn: document.getElementById("spinBtn"),
+      topupBtn: document.getElementById("topupBtn"),
+      lamps: Array.from(document.querySelectorAll("#lamps .lamp"))
+    };
+
+    let balance = Number(localStorage.getItem("pastel_twist_balance") ?? INITIAL_BALANCE);
+    let bet = 20;
+    let isSpinning = false;
+    let turbo = false;
+    let autoPlay = false;
+    let autoTimeout = null;
+    let lampTimer = null;
+
+    const strips = [];
+    let currentMatrix = [
+      ["🍓", "🌸", "🎀", "🍑", "🍒"],
+      ["🍒", "🧸", "🍰", "🌸", "🍓"],
+      ["🍑", "🍓", "🌸", "🧸", "💫"]
+    ];
+
+    function getCellHeight() {
+      return window.innerWidth <= 520 ? 68 : 82;
+    }
+
+    function pickWeighted() {
+      const weights = [0.09, 0.15, 0.15, 0.14, 0.13, 0.12, 0.12, 0.09];
+      let r = Math.random();
+      for (let i = 0; i < SYMBOLS.length; i++) {
+        r -= weights[i];
+        if (r <= 0) return SYMBOLS[i];
+      }
+      return SYMBOLS[1];
+    }
+
+    function buildReelsDOM() {
+      el.reelsGrid.innerHTML = "";
+      strips.length = 0;
+
+      for (let c = 0; c < COLS; c++) {
+        const col = document.createElement("div");
+        col.className = "reel-col";
+
+        const strip = document.createElement("div");
+        strip.className = "reel-strip";
+
+        const totalCells = STRIP_REPEAT * SYMBOLS.length;
+        for (let i = 0; i < totalCells; i++) {
+          const sym = SYMBOLS[i % SYMBOLS.length];
+          const cell = document.createElement("div");
+          cell.className = "cell";
+          cell.dataset.row = String(i % ROWS);
+          cell.textContent = sym;
+          strip.appendChild(cell);
+        }
+
+        col.appendChild(strip);
+        el.reelsGrid.appendChild(col);
+        strips.push(strip);
+      }
+
+      positionReelsToMatrix(currentMatrix);
+    }
+
+    function positionReelsToMatrix(matrix) {
+      const cellH = getCellHeight();
+      const anchorBlock = Math.floor(STRIP_REPEAT / 2) * SYMBOLS.length;
+
+      for (let c = 0; c < COLS; c++) {
+        const topSym = matrix[0][c];
+        const idx = SYMBOLS.indexOf(topSym);
+        const targetIndex = anchorBlock + (idx >= 0 ? idx : 0);
+        strips[c].classList.remove("spinning");
+        strips[c].style.transition = "none";
+        strips[c].style.transform = `translateY(${-targetIndex * cellH}px)`;
+      }
+    }
+
+    function updateMeters(lastWin = 0) {
+      el.balanceVal.textContent = balance.toLocaleString("es-ES");
+      el.betVal.textContent = bet.toLocaleString("es-ES");
+      el.winVal.textContent = lastWin.toLocaleString("es-ES");
+      el.winVal.classList.toggle("win-highlight", lastWin > 0);
+      localStorage.setItem("pastel_twist_balance", String(balance));
+    }
+
+    function setStatus(msg, mode = "") {
+      el.statusText.textContent = msg;
+      el.statusBar.className = "status-bar" + (mode ? ` ${mode}` : "");
+    }
+
+    function clearHighlights() {
+      document.querySelectorAll(".cell.pay-hit").forEach(cell => cell.classList.remove("pay-hit"));
+    }
+
+    function highlightCoords(coordsSet) {
+      coordsSet.forEach(key => {
+        const [r, c] = key.split(",").map(Number);
+        const strip = strips[c];
+        if (!strip) return;
+        const cells = Array.from(strip.children);
+        const visibleCells = cells.filter(cell => {
+          const rect = cell.getBoundingClientRect();
+          const parentRect = strip.parentElement.getBoundingClientRect();
+          return rect.top >= parentRect.top - 10 && rect.bottom <= parentRect.bottom + 10;
+        });
+        if (visibleCells[r]) {
+          visibleCells[r].classList.add("pay-hit");
+        }
+      });
+    }
+
+    function evaluateMatrix(matrix) {
+      clearHighlights();
+      const lineBet = bet / PAYLINES.length;
+      let totalWin = 0;
+      const winningCoords = new Set();
+      const winDescriptions = [];
+
+      PAYLINES.forEach((line, lineIdx) => {
+        const lineSyms = line.map(([r, c]) => matrix[r][c]);
+        let baseSym = lineSyms.find(s => s !== WILD) || WILD;
+        let runCount = 0;
+
+        for (let i = 0; i < lineSyms.length; i++) {
+          const sym = lineSyms[i];
+          if (sym === baseSym || sym === WILD) {
+            runCount += 1;
+          } else {
+            break;
+          }
+        }
+
+        if (runCount >= 3) {
+          const table = PAYOUT_MULT[baseSym] || PAYOUT_MULT["🍓"];
+          const mult = table[runCount] || 1;
+          const payout = Math.round(lineBet * mult);
+          if (payout > 0) {
+            totalWin += payout;
+            winDescriptions.push(`L${lineIdx + 1}: ${runCount}×${baseSym} (+${payout})`);
+            for (let i = 0; i < runCount; i++) {
+              const [r, c] = line[i];
+              winningCoords.add(`${r},${c}`);
+            }
+          }
+        }
+      });
+
+      if (totalWin > 0) {
+        highlightCoords(winningCoords);
+        balance += totalWin;
+        updateMeters(totalWin);
+        setStatus(`¡Premio de +${totalWin} fichas! · ${winDescriptions.join(" · ")}`, "win");
+      } else {
+        updateMeters(0);
+        setStatus("Sin premio en esta tirada. ¡Sigue probando!", "lose");
+      }
+    }
+
+    function pulseLamps(active) {
+      if (lampTimer) {
+        clearInterval(lampTimer);
+        lampTimer = null;
+      }
+      if (!active) {
+        el.lamps.forEach((l, i) => l.classList.toggle("on", i % 2 === 0));
+        return;
+      }
+      let step = 0;
+      lampTimer = setInterval(() => {
+        step += 1;
+        el.lamps.forEach((l, i) => l.classList.toggle("on", (i + step) % 2 === 0));
+      }, 130);
+    }
+
+    function stopAutoPlay() {
+      autoPlay = false;
+      el.autoBtn.textContent = "🔁 Auto: OFF";
+      el.autoBtn.classList.remove("active");
+      if (autoTimeout) {
+        clearTimeout(autoTimeout);
+        autoTimeout = null;
+      }
+    }
+
+    function spin() {
+      if (isSpinning) return;
+      if (balance < bet) {
+        stopAutoPlay();
+        setStatus(`Saldo insuficiente para apostar ${bet}. Pulsa "+500 fichas" o baja la apuesta.`, "lose");
+        return;
+      }
+
+      isSpinning = true;
+      el.spinBtn.disabled = true;
+      clearHighlights();
+
+      balance -= bet;
+      updateMeters(0);
+      setStatus("Girando rodillos...");
+      pulseLamps(true);
+
+      // Generar matriz final [3 filas][5 columnas]
+      const nextMatrix = Array.from({ length: ROWS }, () => Array(COLS).fill(""));
+      for (let c = 0; c < COLS; c++) {
+        for (let r = 0; r < ROWS; r++) {
+          nextMatrix[r][c] = pickWeighted();
+        }
+      }
+
+      const cellH = getCellHeight();
+      const baseSpins = turbo ? 2 : 5;
+      const stopStagger = turbo ? 110 : 210;
+      const baseDuration = turbo ? 260 : 520;
+
+      for (let c = 0; c < COLS; c++) {
+        const strip = strips[c];
+        const cells = Array.from(strip.children);
+        const anchorBlock = Math.floor(STRIP_REPEAT / 2) * SYMBOLS.length;
+        const targetBlock = Math.min(
+          STRIP_REPEAT - 3,
+          Math.floor(STRIP_REPEAT / 2) + baseSpins
+        ) * SYMBOLS.length;
+
+        // Colocar los 3 símbolos finales en las celdas visibles de destino
+        for (let r = 0; r < ROWS; r++) {
+          if (cells[targetBlock + r]) {
+            cells[targetBlock + r].textContent = nextMatrix[r][c];
+          }
+        }
+
+        // Arrancar desde el bloque ancla
+        strip.style.transition = "none";
+        strip.style.transform = `translateY(${-anchorBlock * cellH}px)`;
+
+        // Forzar reflow y animar hacia targetBlock
+        void strip.offsetHeight;
+        const duration = baseDuration + c * stopStagger;
+        strip.style.transition = `transform ${duration}ms cubic-bezier(0.14, 0.85, 0.28, 1.05)`;
+        strip.style.transform = `translateY(${-targetBlock * cellH}px)`;
+
+        if (c === COLS - 1) {
+          setTimeout(() => {
+            currentMatrix = nextMatrix;
+            buildReelsDOM();
+            isSpinning = false;
+            el.spinBtn.disabled = false;
+            pulseLamps(false);
+            evaluateMatrix(currentMatrix);
+
+            if (autoPlay) {
+              if (balance >= bet) {
+                autoTimeout = setTimeout(spin, turbo ? 260 : 620);
+              } else {
+                stopAutoPlay();
+                setStatus("Auto detenido: te quedaste sin fichas para la apuesta actual.", "lose");
+              }
+            }
+          }, duration + 60);
+        }
+      }
+    }
+
+    el.spinBtn.addEventListener("click", spin);
+
+    el.turboBtn.addEventListener("click", () => {
+      turbo = !turbo;
+      el.turboBtn.textContent = turbo ? "⚡ Turbo: ON" : "⚡ Turbo: OFF";
+      el.turboBtn.classList.toggle("active", turbo);
+    });
+
+    el.autoBtn.addEventListener("click", () => {
+      if (autoPlay) {
+        stopAutoPlay();
+        setStatus("Modo automatico desactivado.");
+      } else {
+        autoPlay = true;
+        el.autoBtn.textContent = "🔁 Auto: ON";
+        el.autoBtn.classList.add("active");
+        if (!isSpinning) {
+          spin();
+        }
+      }
+    });
+
+    el.betSelector.addEventListener("click", (e) => {
+      const btn = e.target.closest(".bet-btn");
+      if (!btn || isSpinning) return;
+      bet = Number(btn.dataset.bet);
+      document.querySelectorAll(".bet-btn").forEach(b => b.classList.toggle("active", b === btn));
+      updateMeters(0);
+      setStatus(`Apuesta ajustada a ${bet} fichas.`);
+    });
+
+    el.topupBtn.addEventListener("click", () => {
+      balance += 500;
+      updateMeters(0);
+      setStatus("¡Agregaste +500 fichas cute a tu saldo! 🍓", "win");
+    });
+
+    window.addEventListener("resize", () => {
+      if (!isSpinning) {
+        buildReelsDOM();
+      }
+    });
+
+    buildReelsDOM();
+    updateMeters(0);
+  </script>
+</body>
+</html>

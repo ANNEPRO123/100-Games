@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UNO</title>
+  <style>
+    :root {
+      --bg: #07141e;
+      --table: #0d2638;
+      --panel: #12334a;
+      --border: #23587d;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --red: #ef4444;
+      --yellow: #eab308;
+      --green: #22c55e;
+      --blue: #3b82f6;
+      --wild: #1e293b;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      user-select: none;
+    }
+
+    body {
+      background: radial-gradient(circle at top, #153e5c 0%, var(--bg) 75%);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 14px;
+      gap: 12px;
+    }
+
+    header {
+      width: 100%;
+      max-width: 920px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    header h1 {
+      font-size: 1.45rem;
+      letter-spacing: 0.06em;
+    }
+
+    .top-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.85rem;
+      font-weight: 800;
+    }
+
+    .pill {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 13px;
+    }
+
+    button.btn {
+      background: #1b4b6b;
+      color: var(--text);
+      border: 1px solid #357ca8;
+      border-radius: 8px;
+      padding: 7px 14px;
+      font-size: 0.82rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    button.btn:hover:not(:disabled) {
+      background: #236087;
+    }
+
+    button.btn.uno-btn {
+      background: #dc2626;
+      border-color: #fca5a5;
+      color: #ffffff;
+    }
+
+    button.btn.uno-btn.urgent {
+      animation: pulse 0.7s infinite alternate;
+    }
+
+    @keyframes pulse {
+      from { transform: scale(1); box-shadow: 0 0 0 0 rgba(248, 113, 113, 0.7); }
+      to { transform: scale(1.06); box-shadow: 0 0 14px 3px rgba(248, 113, 113, 0.55); }
+    }
+
+    .board-card {
+      width: 100%;
+      max-width: 920px;
+      background: var(--table);
+      border: 2px solid var(--border);
+      border-radius: 18px;
+      padding: 12px;
+      box-shadow: 0 24px 55px rgba(0, 0, 0, 0.55);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .status-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 4px 8px;
+      font-size: 0.88rem;
+      font-weight: 800;
+      color: #e0f2fe;
+    }
+
+    .canvas-wrap {
+      position: relative;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 2px solid #1e4b6b;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      background: #0a1f2e;
+      cursor: pointer;
+      touch-action: none;
+    }
+
+    .color-picker-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(7, 20, 30, 0.78);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 20;
+    }
+
+    .color-picker-overlay.show {
+      display: flex;
+    }
+
+    .picker-box {
+      background: var(--panel);
+      border: 2px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.6);
+    }
+
+    .color-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    .c-choice {
+      width: 96px;
+      height: 52px;
+      border: 2px solid rgba(255, 255, 255, 0.45);
+      border-radius: 10px;
+      color: #ffffff;
+      font-weight: 900;
+      font-size: 0.9rem;
+      cursor: pointer;
+    }
+
+    .c-choice:hover {
+      transform: scale(1.04);
+      border-color: #ffffff;
+    }
+
+    .hint {
+      font-size: 0.78rem;
+      color: var(--muted);
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>🃏 UNO</h1>
+    <div class="top-bar">
+      <span class="pill">Tú: <strong id="playerWins">0</strong> · IA: <strong id="aiWins">0</strong></span>
+      <button id="unoBtn" class="btn uno-btn">¡UNO!</button>
+      <button id="newRoundBtn" class="btn">🔄 Nueva ronda</button>
+    </div>
+  </header>
+
+  <main class="board-card">
+    <div class="status-row">
+      <span id="turnInfo">Turno de la IA...</span>
+      <span id="activeColorBadge">Color activo: —</span>
+      <span id="aiCardsCount">Cartas IA: 7</span>
+    </div>
+
+    <div class="canvas-wrap">
+      <canvas id="unoCanvas" width="880" height="500"></canvas>
+    </div>
+
+    <div class="hint">
+      Haz clic en una carta válida de tu mano para jugar o en el mazo izquierdo para robar · Pulsa ¡UNO! al quedarte con 1 carta
+    </div>
+  </main>
+
+  <div id="colorPickerModal" class="color-picker-overlay">
+    <div class="picker-box">
+      <h3>Elige el nuevo color</h3>
+      <div class="color-grid">
+        <button class="c-choice" data-color="red" style="background:#ef4444;">ROJO</button>
+        <button class="c-choice" data-color="yellow" style="background:#eab308;color:#111827;">AMARILLO</button>
+        <button class="c-choice" data-color="green" style="background:#22c55e;">VERDE</button>
+        <button class="c-choice" data-color="blue" style="background:#3b82f6;">AZUL</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("unoCanvas");
+    const ctx = canvas.getContext("2d");
+
+    const playerWinsEl = document.getElementById("playerWins");
+    const aiWinsEl = document.getElementById("aiWins");
+    const unoBtn = document.getElementById("unoBtn");
+    const newRoundBtn = document.getElementById("newRoundBtn");
+    const turnInfoEl = document.getElementById("turnInfo");
+    const activeColorBadgeEl = document.getElementById("activeColorBadge");
+    const aiCardsCountEl = document.getElementById("aiCardsCount");
+    const colorPickerModal = document.getElementById("colorPickerModal");
+
+    const COLORS = ["red", "yellow", "green", "blue"];
+    const COLOR_HEX = {
+      red: "#ef4444",
+      yellow: "#eab308",
+      green: "#22c55e",
+      blue: "#3b82f6",
+      wild: "#1e293b"
+    };
+    const COLOR_LABEL = {
+      red: "Rojo",
+      yellow: "Amarillo",
+      green: "Verde",
+      blue: "Azul"
+    };
+
+    const CARD_W = 68;
+    const CARD_H = 102;
+    const DECK_RECT = { x: 250, y: 190, w: CARD_W, h: CARD_H };
+    const DISCARD_RECT = { x: 460, y: 190, w: CARD_W, h: CARD_H };
+
+    let deck = [];
+    let discardPile = [];
+    let playerHand = [];
+    let aiHand = [];
+    let activeColor = "red";
+    let turn = "player"; // "player" | "ai"
+    let roundOver = false;
+    let roundWinner = null;
+    let playerSaidUno = false;
+    let pendingWildCard = null;
+    let playerWins = 0;
+    let aiWins = 0;
+    let aiTimer = 0;
+    let handRects = [];
+
+    function buildDeck() {
+      const d = [];
+      for (const color of COLORS) {
+        d.push({ color, value: "0", kind: "number" });
+        const vals = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "skip", "reverse", "+2"];
+        for (const v of vals) {
+          const kind = v === "+2" ? "draw2" : (v === "skip" || v === "reverse" ? "action" : "number");
+          d.push({ color, value: v, kind });
+          d.push({ color, value: v, kind });
+        }
+      }
+      for (let i = 0; i < 4; i++) {
+        d.push({ color: "wild", value: "WILD", kind: "wild" });
+        d.push({ color: "wild", value: "+4", kind: "wild4" });
+      }
+      for (let i = d.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [d[i], d[j]] = [d[j], d[i]];
+      }
+      return d;
+    }
+
+    function recycleDiscardIfNeeded() {
+      if (deck.length > 0) return;
+      if (discardPile.length <= 1) return;
+      const top = discardPile.pop();
+      const rest = discardPile.splice(0);
+      for (let i = rest.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [rest[i], rest[j]] = [rest[j], rest[i]];
+      }
+      deck = rest;
+      discardPile.push(top);
+    }
+
+    function drawCards(count) {
+      const taken = [];
+      for (let i = 0; i < count; i++) {
+        recycleDiscardIfNeeded();
+        if (deck.length === 0) break;
+        taken.push(deck.pop());
+      }
+      return taken;
+    }
+
+    function startRound() {
+      deck = buildDeck();
+      discardPile = [];
+      playerHand = drawCards(7);
+      aiHand = drawCards(7);
+
+      // Evitar que la carta inicial sea +4 o comodín complejo si es posible
+      let firstCard = drawCards(1)[0];
+      while (firstCard && firstCard.kind === "wild4" && deck.length > 0) {
+        deck.unshift(firstCard);
+        firstCard = drawCards(1)[0];
+      }
+      discardPile.push(firstCard || { color: "red", value: "5", kind: "number" });
+      activeColor = discardPile[0].color === "wild" ? COLORS[Math.floor(Math.random() * 4)] : discardPile[0].color;
+
+      turn = "player";
+      roundOver = false;
+      roundWinner = null;
+      playerSaidUno = false;
+      pendingWildCard = null;
+      aiTimer = 0.7;
+      updateUi();
+    }
+
+    function topDiscard() {
+      return discardPile[discardPile.length - 1];
+    }
+
+    function isPlayable(card) {
+      const top = topDiscard();
+      if (!card || !top) return false;
+      if (card.color === "wild") return true;
+      if (card.color === activeColor) return true;
+      if (card.value === top.value) return true;
+      return false;
+    }
+
+    function checkRoundWinner() {
+      if (playerHand.length === 0) {
+        roundOver = true;
+        roundWinner = "player";
+        playerWins++;
+        updateUi();
+        return true;
+      }
+      if (aiHand.length === 0) {
+        roundOver = true;
+        roundWinner = "ai";
+        aiWins++;
+        updateUi();
+        return true;
+      }
+      return false;
+    }
+
+    function applyCardEffects(card, actor, chosenColor) {
+      discardPile.push(card);
+      activeColor = card.color === "wild" ? (chosenColor || "red") : card.color;
+
+      const opponentHand = actor === "player" ? aiHand : playerHand;
+      const nextActor = actor === "player" ? "ai" : "player";
+
+      if (checkRoundWinner()) return;
+
+      if (card.value === "+2") {
+        opponentHand.push(...drawCards(2));
+        // En UNO 1v1, +2 o Saltar/Reversa otorga turno extra al lanzador
+        turn = actor;
+        turnInfoEl.textContent = actor === "player" ? "¡La IA roba 2! Tu turno de nuevo" : "¡Robas 2 cartas! Turno de la IA";
+      } else if (card.value === "+4") {
+        opponentHand.push(...drawCards(4));
+        turn = actor;
+        turnInfoEl.textContent = actor === "player" ? "¡La IA roba 4! Tu turno de nuevo" : "¡Robas 4 cartas! Turno de la IA";
+      } else if (card.value === "skip" || card.value === "reverse") {
+        turn = actor;
+        turnInfoEl.textContent = actor === "player" ? "¡Bloqueo! Juegas otra vez" : "¡Turno saltado! Juega la IA";
+      } else {
+        turn = nextActor;
+        turnInfoEl.textContent = turn === "player" ? "Tu turno" : "Turno de la IA...";
+      }
+
+      if (actor === "player" && playerHand.length === 1 && !playerSaidUno) {
+        // Penalización si no pulsó ¡UNO! al quedar con 1 carta
+        setTimeout(() => {
+          if (!roundOver && playerHand.length === 1 && !playerSaidUno) {
+            playerHand.push(...drawCards(2));
+            turnInfoEl.textContent = "¡Olvidaste pulsar ¡UNO! Robas 2 cartas de penalización.";
+            updateUi();
+          }
+        }, 1200);
+      }
+
+      if (playerHand.length > 1) {
+        playerSaidUno = false;
+      }
+
+      aiTimer = 0.85;
+      updateUi();
+    }
+
+    function chooseBestAiColor() {
+      const counts = { red: 0, yellow: 0, green: 0, blue: 0 };
+      for (const c of aiHand) {
+        if (counts[c.color] !== undefined) counts[c.color]++;
+      }
+      let best = "red";
+      let max = -1;
+      for (const col of COLORS) {
+        if (counts[col] > max) {
+          max = counts[col];
+          best = col;
+        }
+      }
+      return best;
+    }
+
+    function runAiTurn() {
+      if (roundOver || turn !== "ai") return;
+
+      const playableIndices = [];
+      aiHand.forEach((c, idx) => {
+        if (isPlayable(c)) playableIndices.push(idx);
+      });
+
+      if (playableIndices.length > 0) {
+        // Priorizar cartas de acción o color coincidente
+        playableIndices.sort((a, b) => {
+          const ca = aiHand[a];
+          const cb = aiHand[b];
+          const scoreA = ca.color === "wild" ? 1 : (ca.kind !== "number" ? 3 : 2);
+          const scoreB = cb.color === "wild" ? 1 : (cb.kind !== "number" ? 3 : 2);
+          return scoreB - scoreA;
+        });
+
+        const chosenIdx = playableIndices[0];
+        const [card] = aiHand.splice(chosenIdx, 1);
+        const wildCol = card.color === "wild" ? chooseBestAiColor() : null;
+        applyCardEffects(card, "ai", wildCol);
+      } else {
+        const drawn = drawCards(1);
+        if (drawn.length > 0) {
+          const card = drawn[0];
+          if (isPlayable(card)) {
+            const wildCol = card.color === "wild" ? chooseBestAiColor() : null;
+            applyCardEffects(card, "ai", wildCol);
+          } else {
+            aiHand.push(card);
+            turn = "player";
+            turnInfoEl.textContent = "La IA robó una carta · Tu turno";
+            updateUi();
+          }
+        } else {
+          turn = "player";
+          updateUi();
+        }
+      }
+    }
+
+    function updateUi() {
+      playerWinsEl.textContent = playerWins;
+      aiWinsEl.textContent = aiWins;
+      aiCardsCountEl.textContent = `Cartas IA: ${aiHand.length}`;
+      activeColorBadgeEl.textContent = `Color activo: ${COLOR_LABEL[activeColor] || activeColor}`;
+      activeColorBadgeEl.style.color = COLOR_HEX[activeColor] || "#f8fafc";
+
+      unoBtn.classList.toggle("urgent", playerHand.length === 1 && !playerSaidUno && !roundOver);
+
+      if (roundOver) {
+        turnInfoEl.textContent = roundWinner === "player" ? "¡Ganaste la ronda! 🎉" : "La IA ganó la ronda.";
+      }
+    }
+
+    function update(dt) {
+      if (roundOver) return;
+      if (turn === "ai" && !pendingWildCard) {
+        aiTimer -= dt;
+        if (aiTimer <= 0) {
+          runAiTurn();
+        }
+      }
+    }
+
+    function getCanvasPos(e) {
+      const rect = canvas.getBoundingClientRect();
+      return {
+        x: ((e.clientX - rect.left) / rect.width) * canvas.width,
+        y: ((e.clientY - rect.top) / rect.height) * canvas.height
+      };
+    }
+
+    canvas.addEventListener("pointerdown", (e) => {
+      if (roundOver) {
+        startRound();
+        return;
+      }
+      if (turn !== "player" || pendingWildCard) return;
+
+      const pt = getCanvasPos(e);
+
+      // Comprobar clic en mano del jugador (de derecha a izquierda por solapamiento)
+      for (let i = handRects.length - 1; i >= 0; i--) {
+        const r = handRects[i];
+        if (pt.x >= r.x && pt.x <= r.x + r.w && pt.y >= r.y && pt.y <= r.y + r.h) {
+          const card = playerHand[i];
+          if (isPlayable(card)) {
+            playerHand.splice(i, 1);
+            if (card.color === "wild") {
+              pendingWildCard = card;
+              colorPickerModal.classList.add("show");
+            } else {
+              applyCardEffects(card, "player", null);
+            }
+          } else {
+            turnInfoEl.textContent = `No puedes jugar esa carta sobre ${COLOR_LABEL[activeColor]} / ${topDiscard().value}.`;
+          }
+          return;
+        }
+      }
+
+      // Comprobar clic en el mazo para robar
+      if (
+        pt.x >= DECK_RECT.x &&
+        pt.x <= DECK_RECT.x + DECK_RECT.w &&
+        pt.y >= DECK_RECT.y &&
+        pt.y <= DECK_RECT.y + DECK_RECT.h
+      ) {
+        const drawn = drawCards(1);
+        if (drawn.length > 0) {
+          const card = drawn[0];
+          if (isPlayable(card)) {
+            playerHand.push(card);
+            turnInfoEl.textContent = "Robaste una carta jugable — haz clic sobre ella para usarla.";
+          } else {
+            playerHand.push(card);
+            turn = "ai";
+            aiTimer = 0.75;
+            turnInfoEl.textContent = "Robaste una carta · Turno de la IA...";
+          }
+          updateUi();
+        }
+      }
+    });
+
+    document.querySelectorAll(".c-choice").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        if (!pendingWildCard) return;
+        const chosen = btn.dataset.color;
+        const card = pendingWildCard;
+        pendingWildCard = null;
+        colorPickerModal.classList.remove("show");
+        applyCardEffects(card, "player", chosen);
+      });
+    });
+
+    unoBtn.addEventListener("click", () => {
+      if (playerHand.length <= 2) {
+        playerSaidUno = true;
+        unoBtn.classList.remove("urgent");
+        turnInfoEl.textContent = "¡UNO cantado!";
+      }
+    });
+
+    newRoundBtn.addEventListener("click", startRound);
+
+    function drawCardBack(x, y, w, h) {
+      ctx.save();
+      ctx.fillStyle = "#0f172a";
+      ctx.strokeStyle = "#e2e8f0";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, h, 9);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#dc2626";
+      ctx.beginPath();
+      ctx.ellipse(x + w / 2, y + h / 2, w * 0.34, h * 0.22, -0.45, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#facc15";
+      ctx.font = "900 14px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("UNO", x + w / 2, y + h / 2);
+      ctx.restore();
+    }
+
+    function formatCardLabel(val) {
+      if (val === "skip") return "⊘";
+      if (val === "reverse") return "⇄";
+      if (val === "WILD") return "★";
+      return val;
+    }
+
+    function drawCardFace(card, x, y, w, h, highlight = false) {
+      ctx.save();
+      const bg = COLOR_HEX[card.color] || "#1e293b";
+
+      ctx.fillStyle = bg;
+      ctx.strokeStyle = highlight ? "#ffffff" : "rgba(255, 255, 255, 0.78)";
+      ctx.lineWidth = highlight ? 3 : 2;
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, h, 9);
+      ctx.fill();
+      ctx.stroke();
+
+      // Óvalo interior blanco
+      ctx.fillStyle = "rgba(255, 255, 255, 0.92)";
+      ctx.beginPath();
+      ctx.ellipse(x + w / 2, y + h / 2, w * 0.36, h * 0.26, -0.35, 0, Math.PI * 2);
+      ctx.fill();
+
+      const label = formatCardLabel(card.value);
+      const textCol = card.color === "yellow" ? "#ca8a04" : (card.color === "wild" ? "#0f172a" : bg);
+
+      ctx.fillStyle = textCol;
+      ctx.font = "900 24px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(label, x + w / 2, y + h / 2 + 1);
+
+      // Esquina superior izquierda
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "900 13px system-ui, sans-serif";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "top";
+      ctx.fillText(label, x + 7, y + 6);
+
+      ctx.restore();
+    }
+
+    function render() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Mano de la IA arriba
+      const aiCount = aiHand.length;
+      const aiStep = Math.min(46, (canvas.width - 140) / Math.max(1, aiCount));
+      const aiTotalW = (aiCount - 1) * aiStep + CARD_W;
+      const aiStartX = (canvas.width - aiTotalW) / 2;
+      for (let i = 0; i < aiCount; i++) {
+        drawCardBack(aiStartX + i * aiStep, 26, CARD_W, CARD_H);
+      }
+
+      // Mazo y descarte al centro
+      if (deck.length > 0) {
+        drawCardBack(DECK_RECT.x, DECK_RECT.y, DECK_RECT.w, DECK_RECT.h);
+        ctx.fillStyle = "#cbd5e1";
+        ctx.font = "800 12px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(`Mazo (${deck.length})`, DECK_RECT.x + DECK_RECT.w / 2, DECK_RECT.y + DECK_RECT.h + 16);
+      }
+
+      if (discardPile.length > 0) {
+        drawCardFace(topDiscard(), DISCARD_RECT.x, DISCARD_RECT.y, DISCARD_RECT.w, DISCARD_RECT.h, false);
+        ctx.fillStyle = COLOR_HEX[activeColor] || "#f8fafc";
+        ctx.font = "800 13px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(
+          `Descarte · ${COLOR_LABEL[activeColor] || ""}`,
+          DISCARD_RECT.x + DISCARD_RECT.w / 2,
+          DISCARD_RECT.y + DISCARD_RECT.h + 16
+        );
+      }
+
+      // Mano del jugador abajo
+      const pCount = playerHand.length;
+      const pStep = Math.min(62, (canvas.width - 110) / Math.max(1, pCount));
+      const pTotalW = (pCount - 1) * pStep + CARD_W;
+      const pStartX = (canvas.width - pTotalW) / 2;
+      const pBaseY = canvas.height - CARD_H - 28;
+
+      handRects = [];
+      for (let i = 0; i < pCount; i++) {
+        const card = playerHand[i];
+        const canPlay = turn === "player" && !roundOver && isPlayable(card);
+        const x = pStartX + i * pStep;
+        const y = canPlay ? pBaseY - 8 : pBaseY;
+        drawCardFace(card, x, y, CARD_W, CARD_H, canPlay);
+        handRects.push({ x, y, w: CARD_W, h: CARD_H });
+      }
+
+      if (roundOver) {
+        ctx.save();
+        ctx.fillStyle = "rgba(7, 20, 30, 0.76)";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = roundWinner === "player" ? "#86efac" : "#fca5a5";
+        ctx.font = "900 28px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(
+          roundWinner === "player" ? "¡Ganaste la ronda! 🎉" : "La IA ganó esta ronda",
+          canvas.width / 2,
+          canvas.height / 2 - 10
+        );
+        ctx.fillStyle = "#f8fafc";
+        ctx.font = "700 15px system-ui, sans-serif";
+        ctx.fillText("Haz clic para jugar otra ronda", canvas.width / 2, canvas.height / 2 + 22);
+        ctx.restore();
+      }
+    }
+
+    startRound();
+
+    let lastTime = performance.now();
+    function loop(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      update(dt);
+      render();
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>

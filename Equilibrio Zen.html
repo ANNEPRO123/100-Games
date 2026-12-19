@@ -1,0 +1,1249 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Equilibrio Zen — Playa y Piedras</title>
+  <style>
+    :root {
+      --glass-bg: rgba(255, 252, 246, 0.22);
+      --glass-border: rgba(255, 255, 255, 0.38);
+      --text-dark: #1d2b32;
+      --text-light: #f8fafc;
+      --accent: #3b7a8c;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #c8e3ea;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      touch-action: none;
+    }
+
+    #gameCanvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      cursor: grab;
+    }
+
+    #gameCanvas.grabbing {
+      cursor: grabbing;
+    }
+
+    .hud {
+      position: fixed;
+      top: 18px;
+      left: 18px;
+      right: 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none;
+      z-index: 10;
+      gap: 12px;
+    }
+
+    .title-card {
+      background: var(--glass-bg);
+      backdrop-filter: blur(14px) saturate(130%);
+      -webkit-backdrop-filter: blur(14px) saturate(130%);
+      border: 1px solid var(--glass-border);
+      border-radius: 18px;
+      padding: 12px 18px;
+      color: var(--text-dark);
+      box-shadow: 0 10px 30px rgba(15, 35, 48, 0.08);
+    }
+
+    .title-card h1 {
+      font-size: 1.05rem;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+    }
+
+    .title-card p {
+      font-size: 0.82rem;
+      opacity: 0.85;
+      margin-top: 2px;
+    }
+
+    .controls {
+      display: flex;
+      gap: 10px;
+      pointer-events: auto;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    button.glass-btn {
+      background: var(--glass-bg);
+      backdrop-filter: blur(14px) saturate(130%);
+      -webkit-backdrop-filter: blur(14px) saturate(130%);
+      border: 1px solid var(--glass-border);
+      color: var(--text-dark);
+      padding: 10px 15px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      box-shadow: 0 8px 24px rgba(15, 35, 48, 0.08);
+      transition: transform 0.18s ease, background 0.2s ease;
+    }
+
+    button.glass-btn:hover {
+      background: rgba(255, 253, 249, 0.36);
+      transform: translateY(-1px);
+    }
+
+    button.glass-btn:active {
+      transform: scale(0.97);
+    }
+
+    button.glass-btn.active {
+      background: rgba(59, 122, 140, 0.28);
+      border-color: rgba(255, 255, 255, 0.6);
+    }
+
+    .status-toast {
+      position: fixed;
+      bottom: 22px;
+      left: 50%;
+      transform: translateX(-50%) translateY(16px);
+      background: rgba(22, 37, 46, 0.72);
+      backdrop-filter: blur(10px);
+      color: #f8fafc;
+      padding: 9px 18px;
+      border-radius: 999px;
+      font-size: 0.84rem;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.35s ease, transform 0.35s ease;
+      z-index: 20;
+      white-space: nowrap;
+    }
+
+    .status-toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    @media (max-width: 640px) {
+      .hud {
+        top: 12px;
+        left: 12px;
+        right: 12px;
+      }
+      .title-card {
+        padding: 10px 14px;
+      }
+      .title-card p {
+        display: none;
+      }
+      button.glass-btn {
+        padding: 9px 12px;
+        font-size: 0.8rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="hud">
+    <div class="title-card">
+      <h1>Equilibrio Zen</h1>
+      <p>Arrastra o toca las 6 piedras para apilarlas sobre la arena húmeda</p>
+    </div>
+
+    <div class="controls">
+      <button id="audioBtn" class="glass-btn" type="button" aria-label="Activar o silenciar sonido">
+        <span id="audioIcon">♪</span>
+        <span id="audioLabel">Activar Sonido</span>
+      </button>
+      <button id="ambientBtn" class="glass-btn" type="button" aria-label="Música ambiental">
+        <span>~</span>
+        <span id="ambientLabel">Música: Off</span>
+      </button>
+      <button id="resetBtn" class="glass-btn" type="button" aria-label="Reiniciar piedras">
+        <span>↺</span>
+        <span>Reiniciar</span>
+      </button>
+    </div>
+  </div>
+
+  <canvas id="gameCanvas"></canvas>
+  <div id="toast" class="status-toast"></div>
+
+  <script>
+    (() => {
+      const canvas = document.getElementById("gameCanvas");
+      const ctx = canvas.getContext("2d");
+      const audioBtn = document.getElementById("audioBtn");
+      const audioIcon = document.getElementById("audioIcon");
+      const audioLabel = document.getElementById("audioLabel");
+      const ambientBtn = document.getElementById("ambientBtn");
+      const ambientLabel = document.getElementById("ambientLabel");
+      const resetBtn = document.getElementById("resetBtn");
+      const toastEl = document.getElementById("toast");
+
+      let width = 0;
+      let height = 0;
+      let dpr = Math.min(window.devicePixelRatio || 1, 2);
+      let time = 0;
+      let toastTimer = null;
+
+      // Textura procedural de grano para arena y piedras
+      let grainPattern = null;
+
+      function showToast(msg, duration = 2200) {
+        toastEl.textContent = msg;
+        toastEl.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          toastEl.classList.remove("show");
+        }, duration);
+      }
+
+      function createGrainCanvas() {
+        const gCanvas = document.createElement("canvas");
+        gCanvas.width = 160;
+        gCanvas.height = 160;
+        const gCtx = gCanvas.getContext("2d");
+        const img = gCtx.createImageData(160, 160);
+        const data = img.data;
+
+        for (let i = 0; i < data.length; i += 4) {
+          const v = 110 + Math.random() * 45;
+          data[i] = v;
+          data[i + 1] = v;
+          data[i + 2] = v;
+          data[i + 3] = 16;
+        }
+        gCtx.putImageData(img, 0, 0);
+        return ctx.createPattern(gCanvas, "repeat");
+      }
+
+      // ==========================================================
+      // MOTOR DE AUDIO RELAJANTE (Web Audio API: Olas + Armonía Zen)
+      // ==========================================================
+      const ZenAudio = {
+        ctx: null,
+        masterGain: null,
+        oceanGain: null,
+        ambientGain: null,
+        enabled: false,
+        ambientOn: false,
+        ambientTimer: null,
+        // Escala pentatónica mayor relajante (D mayor / B menor suave)
+        scaleFreqs: [293.66, 329.63, 369.99, 440.00, 493.88, 587.33],
+        padChord: [146.83, 220.00, 277.18, 329.63, 369.99],
+
+        init() {
+          if (this.ctx) return;
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          this.ctx = new AudioCtx();
+
+          this.masterGain = this.ctx.createGain();
+          this.masterGain.gain.setValueAtTime(0.0001, this.ctx.currentTime);
+          this.masterGain.connect(this.ctx.destination);
+
+          this.setupOcean();
+
+          this.ambientGain = this.ctx.createGain();
+          this.ambientGain.gain.setValueAtTime(0.0001, this.ctx.currentTime);
+          this.ambientGain.connect(this.masterGain);
+        },
+
+        setupOcean() {
+          // Ruido rosa suave filtrado para simular olas del mar
+          const bufferSize = this.ctx.sampleRate * 4;
+          const noiseBuffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+          const output = noiseBuffer.getChannelData(0);
+
+          let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+          for (let i = 0; i < bufferSize; i++) {
+            const white = Math.random() * 2 - 1;
+            b0 = 0.99886 * b0 + white * 0.0555179;
+            b1 = 0.99332 * b1 + white * 0.0750759;
+            b2 = 0.96900 * b2 + white * 0.1538520;
+            b3 = 0.86650 * b3 + white * 0.3104856;
+            b4 = 0.55000 * b4 + white * 0.5329522;
+            b5 = -0.7616 * b5 - white * 0.0168980;
+            output[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.035;
+            b6 = white * 0.115926;
+          }
+
+          const noise = this.ctx.createBufferSource();
+          noise.buffer = noiseBuffer;
+          noise.loop = true;
+
+          const filter = this.ctx.createBiquadFilter();
+          filter.type = "lowpass";
+          filter.frequency.setValueAtTime(420, this.ctx.currentTime);
+          filter.Q.setValueAtTime(0.6, this.ctx.currentTime);
+
+          // LFO lento para el vaivén de las olas (~7.5 segundos por ciclo)
+          const lfo = this.ctx.createOscillator();
+          lfo.type = "sine";
+          lfo.frequency.setValueAtTime(0.13, this.ctx.currentTime);
+
+          const lfoFreqGain = this.ctx.createGain();
+          lfoFreqGain.gain.setValueAtTime(230, this.ctx.currentTime);
+          lfo.connect(lfoFreqGain);
+          lfoFreqGain.connect(filter.frequency);
+
+          this.oceanGain = this.ctx.createGain();
+          this.oceanGain.gain.setValueAtTime(0.45, this.ctx.currentTime);
+
+          const lfoAmpGain = this.ctx.createGain();
+          lfoAmpGain.gain.setValueAtTime(0.18, this.ctx.currentTime);
+          lfo.connect(lfoAmpGain);
+          lfoAmpGain.connect(this.oceanGain.gain);
+
+          noise.connect(filter);
+          filter.connect(this.oceanGain);
+          this.oceanGain.connect(this.masterGain);
+
+          noise.start();
+          lfo.start();
+        },
+
+        async toggleAudio() {
+          this.init();
+          if (this.ctx.state === "suspended") {
+            await this.ctx.resume();
+          }
+
+          this.enabled = !this.enabled;
+          const now = this.ctx.currentTime;
+          this.masterGain.gain.cancelScheduledValues(now);
+          this.masterGain.gain.setTargetAtTime(this.enabled ? 0.85 : 0.0001, now, 0.25);
+
+          audioIcon.textContent = this.enabled ? "♫" : "♪";
+          audioLabel.textContent = this.enabled ? "Sonido Activo" : "Activar Sonido";
+          audioBtn.classList.toggle("active", this.enabled);
+
+          if (this.enabled && !this.ambientOn) {
+            this.toggleAmbient(true);
+          } else if (!this.enabled) {
+            ambientLabel.textContent = "Música: Off";
+            ambientBtn.classList.remove("active");
+          }
+
+          showToast(this.enabled ? "Sonido del mar y armonía activados" : "Audio en pausa");
+        },
+
+        toggleAmbient(forceState = null) {
+          if (!this.enabled && forceState !== false) {
+            this.toggleAudio().then(() => {
+              if (this.enabled) this.startAmbientLoop();
+            });
+            return;
+          }
+
+          this.ambientOn = forceState !== null ? forceState : !this.ambientOn;
+          const now = this.ctx ? this.ctx.currentTime : 0;
+
+          if (this.ambientOn && this.ctx) {
+            this.ambientGain.gain.cancelScheduledValues(now);
+            this.ambientGain.gain.setTargetAtTime(0.32, now, 0.5);
+            this.startAmbientLoop();
+            ambientLabel.textContent = "Música: On";
+            ambientBtn.classList.add("active");
+          } else {
+            this.stopAmbientLoop();
+            if (this.ctx) {
+              this.ambientGain.gain.cancelScheduledValues(now);
+              this.ambientGain.gain.setTargetAtTime(0.0001, now, 0.35);
+            }
+            ambientLabel.textContent = "Música: Off";
+            ambientBtn.classList.remove("active");
+          }
+        },
+
+        startAmbientLoop() {
+          this.stopAmbientLoop();
+          const playSoftNote = () => {
+            if (!this.enabled || !this.ambientOn || !this.ctx) return;
+            const now = this.ctx.currentTime;
+            const freq = this.padChord[Math.floor(Math.random() * this.padChord.length)];
+
+            const osc = this.ctx.createOscillator();
+            const osc2 = this.ctx.createOscillator();
+            const filter = this.ctx.createBiquadFilter();
+            const gain = this.ctx.createGain();
+
+            osc.type = "sine";
+            osc2.type = "triangle";
+            osc.frequency.setValueAtTime(freq, now);
+            osc2.frequency.setValueAtTime(freq * 1.003, now);
+
+            filter.type = "lowpass";
+            filter.frequency.setValueAtTime(680, now);
+
+            gain.gain.setValueAtTime(0.0001, now);
+            gain.gain.linearRampToValueAtTime(0.09, now + 1.8);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + 6.5);
+
+            osc.connect(filter);
+            osc2.connect(filter);
+            filter.connect(gain);
+            gain.connect(this.ambientGain);
+
+            osc.start(now);
+            osc2.start(now);
+            osc.stop(now + 6.7);
+            osc2.stop(now + 6.7);
+          };
+
+          playSoftNote();
+          this.ambientTimer = setInterval(playSoftNote, 3400);
+        },
+
+        stopAmbientLoop() {
+          if (this.ambientTimer) {
+            clearInterval(this.ambientTimer);
+            this.ambientTimer = null;
+          }
+        },
+
+        // Sonido suave de piedra + campana zen al tocar o posar
+        playStoneSound(stoneIndex, intensity = 0.6, isPlacement = false) {
+          if (!this.enabled || !this.ctx) return;
+          const now = this.ctx.currentTime;
+          const clamped = Math.max(0.1, Math.min(1, intensity));
+
+          // 1. Golpe orgánico grave de piedra
+          const thud = this.ctx.createOscillator();
+          const thudGain = this.ctx.createGain();
+          const basePitch = 135 - stoneIndex * 9;
+          thud.type = "sine";
+          thud.frequency.setValueAtTime(basePitch, now);
+          thud.frequency.exponentialRampToValueAtTime(basePitch * 0.45, now + 0.14);
+
+          thudGain.gain.setValueAtTime(0.0001, now);
+          thudGain.gain.linearRampToValueAtTime(0.22 * clamped, now + 0.01);
+          thudGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
+
+          thud.connect(thudGain);
+          thudGain.connect(this.masterGain);
+          thud.start(now);
+          thud.stop(now + 0.18);
+
+          // 2. Nota armónica zen (campana suave / marimba)
+          const noteFreq = this.scaleFreqs[stoneIndex % this.scaleFreqs.length];
+          const chime = this.ctx.createOscillator();
+          const chimeGain = this.ctx.createGain();
+          chime.type = "sine";
+          chime.frequency.setValueAtTime(noteFreq, now);
+
+          const duration = isPlacement ? 1.6 : 0.85;
+          const peakGain = (isPlacement ? 0.12 : 0.065) * clamped;
+
+          chimeGain.gain.setValueAtTime(0.0001, now);
+          chimeGain.gain.linearRampToValueAtTime(peakGain, now + 0.025);
+          chimeGain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+          chime.connect(chimeGain);
+          chimeGain.connect(this.masterGain);
+          chime.start(now);
+          chime.stop(now + duration + 0.05);
+        }
+      };
+
+      // ==========================================================
+      // DEFINICIÓN DE LAS 6 PIEDRAS DE DIFERENTES TAMAÑOS
+      // ==========================================================
+      // Ordenadas de menor a mayor o de base a cima
+      const STONE_SPECS = [
+        {
+          id: 1,
+          name: "Guijarro de Cima",
+          rx: 34,
+          ry: 21,
+          palette: ["#9aa5ad", "#7a858e", "#5b656e"],
+          seed: 1.13,
+          wobble: 0.72
+        },
+        {
+          id: 2,
+          name: "Laja de Brisa",
+          rx: 46,
+          ry: 25,
+          palette: ["#a89f91", "#8a8072", "#685f54"],
+          seed: 2.47,
+          wobble: 0.62
+        },
+        {
+          id: 3,
+          name: "Canto de Sal",
+          rx: 58,
+          ry: 29,
+          palette: ["#8d999e", "#6d7a80", "#4f5a60"],
+          seed: 3.81,
+          wobble: 0.54
+        },
+        {
+          id: 4,
+          name: "Piedra de Calma",
+          rx: 72,
+          ry: 33,
+          palette: ["#9c9284", "#7b7164", "#5c5348"],
+          seed: 5.19,
+          wobble: 0.46
+        },
+        {
+          id: 5,
+          name: "Roca de Marea",
+          rx: 88,
+          ry: 37,
+          palette: ["#849196", "#647278", "#465257"],
+          seed: 6.73,
+          wobble: 0.38
+        },
+        {
+          id: 6,
+          name: "Base del Cairn",
+          rx: 106,
+          ry: 42,
+          palette: ["#7d756b", "#5e574e", "#423c35"],
+          seed: 8.29,
+          wobble: 0.30
+        }
+      ];
+
+      class Stone {
+        constructor(spec, index) {
+          this.spec = spec;
+          this.index = index;
+          this.x = 0;
+          this.y = 0;
+          this.vx = 0;
+          this.vy = 0;
+          this.angle = 0;
+          this.vAngle = 0;
+          this.targetAngle = 0;
+          this.dragging = false;
+          this.settled = false;
+          this.hover = false;
+          this.points = this.generateOrganicContour();
+          this.speckles = this.generateSpeckles();
+          this.veinAngle = ((spec.seed * 1.7) % 1 - 0.5) * 0.7;
+        }
+
+        get rx() {
+          const scale = Math.min(1.15, Math.max(0.72, width / 980));
+          return this.spec.rx * scale;
+        }
+
+        get ry() {
+          const scale = Math.min(1.15, Math.max(0.72, width / 980));
+          return this.spec.ry * scale;
+        }
+
+        generateOrganicContour() {
+          const steps = 44;
+          const pts = [];
+          const s = this.spec.seed;
+
+          for (let i = 0; i < steps; i++) {
+            const theta = (i / steps) * Math.PI * 2;
+            // Asimetría natural de piedra pulida por el agua
+            const rMod =
+              1 +
+              0.065 * Math.sin(theta * 2 + s) +
+              0.045 * Math.cos(theta * 3 - s * 1.4) +
+              0.025 * Math.sin(theta * 5 + s * 2.1);
+
+            // Ligero achatamiento en base y cima para facilitar apilado realista
+            let yFactor = rMod;
+            if (Math.sin(theta) > 0.65) {
+              yFactor *= 0.94;
+            } else if (Math.sin(theta) < -0.75) {
+              yFactor *= 0.96;
+            }
+
+            pts.push({
+              x: Math.cos(theta) * rMod,
+              y: Math.sin(theta) * yFactor
+            });
+          }
+          return pts;
+        }
+
+        generateSpeckles() {
+          const list = [];
+          const count = 18;
+          for (let i = 0; i < count; i++) {
+            const a = ((this.spec.seed * 37 + i * 1.91) % (Math.PI * 2));
+            const dist = ((i * 29 + Math.floor(this.spec.seed * 100)) % 72) / 100;
+            list.push({
+              ux: Math.cos(a) * dist * 0.85,
+              uy: Math.sin(a) * dist * 0.75,
+              r: 1.1 + (i % 3) * 0.65,
+              light: i % 2 === 0
+            });
+          }
+          return list;
+        }
+
+        tracePath(targetCtx, offsetX = 0, offsetY = 0, scaleX = 1, scaleY = 1) {
+          targetCtx.beginPath();
+          const pts = this.points;
+          for (let i = 0; i < pts.length; i++) {
+            const p0 = pts[i];
+            const p1 = pts[(i + 1) % pts.length];
+            const x0 = offsetX + p0.x * this.rx * scaleX;
+            const y0 = offsetY + p0.y * this.ry * scaleY;
+            const x1 = offsetX + p1.x * this.rx * scaleX;
+            const y1 = offsetY + p1.y * this.ry * scaleY;
+            const midX = (x0 + x1) * 0.5;
+            const midY = (y0 + y1) * 0.5;
+            if (i === 0) {
+              targetCtx.moveTo(midX, midY);
+            } else {
+              targetCtx.quadraticCurveTo(x0, y0, midX, midY);
+            }
+          }
+          targetCtx.closePath();
+        }
+
+        containsPoint(px, py) {
+          const dx = px - this.x;
+          const dy = py - this.y;
+          const cos = Math.cos(-this.angle);
+          const sin = Math.sin(-this.angle);
+          const lx = (dx * cos - dy * sin) / (this.rx * 1.08);
+          const ly = (dx * sin + dy * cos) / (this.ry * 1.12);
+          return lx * lx + ly * ly <= 1.05;
+        }
+
+        draw(targetCtx, sandSurfaceY) {
+          const rx = this.rx;
+          const ry = this.ry;
+
+          // Sombra proyectada sobre la arena o piedra inferior
+          const heightAboveSand = Math.max(0, sandSurfaceY - (this.y + ry * 0.75));
+          const shadowScale = Math.max(0.55, 1 - heightAboveSand / 420);
+          const shadowAlpha = this.dragging
+            ? Math.max(0.08, 0.24 - heightAboveSand / 700)
+            : 0.24;
+
+          targetCtx.save();
+          targetCtx.translate(this.x + heightAboveSand * 0.08, sandSurfaceY + 6);
+          targetCtx.scale(shadowScale, shadowScale * 0.34);
+          const shadowGrad = targetCtx.createRadialGradient(0, 0, rx * 0.1, 0, 0, rx * 1.15);
+          shadowGrad.addColorStop(0, `rgba(22, 34, 40, ${shadowAlpha})`);
+          shadowGrad.addColorStop(1, "rgba(22, 34, 40, 0)");
+          targetCtx.fillStyle = shadowGrad;
+          targetCtx.beginPath();
+          targetCtx.ellipse(0, 0, rx * 1.15, rx * 0.55, 0, 0, Math.PI * 2);
+          targetCtx.fill();
+          targetCtx.restore();
+
+          // Cuerpo de la piedra
+          targetCtx.save();
+          const liftScale = this.dragging ? 1.04 : 1;
+          targetCtx.translate(this.x, this.y - (this.dragging ? 4 : 0));
+          targetCtx.rotate(this.angle);
+          targetCtx.scale(liftScale, liftScale);
+
+          this.tracePath(targetCtx);
+
+          // Gradiente volumétrico (luz superior izquierda, sombra cálida inferior derecha)
+          const grad = targetCtx.createLinearGradient(-rx * 0.6, -ry * 1.1, rx * 0.7, ry * 1.1);
+          grad.addColorStop(0, this.spec.palette[0]);
+          grad.addColorStop(0.55, this.spec.palette[1]);
+          grad.addColorStop(1, this.spec.palette[2]);
+          targetCtx.fillStyle = grad;
+          targetCtx.fill();
+
+          // Recorte interno para detalles orgánicos
+          targetCtx.save();
+          targetCtx.clip();
+
+          // Veta suave
+          targetCtx.save();
+          targetCtx.rotate(this.veinAngle);
+          targetCtx.strokeStyle = "rgba(255, 255, 255, 0.09)";
+          targetCtx.lineWidth = Math.max(1.5, ry * 0.12);
+          targetCtx.beginPath();
+          targetCtx.moveTo(-rx * 1.1, -ry * 0.15);
+          targetCtx.bezierCurveTo(-rx * 0.3, ry * 0.25, rx * 0.3, -ry * 0.25, rx * 1.1, ry * 0.1);
+          targetCtx.stroke();
+          targetCtx.restore();
+
+          // Pequeñas motas minerales
+          for (const sp of this.speckles) {
+            targetCtx.fillStyle = sp.light
+              ? "rgba(255, 252, 245, 0.14)"
+              : "rgba(20, 28, 34, 0.15)";
+            targetCtx.beginPath();
+            targetCtx.arc(sp.ux * rx, sp.uy * ry, sp.r, 0, Math.PI * 2);
+            targetCtx.fill();
+          }
+
+          // Grano de textura
+          if (grainPattern) {
+            targetCtx.fillStyle = grainPattern;
+            targetCtx.fillRect(-rx * 1.3, -ry * 1.3, rx * 2.6, ry * 2.6);
+          }
+
+          // Brillo superior suave (luz solar)
+          const rimGrad = targetCtx.createRadialGradient(
+            -rx * 0.32,
+            -ry * 0.55,
+            ry * 0.1,
+            -rx * 0.2,
+            -ry * 0.35,
+            rx * 1.05
+          );
+          rimGrad.addColorStop(0, "rgba(255, 253, 248, 0.28)");
+          rimGrad.addColorStop(1, "rgba(255, 253, 248, 0)");
+          targetCtx.fillStyle = rimGrad;
+          targetCtx.fillRect(-rx * 1.3, -ry * 1.3, rx * 2.6, ry * 2.6);
+
+          // Sombra inferior interna
+          const botGrad = targetCtx.createLinearGradient(0, ry * 0.2, 0, ry * 1.1);
+          botGrad.addColorStop(0, "rgba(15, 23, 28, 0)");
+          botGrad.addColorStop(1, "rgba(15, 23, 28, 0.26)");
+          targetCtx.fillStyle = botGrad;
+          targetCtx.fillRect(-rx * 1.3, -ry * 1.3, rx * 2.6, ry * 2.6);
+
+          targetCtx.restore();
+
+          // Borde sutil definido
+          this.tracePath(targetCtx);
+          targetCtx.strokeStyle =
+            this.hover || this.dragging
+              ? "rgba(255, 252, 242, 0.55)"
+              : "rgba(30, 40, 46, 0.25)";
+          targetCtx.lineWidth = this.hover || this.dragging ? 1.8 : 1.1;
+          targetCtx.stroke();
+
+          targetCtx.restore();
+        }
+      }
+
+      // ==========================================================
+      // ESTADO DEL JUEGO Y FÍSICA SUAVE DE APILAMIENTO
+      // ==========================================================
+      let stones = [];
+      let activeStone = null;
+      let dragOffsetX = 0;
+      let dragOffsetY = 0;
+
+      function getSandLineY() {
+        return height * 0.67;
+      }
+
+      function getShorelineY() {
+        return height * 0.56;
+      }
+
+      function layoutInitialStones() {
+        const sandY = getSandLineY();
+        const marginX = Math.max(70, width * 0.12);
+        const usableWidth = Math.max(220, width - marginX * 2);
+
+        // Colocamos las 6 piedras en dos grupos laterales o fila armónica sobre la arena
+        // para que sean fáciles de alcanzar tanto en móvil como en escritorio
+        stones = STONE_SPECS.map((spec, idx) => {
+          const st = new Stone(spec, idx);
+          // Alternamos izquierda y derecha dejando el centro libre para apilar o permitir apilar en cualquier sitio
+          const side = idx % 2 === 0 ? -1 : 1;
+          const pairIndex = Math.floor(idx / 2); // 0, 1, 2
+          const centerOffset = usableWidth * (0.21 + pairIndex * 0.125);
+          const x = width * 0.5 + side * centerOffset;
+          const y = sandY - st.ry * 0.72 + (pairIndex % 2) * 5;
+
+          st.x = Math.max(st.rx + 16, Math.min(width - st.rx - 16, x));
+          st.y = y;
+          st.angle = ((idx * 17) % 9 - 4) * 0.015;
+          st.settled = true;
+          return st;
+        });
+      }
+
+      function resizeCanvas() {
+        width = window.innerWidth;
+        height = window.innerHeight;
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+        canvas.style.width = `${width}px`;
+        canvas.style.height = `${height}px`;
+
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        if (!grainPattern) {
+          grainPattern = createGrainCanvas();
+        }
+
+        if (stones.length === 0) {
+          layoutInitialStones();
+        } else {
+          // Reajustar verticalmente si cambia el alto de pantalla
+          const sandY = getSandLineY();
+          for (const st of stones) {
+            st.x = Math.max(st.rx + 14, Math.min(width - st.rx - 14, st.x));
+            if (st.y > sandY) {
+              st.y = sandY - st.ry * 0.72;
+            }
+          }
+        }
+      }
+
+      // Encuentra el soporte más alto (otra piedra o la arena) debajo de una piedra
+      function findSupportFor(stone) {
+        const sandY = getSandLineY();
+        let bestSupportY = sandY - stone.ry * 0.72;
+        let supportCenterX = stone.x;
+        let supportWidth = width;
+        let supportedByStone = null;
+
+        for (const other of stones) {
+          if (other === stone || other.dragging) continue;
+          // Solo consideramos piedras que estén por debajo
+          if (other.y > stone.y + stone.ry * 0.25) {
+            const horizDist = Math.abs(stone.x - other.x);
+            const maxOverlap = other.rx * 0.88 + stone.rx * 0.35;
+            if (horizDist < maxOverlap) {
+              const candidateTopY = other.y - other.ry * 0.78 - stone.ry * 0.72;
+              if (candidateTopY < bestSupportY) {
+                bestSupportY = candidateTopY;
+                supportCenterX = other.x;
+                supportWidth = other.rx * 1.45;
+                supportedByStone = other;
+              }
+            }
+          }
+        }
+
+        return {
+          y: bestSupportY,
+          centerX: supportCenterX,
+          supportWidth,
+          supportedByStone
+        };
+      }
+
+      function updatePhysics(dt) {
+        const clampedDt = Math.min(dt, 0.033);
+        const gravity = 680;
+        let stackedCount = 0;
+
+        for (const st of stones) {
+          if (st.dragging) {
+            st.vx *= 0.6;
+            st.vy *= 0.6;
+            st.vAngle *= 0.6;
+            // Inclinación sutil según movimiento horizontal
+            const tiltTarget = Math.max(-0.22, Math.min(0.22, st.vx * 0.00045));
+            st.angle += (tiltTarget - st.angle) * 0.18;
+            continue;
+          }
+
+          const support = findSupportFor(st);
+          const offCenter = st.x - support.centerX;
+          const balanceRatio = support.supportedByStone
+            ? offCenter / Math.max(24, support.supportedByStone.rx * 0.75)
+            : 0;
+
+          // Gravedad suave
+          st.vy += gravity * clampedDt;
+          st.x += st.vx * clampedDt;
+          st.y += st.vy * clampedDt;
+
+          // Límites horizontales suaves
+          const minX = st.rx + 12;
+          const maxX = width - st.rx - 12;
+          if (st.x < minX) {
+            st.x = minX;
+            st.vx = Math.abs(st.vx) * 0.25;
+          } else if (st.x > maxX) {
+            st.x = maxX;
+            st.vx = -Math.abs(st.vx) * 0.25;
+          }
+
+          // Si está muy descentrada sobre otra piedra, tiende a deslizarse suavemente hacia afuera
+          if (support.supportedByStone && Math.abs(balanceRatio) > 0.78) {
+            st.vx += Math.sign(balanceRatio) * 190 * clampedDt;
+            st.vAngle += Math.sign(balanceRatio) * 0.9 * clampedDt;
+          }
+
+          // Colisión con soporte (arena o piedra inferior)
+          if (st.y >= support.y) {
+            const impactSpeed = Math.abs(st.vy);
+            st.y = support.y;
+
+            if (impactSpeed > 45 && !st.settled) {
+              const intensity = Math.min(1, impactSpeed / 420);
+              ZenAudio.playStoneSound(st.index, intensity, true);
+            }
+
+            st.vy = 0;
+            st.vx *= 0.76;
+
+            // Asentamiento armónico del ángulo
+            const desiredAngle = support.supportedByStone
+              ? Math.max(-0.18, Math.min(0.18, balanceRatio * 0.12))
+              : ((st.index * 17) % 9 - 4) * 0.012;
+
+            st.vAngle += (desiredAngle - st.angle) * 14 * clampedDt;
+            st.vAngle *= 0.82;
+            st.angle += st.vAngle * clampedDt;
+
+            if (Math.abs(st.vx) < 3 && Math.abs(st.vAngle) < 0.02) {
+              st.vx = 0;
+              st.vAngle = 0;
+              st.settled = true;
+            }
+          } else {
+            st.settled = false;
+            st.angle += st.vAngle * clampedDt;
+            st.vAngle *= 0.98;
+          }
+
+          if (support.supportedByStone && st.settled && Math.abs(balanceRatio) <= 0.82) {
+            stackedCount++;
+          }
+        }
+
+        // Pequeña vibración zen si logra apilar las 6 piedras
+        if (stackedCount === stones.length - 1 && stones.length === 6) {
+          // Solo notificamos una vez por torre completa
+          if (!window._towerCelebrated) {
+            window._towerCelebrated = true;
+            showToast("Equilibrio perfecto — las 6 piedras en armonía");
+            stones.forEach((s, idx) => {
+              setTimeout(() => ZenAudio.playStoneSound(idx, 0.55, true), idx * 130);
+            });
+          }
+        } else if (stackedCount < 2) {
+          window._towerCelebrated = false;
+        }
+      }
+
+      // ==========================================================
+      // RENDERIZADO DEL PAISAJE DE PLAYA REALISTA
+      // ==========================================================
+      function drawBeachScene() {
+        const horizonY = height * 0.43;
+        const shoreY = getShorelineY();
+        const sandY = getSandLineY();
+
+        // 1. Cielo costero con luz cálida de mañana/atardecer
+        const skyGrad = ctx.createLinearGradient(0, 0, 0, horizonY);
+        skyGrad.addColorStop(0, "#7eb6c9");
+        skyGrad.addColorStop(0.55, "#b9dce4");
+        skyGrad.addColorStop(1, "#f4e6cf");
+        ctx.fillStyle = skyGrad;
+        ctx.fillRect(0, 0, width, horizonY + 2);
+
+        // Sol suave difuminado cerca del horizonte
+        const sunX = width * 0.74;
+        const sunY = horizonY * 0.62;
+        const sunGlow = ctx.createRadialGradient(sunX, sunY, 8, sunX, sunY, Math.max(width, height) * 0.28);
+        sunGlow.addColorStop(0, "rgba(255, 250, 232, 0.95)");
+        sunGlow.addColorStop(0.2, "rgba(255, 236, 196, 0.45)");
+        sunGlow.addColorStop(1, "rgba(255, 236, 196, 0)");
+        ctx.fillStyle = sunGlow;
+        ctx.fillRect(0, 0, width, shoreY);
+
+        // Nubes ligeras de acuarela
+        drawClouds(horizonY);
+
+        // 2. Mar con profundidad y reflejos solares
+        const seaGrad = ctx.createLinearGradient(0, horizonY, 0, shoreY + 35);
+        seaGrad.addColorStop(0, "#2b6c82");
+        seaGrad.addColorStop(0.45, "#3b889e");
+        seaGrad.addColorStop(1, "#79bec9");
+        ctx.fillStyle = seaGrad;
+        ctx.fillRect(0, horizonY, width, shoreY - horizonY + 45);
+
+        // Reflejos ondulantes del sol en el agua
+        for (let i = 0; i < 24; i++) {
+          const progress = i / 24;
+          const ry = horizonY + 8 + progress * (shoreY - horizonY);
+          const shimmerWidth = (18 + progress * 85) * (0.7 + 0.3 * Math.sin(time * 1.4 + i));
+          const shimmerX =
+            sunX +
+            Math.sin(time * 0.9 + i * 0.85) * (16 + progress * 45) -
+            shimmerWidth * 0.5;
+          const alpha = (1 - progress * 0.65) * 0.24;
+
+          ctx.fillStyle = `rgba(255, 248, 224, ${alpha.toFixed(3)})`;
+          ctx.beginPath();
+          ctx.ellipse(shimmerX, ry, shimmerWidth * 0.5, 1.3 + progress * 1.4, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Ola suave avanzando hacia la orilla
+        const waveCycle = (Math.sin(time * 0.72) + 1) * 0.5; // 0 a 1
+        const currentWaveY = shoreY - 18 + waveCycle * 26;
+
+        ctx.beginPath();
+        ctx.moveTo(0, shoreY + 35);
+        const segments = 36;
+        for (let i = 0; i <= segments; i++) {
+          const x = (i / segments) * width;
+          const y =
+            currentWaveY +
+            Math.sin(x * 0.012 + time * 1.5) * 4.5 +
+            Math.cos(x * 0.027 - time * 1.1) * 2.2;
+          ctx.lineTo(x, y);
+        }
+        ctx.lineTo(width, shoreY + 45);
+        ctx.lineTo(0, shoreY + 45);
+        ctx.closePath();
+
+        const foamWaterGrad = ctx.createLinearGradient(0, currentWaveY - 10, 0, shoreY + 42);
+        foamWaterGrad.addColorStop(0, "rgba(232, 248, 250, 0.65)");
+        foamWaterGrad.addColorStop(0.25, "rgba(130, 198, 208, 0.42)");
+        foamWaterGrad.addColorStop(1, "rgba(130, 198, 208, 0)");
+        ctx.fillStyle = foamWaterGrad;
+        ctx.fill();
+
+        // Espuma blanca delicada en el borde de la ola
+        ctx.beginPath();
+        for (let i = 0; i <= segments; i++) {
+          const x = (i / segments) * width;
+          const y =
+            currentWaveY +
+            Math.sin(x * 0.012 + time * 1.5) * 4.5 +
+            Math.cos(x * 0.027 - time * 1.1) * 2.2;
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.strokeStyle = `rgba(255, 255, 255, ${(0.35 + waveCycle * 0.35).toFixed(2)})`;
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+
+        // 3. Arena de la playa: franja húmeda brillante y arena seca cálida
+        const sandGrad = ctx.createLinearGradient(0, shoreY - 6, 0, height);
+        sandGrad.addColorStop(0, "#bfa784");
+        sandGrad.addColorStop(0.18, "#d4be9b");
+        sandGrad.addColorStop(0.45, "#e6d3b3");
+        sandGrad.addColorStop(1, "#ebd9bc");
+        ctx.fillStyle = sandGrad;
+        ctx.fillRect(0, shoreY - 4, width, height - shoreY + 4);
+
+        // Brillo de agua retrocediendo sobre la arena húmeda
+        const wetSheenAlpha = Math.max(0, (1 - waveCycle) * 0.22);
+        if (wetSheenAlpha > 0.01) {
+          const sheenGrad = ctx.createLinearGradient(0, currentWaveY, 0, shoreY + 42);
+          sheenGrad.addColorStop(0, `rgba(255, 255, 255, ${wetSheenAlpha.toFixed(3)})`);
+          sheenGrad.addColorStop(1, "rgba(255, 255, 255, 0)");
+          ctx.fillStyle = sheenGrad;
+          ctx.fillRect(0, currentWaveY, width, 46);
+        }
+
+        // Ondulaciones sutiles en la arena
+        ctx.strokeStyle = "rgba(138, 114, 84, 0.14)";
+        ctx.lineWidth = 1.2;
+        for (let r = 0; r < 5; r++) {
+          const ry = shoreY + 28 + r * 26;
+          if (ry > height) break;
+          ctx.beginPath();
+          for (let x = 0; x <= width; x += 24) {
+            const wy = ry + Math.sin(x * 0.006 + r) * 3;
+            if (x === 0) ctx.moveTo(x, wy);
+            else ctx.lineTo(x, wy);
+          }
+          ctx.stroke();
+        }
+
+        // Grano fino sobre la arena
+        if (grainPattern) {
+          ctx.fillStyle = grainPattern;
+          ctx.fillRect(0, shoreY - 4, width, height - shoreY + 4);
+        }
+
+        // Línea sutil de referencia donde reposan las piedras base
+        const baseGuideGrad = ctx.createLinearGradient(width * 0.15, sandY, width * 0.85, sandY);
+        baseGuideGrad.addColorStop(0, "rgba(115, 95, 70, 0)");
+        baseGuideGrad.addColorStop(0.5, "rgba(115, 95, 70, 0.16)");
+        baseGuideGrad.addColorStop(1, "rgba(115, 95, 70, 0)");
+        ctx.fillStyle = baseGuideGrad;
+        ctx.fillRect(width * 0.15, sandY + 2, width * 0.7, 2);
+      }
+
+      function drawClouds(horizonY) {
+        const clouds = [
+          { baseX: 0.18, y: horizonY * 0.34, w: 150, h: 18, speed: 0.004 },
+          { baseX: 0.48, y: horizonY * 0.24, w: 190, h: 20, speed: 0.003 },
+          { baseX: 0.85, y: horizonY * 0.42, w: 130, h: 15, speed: 0.005 }
+        ];
+
+        for (const c of clouds) {
+          const cx = (((c.baseX + time * c.speed) % 1.25) - 0.12) * width;
+          const grad = ctx.createRadialGradient(cx, c.y, 4, cx, c.y, c.w * 0.55);
+          grad.addColorStop(0, "rgba(255, 252, 246, 0.36)");
+          grad.addColorStop(1, "rgba(255, 252, 246, 0)");
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.ellipse(cx, c.y, c.w * 0.55, c.h * 0.65, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // ==========================================================
+      // INTERACCIÓN TÁCTIL Y DE RATÓN
+      // ==========================================================
+      function getPointerPos(e) {
+        const rect = canvas.getBoundingClientRect();
+        if (e.touches && e.touches.length > 0) {
+          return {
+            x: e.touches[0].clientX - rect.left,
+            y: e.touches[0].clientY - rect.top
+          };
+        }
+        return {
+          x: e.clientX - rect.left,
+          y: e.clientY - rect.top
+        };
+      }
+
+      function bringStoneToFront(stone) {
+        const idx = stones.indexOf(stone);
+        if (idx !== -1) {
+          stones.splice(idx, 1);
+          stones.push(stone);
+        }
+      }
+
+      function onPointerDown(e) {
+        const pos = getPointerPos(e);
+
+        // Buscamos de arriba hacia abajo (última dibujada primero)
+        for (let i = stones.length - 1; i >= 0; i--) {
+          const st = stones[i];
+          if (st.containsPoint(pos.x, pos.y)) {
+            activeStone = st;
+            st.dragging = true;
+            st.settled = false;
+            st.vx = 0;
+            st.vy = 0;
+            dragOffsetX = st.x - pos.x;
+            dragOffsetY = st.y - pos.y;
+            bringStoneToFront(st);
+            canvas.classList.add("grabbing");
+
+            if (ZenAudio.enabled) {
+              ZenAudio.playStoneSound(st.index, 0.65, false);
+            }
+            return;
+          }
+        }
+      }
+
+      function onPointerMove(e) {
+        const pos = getPointerPos(e);
+
+        if (activeStone) {
+          if (e.cancelable) e.preventDefault();
+          const newX = Math.max(activeStone.rx + 12, Math.min(width - activeStone.rx - 12, pos.x + dragOffsetX));
+          const newY = Math.max(activeStone.ry + 65, Math.min(height - activeStone.ry - 10, pos.y + dragOffsetY));
+
+          activeStone.vx = (newX - activeStone.x) * 28;
+          activeStone.vy = (newY - activeStone.y) * 28;
+          activeStone.x = newX;
+          activeStone.y = newY;
+          return;
+        }
+
+        // Hover visual en escritorio
+        let foundHover = false;
+        for (let i = stones.length - 1; i >= 0; i--) {
+          const st = stones[i];
+          if (!foundHover && st.containsPoint(pos.x, pos.y)) {
+            st.hover = true;
+            foundHover = true;
+          } else {
+            st.hover = false;
+          }
+        }
+        canvas.style.cursor = foundHover ? "grab" : "default";
+      }
+
+      function onPointerUp() {
+        if (!activeStone) return;
+        activeStone.dragging = false;
+        // Suavizamos velocidad residual para que caiga y se pose con calma
+        activeStone.vx *= 0.25;
+        activeStone.vy = Math.min(activeStone.vy * 0.2, 80);
+        activeStone = null;
+        canvas.classList.remove("grabbing");
+      }
+
+      // Eventos de ratón y táctiles
+      canvas.addEventListener("mousedown", onPointerDown);
+      window.addEventListener("mousemove", onPointerMove);
+      window.addEventListener("mouseup", onPointerUp);
+
+      canvas.addEventListener("touchstart", onPointerDown, { passive: false });
+      window.addEventListener("touchmove", onPointerMove, { passive: false });
+      window.addEventListener("touchend", onPointerUp);
+      window.addEventListener("touchcancel", onPointerUp);
+
+      // Botones superiores
+      audioBtn.addEventListener("click", () => {
+        ZenAudio.toggleAudio();
+      });
+
+      ambientBtn.addEventListener("click", () => {
+        ZenAudio.toggleAmbient();
+      });
+
+      resetBtn.addEventListener("click", () => {
+        window._towerCelebrated = false;
+        layoutInitialStones();
+        stones.forEach((s, idx) => {
+          setTimeout(() => ZenAudio.playStoneSound(idx, 0.45, false), idx * 65);
+        });
+        showToast("Piedras dispuestas en la arena");
+      });
+
+      window.addEventListener("resize", resizeCanvas);
+
+      // ==========================================================
+      // BUCLE PRINCIPAL DE ANIMACIÓN
+      // ==========================================================
+      let lastTimestamp = performance.now();
+
+      function loop(now) {
+        const dt = (now - lastTimestamp) / 1000;
+        lastTimestamp = now;
+        time += Math.min(dt, 0.05);
+
+        updatePhysics(dt);
+
+        ctx.clearRect(0, 0, width, height);
+        drawBeachScene();
+
+        const sandY = getSandLineY();
+        for (const st of stones) {
+          st.draw(ctx, sandY);
+        }
+
+        requestAnimationFrame(loop);
+      }
+
+      resizeCanvas();
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>

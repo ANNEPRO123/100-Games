@@ -1,0 +1,825 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Aim Trainer</title>
+  <style>
+    :root {
+      --bg: #090d16;
+      --panel: #111827;
+      --panel-2: #182236;
+      --border: rgba(255, 255, 255, 0.12);
+      --accent: #38bdf8;
+      --accent-2: #22c55e;
+      --danger: #ef4444;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(circle at 50% 10%, #132038, var(--bg) 72%);
+      color: var(--text);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 14px;
+      gap: 12px;
+    }
+
+    header {
+      width: 100%;
+      max-width: 1040px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.35);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 1.25rem;
+      letter-spacing: 0.4px;
+    }
+
+    .hud {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 0.9rem;
+    }
+
+    .stat {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      padding: 6px 12px;
+      border-radius: 8px;
+    }
+
+    .stat strong {
+      color: var(--accent);
+      margin-left: 4px;
+    }
+
+    .controls-bar {
+      width: 100%;
+      max-width: 1040px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 0.88rem;
+    }
+
+    .option-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .option-label {
+      color: var(--muted);
+      margin-right: 4px;
+      font-weight: 600;
+    }
+
+    button {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.1s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+
+    button:hover {
+      background: rgba(56, 189, 248, 0.16);
+      border-color: rgba(56, 189, 248, 0.45);
+      transform: translateY(-1px);
+    }
+
+    button.active {
+      background: var(--accent);
+      color: #07131e;
+      border-color: transparent;
+    }
+
+    button.primary {
+      background: var(--accent-2);
+      color: #06180c;
+      border-color: transparent;
+    }
+
+    button.primary:hover {
+      background: #4ade80;
+    }
+
+    .arena-wrap {
+      position: relative;
+      width: 100%;
+      max-width: 1040px;
+    }
+
+    canvas {
+      width: 100%;
+      height: auto;
+      aspect-ratio: 1040 / 540;
+      border-radius: 16px;
+      background: #0c1322;
+      border: 1px solid var(--border);
+      box-shadow: 0 18px 45px rgba(0, 0, 0, 0.5);
+      cursor: crosshair;
+      display: block;
+    }
+
+    .overlay-card {
+      position: absolute;
+      inset: 0;
+      background: rgba(7, 11, 20, 0.78);
+      backdrop-filter: blur(4px);
+      border-radius: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      gap: 14px;
+    }
+
+    .overlay-card.hidden {
+      display: none;
+    }
+
+    .overlay-card h2 {
+      margin: 0;
+      font-size: 1.6rem;
+      color: var(--accent);
+    }
+
+    .overlay-card p {
+      margin: 0;
+      max-width: 480px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
+      gap: 10px;
+      width: 100%;
+      max-width: 560px;
+    }
+
+    .summary-box {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+    }
+
+    .summary-box span {
+      display: block;
+      font-size: 0.76rem;
+      color: var(--muted);
+    }
+
+    .summary-box strong {
+      font-size: 1.2rem;
+      color: var(--text);
+    }
+
+    .best-bar {
+      width: 100%;
+      max-width: 1040px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.85rem;
+      color: var(--muted);
+      padding: 0 4px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span style="font-size: 1.5rem;">🎯</span>
+      <h1>Aim Trainer</h1>
+    </div>
+
+    <div class="hud">
+      <div class="stat">Puntos:<strong id="hud-score">0</strong></div>
+      <div class="stat">Precisión:<strong id="hud-acc">100%</strong></div>
+      <div class="stat">Reacción:<strong id="hud-rt">0 ms</strong></div>
+      <div class="stat">Tiempo:<strong id="hud-time">30.0s</strong></div>
+    </div>
+
+    <button id="btn-start" class="primary">Iniciar</button>
+  </header>
+
+  <div class="controls-bar">
+    <div class="option-group" id="mode-group">
+      <span class="option-label">Modo:</span>
+      <button data-mode="grid" class="active">Gridshot</button>
+      <button data-mode="flick">Flick Shot</button>
+      <button data-mode="tracking">Tracking</button>
+    </div>
+
+    <div class="option-group" id="duration-group">
+      <span class="option-label">Duración:</span>
+      <button data-dur="15">15s</button>
+      <button data-dur="30" class="active">30s</button>
+      <button data-dur="60">60s</button>
+    </div>
+
+    <div class="option-group" id="size-group">
+      <span class="option-label">Tamaño:</span>
+      <button data-size="large">Grande</button>
+      <button data-size="medium" class="active">Medio</button>
+      <button data-size="small">Pequeño</button>
+    </div>
+
+    <button id="btn-sound" class="active">Sonido: ON</button>
+  </div>
+
+  <div class="arena-wrap">
+    <canvas id="arena" width="1040" height="540"></canvas>
+
+    <div class="overlay-card" id="overlay">
+      <h2 id="overlay-title">Listo para entrenar</h2>
+      <p id="overlay-desc">
+        <strong>Gridshot:</strong> haz clic en los objetivos lo más rápido posible.<br />
+        <strong>Flick Shot:</strong> un objetivo a la vez con tiempo límite para reaccionar.<br />
+        <strong>Tracking:</strong> mantén el cursor sobre el objetivo móvil para sumar puntos.
+      </p>
+      <div class="summary-grid" id="summary-grid" style="display: none;">
+        <div class="summary-box">
+          <span>Puntuación</span>
+          <strong id="res-score">0</strong>
+        </div>
+        <div class="summary-box">
+          <span>Aciertos / Fallos</span>
+          <strong id="res-hits">0 / 0</strong>
+        </div>
+        <div class="summary-box">
+          <span>Precisión</span>
+          <strong id="res-acc">0%</strong>
+        </div>
+        <div class="summary-box">
+          <span>Reacción media</span>
+          <strong id="res-rt">0 ms</strong>
+        </div>
+      </div>
+      <button id="overlay-btn" class="primary">Comenzar ronda</button>
+    </div>
+  </div>
+
+  <div class="best-bar">
+    <span id="best-record">Mejor marca actual: —</span>
+    <span>Atajo: <strong>R</strong> para reiniciar rápido</span>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("arena");
+    const ctx = canvas.getContext("2d");
+
+    const W = canvas.width;
+    const H = canvas.height;
+
+    const SIZE_MAP = {
+      large: 34,
+      medium: 25,
+      small: 17
+    };
+
+    const MODE_DESCRIPTIONS = {
+      grid: "Golpea todos los objetivos activos en el tablero sin fallar.",
+      flick: "Reacciona rápido: cada objetivo desaparece si tardas demasiado.",
+      tracking: "Mantén tu cursor dentro del objetivo en movimiento para acumular puntos."
+    };
+
+    let mode = "grid";
+    let duration = 30;
+    let baseRadius = SIZE_MAP.medium;
+    let soundEnabled = true;
+
+    let running = false;
+    let timeLeft = duration;
+    let lastTimestamp = 0;
+
+    let score = 0;
+    let hits = 0;
+    let misses = 0;
+    let reactionTimes = [];
+    let targets = [];
+    let particles = [];
+    let floatingTexts = [];
+    let pointer = { x: W / 2, y: H / 2, inside: false };
+    let trackTickAccum = 0;
+    let audioCtx = null;
+
+    const hudScore = document.getElementById("hud-score");
+    const hudAcc = document.getElementById("hud-acc");
+    const hudRt = document.getElementById("hud-rt");
+    const hudTime = document.getElementById("hud-time");
+    const overlay = document.getElementById("overlay");
+    const overlayTitle = document.getElementById("overlay-title");
+    const overlayDesc = document.getElementById("overlay-desc");
+    const summaryGrid = document.getElementById("summary-grid");
+    const overlayBtn = document.getElementById("overlay-btn");
+    const bestRecordEl = document.getElementById("best-record");
+
+    function playTone(freq, type = "sine", durationSec = 0.07, gainVal = 0.08) {
+      if (!soundEnabled) return;
+      if (!audioCtx) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (AudioContext) audioCtx = new AudioContext();
+      }
+      if (!audioCtx) return;
+
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      gain.gain.setValueAtTime(gainVal, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + durationSec);
+
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + durationSec);
+    }
+
+    function storageKey() {
+      return `aim_best_${mode}_${duration}s_${baseRadius}`;
+    }
+
+    function updateBestLabel() {
+      const saved = localStorage.getItem(storageKey());
+      if (!saved) {
+        bestRecordEl.textContent = `Mejor marca (${mode}, ${duration}s): —`;
+        return;
+      }
+      const data = JSON.parse(saved);
+      bestRecordEl.textContent =
+        `Mejor marca (${mode}, ${duration}s): ${data.score} pts · ${data.acc}% prec · ${data.rt} ms`;
+    }
+
+    function saveBestIfNeeded(acc, avgRt) {
+      const key = storageKey();
+      const prevRaw = localStorage.getItem(key);
+      const prev = prevRaw ? JSON.parse(prevRaw) : null;
+      if (!prev || score > prev.score) {
+        localStorage.setItem(key, JSON.stringify({ score, acc, rt: avgRt }));
+      }
+      updateBestLabel();
+    }
+
+    function randomNonOverlappingPos(radius, existing, attempts = 40) {
+      const margin = radius + 24;
+      for (let i = 0; i < attempts; i++) {
+        const x = margin + Math.random() * (W - margin * 2);
+        const y = margin + Math.random() * (H - margin * 2);
+        const overlaps = existing.some(
+          t => Math.hypot(t.x - x, t.y - y) < t.r + radius + 16
+        );
+        if (!overlaps) return { x, y };
+      }
+      return {
+        x: margin + Math.random() * (W - margin * 2),
+        y: margin + Math.random() * (H - margin * 2)
+      };
+    }
+
+    function spawnTarget(nowMs) {
+      const r = baseRadius;
+      if (mode === "tracking") {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 155 + Math.random() * 85;
+        targets = [{
+          x: W * 0.5 + (Math.random() - 0.5) * 180,
+          y: H * 0.5 + (Math.random() - 0.5) * 120,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          r: r + 6,
+          spawnedAt: nowMs,
+          life: Infinity,
+          maxLife: Infinity
+        }];
+        return;
+      }
+
+      const pos = randomNonOverlappingPos(r, targets);
+      const maxLife = mode === "flick" ? Math.max(700, 1450 - (35 - r) * 12) : Infinity;
+      targets.push({
+        x: pos.x,
+        y: pos.y,
+        vx: 0,
+        vy: 0,
+        r,
+        spawnedAt: nowMs,
+        life: maxLife,
+        maxLife
+      });
+    }
+
+    function initTargets(nowMs) {
+      targets = [];
+      particles = [];
+      floatingTexts = [];
+      if (mode === "grid") {
+        for (let i = 0; i < 5; i++) spawnTarget(nowMs);
+      } else {
+        spawnTarget(nowMs);
+      }
+    }
+
+    function spawnBurst(x, y, color, count = 10) {
+      for (let i = 0; i < count; i++) {
+        const a = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+        const spd = 60 + Math.random() * 160;
+        particles.push({
+          x,
+          y,
+          vx: Math.cos(a) * spd,
+          vy: Math.sin(a) * spd,
+          life: 0.28 + Math.random() * 0.15,
+          maxLife: 0.4,
+          color
+        });
+      }
+    }
+
+    function addFloatText(x, y, text, color = "#38bdf8") {
+      floatingTexts.push({ x, y, text, color, life: 0.65 });
+    }
+
+    function startRound() {
+      const now = performance.now();
+      running = true;
+      timeLeft = duration;
+      lastTimestamp = now;
+      score = 0;
+      hits = 0;
+      misses = 0;
+      reactionTimes = [];
+      trackTickAccum = 0;
+
+      initTargets(now);
+      updateHUD();
+      overlay.classList.add("hidden");
+      summaryGrid.style.display = "none";
+      playTone(520, "triangle", 0.09, 0.07);
+    }
+
+    function finishRound() {
+      running = false;
+      const totalClicks = hits + misses;
+      const acc = mode === "tracking"
+        ? Math.min(100, Math.round((score / Math.max(1, duration * 45)) * 100))
+        : (totalClicks > 0 ? Math.round((hits / totalClicks) * 100) : 100);
+
+      const avgRt = reactionTimes.length > 0
+        ? Math.round(reactionTimes.reduce((a, b) => a + b, 0) / reactionTimes.length)
+        : 0;
+
+      saveBestIfNeeded(acc, avgRt);
+      playTone(330, "sine", 0.18, 0.08);
+
+      overlayTitle.textContent = "¡Ronda completada!";
+      overlayDesc.textContent = `Modo ${mode.toUpperCase()} · Duración ${duration}s`;
+      document.getElementById("res-score").textContent = String(score);
+      document.getElementById("res-hits").textContent = mode === "tracking" ? `${Math.round(score / 10)} ticks` : `${hits} / ${misses}`;
+      document.getElementById("res-acc").textContent = `${acc}%`;
+      document.getElementById("res-rt").textContent = avgRt > 0 ? `${avgRt} ms` : "—";
+      summaryGrid.style.display = "grid";
+      overlayBtn.textContent = "Jugar de nuevo";
+      overlay.classList.remove("hidden");
+    }
+
+    function updateHUD() {
+      hudScore.textContent = String(score);
+      const totalClicks = hits + misses;
+      const acc = totalClicks > 0 ? Math.round((hits / totalClicks) * 100) : 100;
+      hudAcc.textContent = mode === "tracking" ? "—" : `${acc}%`;
+
+      const avgRt = reactionTimes.length > 0
+        ? Math.round(reactionTimes.reduce((a, b) => a + b, 0) / reactionTimes.length)
+        : 0;
+      hudRt.textContent = avgRt > 0 ? `${avgRt} ms` : "0 ms";
+      hudTime.textContent = `${Math.max(0, timeLeft).toFixed(1)}s`;
+    }
+
+    function updateSimulation(dt, nowMs) {
+      if (!running) return;
+
+      timeLeft -= dt;
+      if (timeLeft <= 0) {
+        timeLeft = 0;
+        updateHUD();
+        finishRound();
+        return;
+      }
+
+      if (mode === "tracking") {
+        const t = targets[0];
+        if (t) {
+          t.x += t.vx * dt;
+          t.y += t.vy * dt;
+
+          // Pequeños cambios aleatorios de dirección suave
+          if (Math.random() < dt * 2.2) {
+            const turn = (Math.random() - 0.5) * 1.4;
+            const speed = Math.hypot(t.vx, t.vy);
+            const angle = Math.atan2(t.vy, t.vx) + turn;
+            t.vx = Math.cos(angle) * speed;
+            t.vy = Math.sin(angle) * speed;
+          }
+
+          const minX = t.r + 16;
+          const maxX = W - t.r - 16;
+          const minY = t.r + 16;
+          const maxY = H - t.r - 16;
+
+          if (t.x < minX) { t.x = minX; t.vx = Math.abs(t.vx); }
+          if (t.x > maxX) { t.x = maxX; t.vx = -Math.abs(t.vx); }
+          if (t.y < minY) { t.y = minY; t.vy = Math.abs(t.vy); }
+          if (t.y > maxY) { t.y = maxY; t.vy = -Math.abs(t.vy); }
+
+          const hovering = pointer.inside && Math.hypot(pointer.x - t.x, pointer.y - t.y) <= t.r;
+          if (hovering) {
+            trackTickAccum += dt;
+            if (trackTickAccum >= 0.08) {
+              const ticks = Math.floor(trackTickAccum / 0.08);
+              trackTickAccum -= ticks * 0.08;
+              score += ticks * 10;
+              hits += ticks;
+              if (Math.random() < 0.35) spawnBurst(pointer.x, pointer.y, "#22c55e", 3);
+            }
+          } else {
+            trackTickAccum = 0;
+          }
+        }
+      } else if (mode === "flick") {
+        const t = targets[0];
+        if (t) {
+          t.life -= dt * 1000;
+          if (t.life <= 0) {
+            misses++;
+            addFloatText(t.x, t.y, "Tarde", "#ef4444");
+            targets = [];
+            spawnTarget(nowMs);
+          }
+        }
+      }
+
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.life -= dt;
+        if (p.life <= 0) particles.splice(i, 1);
+      }
+
+      for (let i = floatingTexts.length - 1; i >= 0; i--) {
+        const ft = floatingTexts[i];
+        ft.y -= 36 * dt;
+        ft.life -= dt;
+        if (ft.life <= 0) floatingTexts.splice(i, 1);
+      }
+
+      updateHUD();
+    }
+
+    function drawArena(nowMs) {
+      ctx.clearRect(0, 0, W, H);
+
+      // Rejilla sutil de referencia
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.06)";
+      ctx.lineWidth = 1;
+      const step = 52;
+      for (let x = step; x < W; x += step) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, H);
+        ctx.stroke();
+      }
+      for (let y = step; y < H; y += step) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(W, y);
+        ctx.stroke();
+      }
+
+      // Objetivos
+      for (const t of targets) {
+        const isTracked = mode === "tracking" && pointer.inside && Math.hypot(pointer.x - t.x, pointer.y - t.y) <= t.r;
+
+        // Anillo de vida en Flick Shot
+        if (mode === "flick" && Number.isFinite(t.maxLife)) {
+          const ratio = Math.max(0, t.life / t.maxLife);
+          ctx.strokeStyle = ratio > 0.35 ? "#38bdf8" : "#f59e0b";
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(t.x, t.y, t.r + 7, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ratio);
+          ctx.stroke();
+        }
+
+        // Resplandor exterior
+        ctx.fillStyle = isTracked ? "rgba(34, 197, 94, 0.22)" : "rgba(56, 189, 248, 0.16)";
+        ctx.beginPath();
+        ctx.arc(t.x, t.y, t.r + 5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Círculo principal
+        ctx.fillStyle = isTracked ? "#22c55e" : "#38bdf8";
+        ctx.beginPath();
+        ctx.arc(t.x, t.y, t.r, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Anillo interior y centro
+        ctx.strokeStyle = "#f8fafc";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(t.x, t.y, t.r * 0.55, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.fillStyle = "#090d16";
+        ctx.beginPath();
+        ctx.arc(t.x, t.y, Math.max(3, t.r * 0.16), 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Partículas
+      for (const p of particles) {
+        ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      // Textos flotantes
+      ctx.font = "bold 13px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      for (const ft of floatingTexts) {
+        ctx.globalAlpha = Math.min(1, ft.life * 1.6);
+        ctx.fillStyle = ft.color;
+        ctx.fillText(ft.text, ft.x, ft.y);
+      }
+      ctx.globalAlpha = 1;
+
+      // Mira personalizada dentro del canvas
+      if (running && pointer.inside) {
+        ctx.strokeStyle = "rgba(248, 250, 252, 0.7)";
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(pointer.x - 10, pointer.y);
+        ctx.lineTo(pointer.x + 10, pointer.y);
+        ctx.moveTo(pointer.x, pointer.y - 10);
+        ctx.lineTo(pointer.x, pointer.y + 10);
+        ctx.stroke();
+      }
+    }
+
+    function frame(now) {
+      const dt = Math.min(0.05, (now - lastTimestamp) / 1000 || 0);
+      lastTimestamp = now;
+      updateSimulation(dt, now);
+      drawArena(now);
+      requestAnimationFrame(frame);
+    }
+
+    function getPointerCoords(evt) {
+      const rect = canvas.getBoundingClientRect();
+      return {
+        x: ((evt.clientX - rect.left) / rect.width) * W,
+        y: ((evt.clientY - rect.top) / rect.height) * H
+      };
+    }
+
+    canvas.addEventListener("mousemove", evt => {
+      const pos = getPointerCoords(evt);
+      pointer.x = pos.x;
+      pointer.y = pos.y;
+      pointer.inside = true;
+    });
+
+    canvas.addEventListener("mouseleave", () => {
+      pointer.inside = false;
+    });
+
+    canvas.addEventListener("mousedown", evt => {
+      if (evt.button !== 0 || !running || mode === "tracking") return;
+      const pos = getPointerCoords(evt);
+      const now = performance.now();
+
+      let hitIndex = -1;
+      for (let i = targets.length - 1; i >= 0; i--) {
+        const t = targets[i];
+        if (Math.hypot(pos.x - t.x, pos.y - t.y) <= t.r) {
+          hitIndex = i;
+          break;
+        }
+      }
+
+      if (hitIndex !== -1) {
+        const hitTarget = targets[hitIndex];
+        const rt = Math.round(now - hitTarget.spawnedAt);
+        reactionTimes.push(rt);
+        hits++;
+        const bonus = Math.max(25, Math.round(250 - rt * 0.2));
+        score += bonus;
+
+        spawnBurst(hitTarget.x, hitTarget.y, "#38bdf8", 11);
+        addFloatText(hitTarget.x, hitTarget.y - 10, `+${bonus} (${rt}ms)`, "#4ade80");
+        playTone(680 + Math.min(350, (600 - rt) * 0.5), "sine", 0.06, 0.07);
+
+        targets.splice(hitIndex, 1);
+        spawnTarget(now);
+      } else {
+        misses++;
+        score = Math.max(0, score - 25);
+        addFloatText(pos.x, pos.y - 8, "-25", "#ef4444");
+        playTone(170, "sawtooth", 0.08, 0.05);
+      }
+
+      updateHUD();
+    });
+
+    function setupButtonGroup(groupId, onSelect) {
+      const group = document.getElementById(groupId);
+      group.querySelectorAll("button").forEach(btn => {
+        btn.addEventListener("click", () => {
+          group.querySelectorAll("button").forEach(b => b.classList.remove("active"));
+          btn.classList.add("active");
+          onSelect(btn);
+          updateBestLabel();
+          if (!running) {
+            timeLeft = duration;
+            updateHUD();
+            overlayDesc.innerHTML = MODE_DESCRIPTIONS[mode];
+          }
+        });
+      });
+    }
+
+    setupButtonGroup("mode-group", btn => { mode = btn.dataset.mode; });
+    setupButtonGroup("duration-group", btn => { duration = Number(btn.dataset.dur); });
+    setupButtonGroup("size-group", btn => { baseRadius = SIZE_MAP[btn.dataset.size]; });
+
+    document.getElementById("btn-sound").addEventListener("click", evt => {
+      soundEnabled = !soundEnabled;
+      evt.target.textContent = `Sonido: ${soundEnabled ? "ON" : "OFF"}`;
+      evt.target.classList.toggle("active", soundEnabled);
+    });
+
+    document.getElementById("btn-start").addEventListener("click", startRound);
+    overlayBtn.addEventListener("click", startRound);
+
+    window.addEventListener("keydown", evt => {
+      if (evt.key.toLowerCase() === "r") {
+        startRound();
+      }
+    });
+
+    updateBestLabel();
+    updateHUD();
+    requestAnimationFrame(frame);
+  </script>
+</body>
+</html>

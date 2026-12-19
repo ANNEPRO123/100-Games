@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>2048 Retro</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: #0c1017;
+      color: #f3f4f6;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      padding: 16px;
+      gap: 12px;
+    }
+
+    .hud {
+      width: 440px;
+      max-width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      background: #151b26;
+      border: 1px solid #293448;
+      border-radius: 10px;
+      padding: 10px 16px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .hud div strong {
+      color: #fbbf24;
+      font-size: 16px;
+    }
+
+    button {
+      background: #f59e0b;
+      color: #1c1917;
+      border: none;
+      border-radius: 8px;
+      padding: 7px 14px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: #fbbf24;
+    }
+
+    .board-wrapper {
+      position: relative;
+      width: 440px;
+      max-width: 100%;
+      aspect-ratio: 1 / 1;
+      background: #151b26;
+      border: 2px solid #293448;
+      border-radius: 14px;
+      padding: 12px;
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.58);
+      touch-action: none;
+    }
+
+    .grid {
+      width: 100%;
+      height: 100%;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      grid-template-rows: repeat(4, 1fr);
+      gap: 10px;
+    }
+
+    .tile {
+      border-radius: 10px;
+      background: #0b0f16;
+      border: 1px solid #212c3d;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 900;
+      font-size: clamp(22px, 6vw, 34px);
+      user-select: none;
+      transition: background 0.1s ease, transform 0.1s ease;
+    }
+
+    .v2 { background: #1e293b; color: #f8fafc; }
+    .v4 { background: #26354d; color: #f8fafc; }
+    .v8 { background: #9a3412; color: #ffedd5; }
+    .v16 { background: #c2410c; color: #fff7ed; }
+    .v32 { background: #b91c1c; color: #fef2f2; }
+    .v64 { background: #dc2626; color: #ffffff; }
+    .v128 { background: #ca8a04; color: #fefce8; font-size: clamp(20px, 5vw, 29px); }
+    .v256 { background: #eab308; color: #1c1917; font-size: clamp(20px, 5vw, 29px); }
+    .v512 { background: #15803d; color: #f0fdf4; font-size: clamp(20px, 5vw, 29px); }
+    .v1024 { background: #0369a1; color: #f0f9ff; font-size: clamp(18px, 4.4vw, 25px); }
+    .v2048 { background: #7e22ce; color: #faf5ff; font-size: clamp(18px, 4.4vw, 25px); box-shadow: 0 0 18px rgba(192, 132, 252, 0.45); }
+    .v-super { background: #be185d; color: #fdf2f8; font-size: clamp(17px, 4vw, 23px); }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(11, 15, 22, 0.86);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 20px;
+      gap: 12px;
+      border-radius: 12px;
+    }
+
+    .overlay.hidden {
+      display: none;
+    }
+
+    .overlay h1 {
+      font-size: 28px;
+    }
+
+    .overlay p {
+      font-size: 14px;
+      color: #cbd5e1;
+      max-width: 320px;
+      line-height: 1.45;
+    }
+
+    .controls-hint {
+      font-size: 12.5px;
+      color: #9ca3af;
+      text-align: center;
+      line-height: 1.45;
+    }
+  </style>
+</head>
+<body>
+  <div class="hud">
+    <div>Puntos: <strong id="score">0</strong></div>
+    <div>Récord: <strong id="best">0</strong></div>
+    <button id="restartBtn" type="button">Reiniciar</button>
+  </div>
+
+  <div class="board-wrapper" id="boardWrapper">
+    <div id="grid" class="grid"></div>
+    <div id="overlay" class="overlay hidden">
+      <h1 id="overlayTitle">SIN MOVIMIENTOS</h1>
+      <p id="overlayText"></p>
+      <button id="overlayBtn" type="button">Jugar de nuevo</button>
+    </div>
+  </div>
+
+  <p class="controls-hint">
+    Mover fichas: <strong>Flechas o WASD</strong> (o deslizar) · Reiniciar: <strong>R o Enter</strong>
+  </p>
+
+  <script>
+    const SIZE = 4;
+    const gridEl = document.getElementById("grid");
+    const boardWrapper = document.getElementById("boardWrapper");
+    const scoreEl = document.getElementById("score");
+    const bestEl = document.getElementById("best");
+    const restartBtn = document.getElementById("restartBtn");
+    const overlay = document.getElementById("overlay");
+    const overlayTitle = document.getElementById("overlayTitle");
+    const overlayText = document.getElementById("overlayText");
+    const overlayBtn = document.getElementById("overlayBtn");
+
+    let board = [];
+    let score = 0;
+    let bestScore = Number(localStorage.getItem("game2048_best") || 0);
+    let reached2048 = false;
+    let touchStartX = null;
+    let touchStartY = null;
+    let cells = [];
+
+    bestEl.textContent = String(bestScore);
+
+    function initCells() {
+      gridEl.innerHTML = "";
+      cells = [];
+      for (let i = 0; i < SIZE * SIZE; i++) {
+        const div = document.createElement("div");
+        div.className = "tile";
+        gridEl.appendChild(div);
+        cells.push(div);
+      }
+    }
+
+    function updateHud() {
+      scoreEl.textContent = String(score);
+      if (score > bestScore) {
+        bestScore = score;
+        bestEl.textContent = String(bestScore);
+        localStorage.setItem("game2048_best", String(bestScore));
+      }
+    }
+
+    function spawnRandomTile() {
+      const empty = [];
+      for (let r = 0; r < SIZE; r++) {
+        for (let c = 0; c < SIZE; c++) {
+          if (board[r][c] === 0) empty.push([r, c]);
+        }
+      }
+      if (empty.length === 0) return false;
+      const [r, c] = empty[Math.floor(Math.random() * empty.length)];
+      board[r][c] = Math.random() < 0.9 ? 2 : 4;
+      return true;
+    }
+
+    function valueClass(val) {
+      if (val <= 2048) return `v${val}`;
+      return "v-super";
+    }
+
+    function render() {
+      for (let r = 0; r < SIZE; r++) {
+        for (let c = 0; c < SIZE; c++) {
+          const val = board[r][c];
+          const el = cells[r * SIZE + c];
+          el.className = "tile";
+          if (val > 0) {
+            el.classList.add(valueClass(val));
+            el.textContent = String(val);
+          } else {
+            el.textContent = "";
+          }
+        }
+      }
+    }
+
+    function slideAndMergeLine(line) {
+      const compact = line.filter((n) => n !== 0);
+      const merged = [];
+      let gained = 0;
+      let i = 0;
+
+      while (i < compact.length) {
+        if (i + 1 < compact.length && compact[i] === compact[i + 1]) {
+          const sum = compact[i] * 2;
+          merged.push(sum);
+          gained += sum;
+          if (sum >= 2048) reached2048 = true;
+          i += 2;
+        } else {
+          merged.push(compact[i]);
+          i += 1;
+        }
+      }
+
+      while (merged.length < SIZE) {
+        merged.push(0);
+      }
+
+      const changed = merged.some((v, idx) => v !== line[idx]);
+      return { line: merged, gained, changed };
+    }
+
+    function hasMovesLeft() {
+      for (let r = 0; r < SIZE; r++) {
+        for (let c = 0; c < SIZE; c++) {
+          const val = board[r][c];
+          if (val === 0) return true;
+          if (c + 1 < SIZE && board[r][c + 1] === val) return true;
+          if (r + 1 < SIZE && board[r + 1][c] === val) return true;
+        }
+      }
+      return false;
+    }
+
+    function move(dir) {
+      let moved = false;
+      let totalGained = 0;
+
+      if (dir === "left" || dir === "right") {
+        for (let r = 0; r < SIZE; r++) {
+          let row = [...board[r]];
+          if (dir === "right") row.reverse();
+          const res = slideAndMergeLine(row);
+          if (dir === "right") res.line.reverse();
+          if (res.changed) moved = true;
+          totalGained += res.gained;
+          board[r] = res.line;
+        }
+      } else if (dir === "up" || dir === "down") {
+        for (let c = 0; c < SIZE; c++) {
+          let col = [];
+          for (let r = 0; r < SIZE; r++) col.push(board[r][c]);
+          if (dir === "down") col.reverse();
+          const res = slideAndMergeLine(col);
+          if (dir === "down") res.line.reverse();
+          if (res.changed) moved = true;
+          totalGained += res.gained;
+          for (let r = 0; r < SIZE; r++) board[r][c] = res.line[r];
+        }
+      }
+
+      if (!moved) return;
+
+      score += totalGained;
+      updateHud();
+      spawnRandomTile();
+      render();
+
+      if (!hasMovesLeft()) {
+        overlayTitle.textContent = reached2048 ? "¡GRAN PARTIDA!" : "SIN MOVIMIENTOS";
+        overlayText.textContent = `Puntuación final: ${score} · Récord: ${bestScore}`;
+        overlay.classList.remove("hidden");
+      }
+    }
+
+    function startNewGame() {
+      board = Array.from({ length: SIZE }, () => Array(SIZE).fill(0));
+      score = 0;
+      reached2048 = false;
+      overlay.classList.add("hidden");
+      spawnRandomTile();
+      spawnRandomTile();
+      updateHud();
+      render();
+    }
+
+    document.addEventListener("keydown", (e) => {
+      const k = e.key.toLowerCase();
+      if (["arrowup", "arrowdown", "arrowleft", "arrowright"].includes(k)) {
+        e.preventDefault();
+      }
+      if (!overlay.classList.contains("hidden")) {
+        if (k === "r" || k === "enter") startNewGame();
+        return;
+      }
+      if (k === "arrowleft" || k === "a") move("left");
+      else if (k === "arrowright" || k === "d") move("right");
+      else if (k === "arrowup" || k === "w") move("up");
+      else if (k === "arrowdown" || k === "s") move("down");
+      else if (k === "r") startNewGame();
+    });
+
+    boardWrapper.addEventListener("pointerdown", (e) => {
+      touchStartX = e.clientX;
+      touchStartY = e.clientY;
+    });
+
+    boardWrapper.addEventListener("pointerup", (e) => {
+      if (touchStartX === null || touchStartY === null) return;
+      const dx = e.clientX - touchStartX;
+      const dy = e.clientY - touchStartY;
+      touchStartX = null;
+      touchStartY = null;
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
+      if (Math.abs(dx) > Math.abs(dy)) {
+        move(dx > 0 ? "right" : "left");
+      } else {
+        move(dy > 0 ? "down" : "up");
+      }
+    });
+
+    restartBtn.addEventListener("click", startNewGame);
+    overlayBtn.addEventListener("click", startNewGame);
+
+    initCells();
+    startNewGame();
+  </script>
+</body>
+</html>

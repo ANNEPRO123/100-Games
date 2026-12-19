@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Reflejos Retro</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: #0c1017;
+      color: #f3f4f6;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      padding: 16px;
+      gap: 12px;
+    }
+
+    .hud {
+      width: 440px;
+      max-width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      background: #151b26;
+      border: 1px solid #293448;
+      border-radius: 10px;
+      padding: 10px 16px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .hud div strong {
+      color: #4ade80;
+      font-size: 16px;
+    }
+
+    .arena {
+      width: 440px;
+      max-width: 100%;
+      aspect-ratio: 4 / 3;
+      border-radius: 16px;
+      border: 2px solid #293448;
+      background: #151b26;
+      color: #f8fafc;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      gap: 10px;
+      cursor: pointer;
+      user-select: none;
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.58);
+      transition: background 0.1s ease, border-color 0.1s ease;
+    }
+
+    .arena.waiting {
+      background: #451a03;
+      border-color: #f59e0b;
+    }
+
+    .arena.ready {
+      background: #14532d;
+      border-color: #4ade80;
+    }
+
+    .arena.early {
+      background: #4c0519;
+      border-color: #fb7185;
+    }
+
+    .arena h1 {
+      font-size: 28px;
+      letter-spacing: 0.6px;
+    }
+
+    .arena p {
+      font-size: 15px;
+      color: #e2e8f0;
+      max-width: 320px;
+      line-height: 1.45;
+    }
+
+    .controls-hint {
+      font-size: 12.5px;
+      color: #9ca3af;
+      text-align: center;
+      line-height: 1.45;
+    }
+  </style>
+</head>
+<body>
+  <div class="hud">
+    <div>Último: <strong id="lastMs">--</strong></div>
+    <div>Promedio (5): <strong id="avgMs">--</strong></div>
+    <div>Mejor: <strong id="bestMs">--</strong></div>
+  </div>
+
+  <div id="arena" class="arena" role="button" tabindex="0" aria-label="Zona de prueba de reflejos">
+    <h1 id="stateTitle">PRUEBA DE REFLEJOS</h1>
+    <p id="stateDesc">
+      Haz clic o pulsa Espacio para empezar. Cuando el panel se ponga verde, reacciona lo más rápido posible.
+    </p>
+  </div>
+
+  <p class="controls-hint">
+    Reaccionar / Continuar: <strong>Clic o Espacio</strong>
+  </p>
+
+  <script>
+    const arena = document.getElementById("arena");
+    const stateTitle = document.getElementById("stateTitle");
+    const stateDesc = document.getElementById("stateDesc");
+    const lastMsEl = document.getElementById("lastMs");
+    const avgMsEl = document.getElementById("avgMs");
+    const bestMsEl = document.getElementById("bestMs");
+
+    // Estados: idle | waiting | ready | early | result
+    let phase = "idle";
+    let waitTimeout = null;
+    let goTimestamp = 0;
+    let history = [];
+    let bestMs = localStorage.getItem("reflejos_best_ms")
+      ? Number(localStorage.getItem("reflejos_best_ms"))
+      : null;
+
+    function formatMs(val) {
+      return `${Math.round(val)} ms`;
+    }
+
+    function updateHud(lastVal = null) {
+      lastMsEl.textContent = lastVal !== null ? formatMs(lastVal) : "--";
+      if (history.length > 0) {
+        const sum = history.reduce((acc, n) => acc + n, 0);
+        avgMsEl.textContent = formatMs(sum / history.length);
+      } else {
+        avgMsEl.textContent = "--";
+      }
+      bestMsEl.textContent = bestMs !== null ? formatMs(bestMs) : "--";
+    }
+
+    function setArenaVisual(cls, title, desc) {
+      arena.className = cls ? `arena ${cls}` : "arena";
+      stateTitle.textContent = title;
+      stateDesc.textContent = desc;
+    }
+
+    function armRound() {
+      clearTimeout(waitTimeout);
+      phase = "waiting";
+      setArenaVisual("waiting", "ESPERA EL VERDE...", "No pulses todavía. Espera a que cambie de color.");
+      const delay = 1100 + Math.random() * 2200;
+      waitTimeout = setTimeout(() => {
+        if (phase !== "waiting") return;
+        phase = "ready";
+        goTimestamp = performance.now();
+        setArenaVisual("ready", "¡AHORA!", "Pulsa clic o Espacio ya mismo.");
+      }, delay);
+    }
+
+    function handleTrigger() {
+      if (phase === "idle" || phase === "result" || phase === "early") {
+        armRound();
+        return;
+      }
+
+      if (phase === "waiting") {
+        clearTimeout(waitTimeout);
+        phase = "early";
+        setArenaVisual(
+          "early",
+          "¡TE ADELANTASTE!",
+          "Pulsaste antes de que se pusiera verde. Haz clic o pulsa Espacio para reintentar."
+        );
+        return;
+      }
+
+      if (phase === "ready") {
+        const elapsed = Math.max(1, performance.now() - goTimestamp);
+        history.push(elapsed);
+        if (history.length > 5) history.shift();
+
+        if (bestMs === null || elapsed < bestMs) {
+          bestMs = elapsed;
+          localStorage.setItem("reflejos_best_ms", String(Math.round(bestMs)));
+        }
+
+        phase = "result";
+        updateHud(elapsed);
+        setArenaVisual(
+          "",
+          formatMs(elapsed),
+          "¡Buen reflejo! Haz clic o pulsa Espacio para otra ronda."
+        );
+      }
+    }
+
+    arena.addEventListener("click", handleTrigger);
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === " ") {
+        e.preventDefault();
+        handleTrigger();
+      }
+    });
+
+    updateHud(null);
+  </script>
+</body>
+</html>

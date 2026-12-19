@@ -1,0 +1,1074 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mini Avatar World — Cabaña, Granja y Cocina</title>
+  <style>
+    :root {
+      --bg: #111827;
+      --panel: #1f2937;
+      --panel-border: #374151;
+      --text: #f9fafb;
+      --muted: #9ca3af;
+      --accent: #34d399;
+      --accent-dark: #059669;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      gap: 14px;
+    }
+
+    header {
+      width: 100%;
+      max-width: 1080px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    header h1 {
+      font-size: 1.3rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .badge {
+      font-size: 0.75rem;
+      background: rgba(52, 211, 153, 0.15);
+      color: var(--accent);
+      border: 1px solid rgba(52, 211, 153, 0.35);
+      padding: 3px 8px;
+      border-radius: 999px;
+    }
+
+    .controls-hint {
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    .controls-hint kbd {
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      padding: 2px 6px;
+      border-radius: 5px;
+      color: var(--text);
+      font-size: 0.8rem;
+    }
+
+    .app-layout {
+      width: 100%;
+      max-width: 1080px;
+      display: grid;
+      grid-template-columns: 1fr 310px;
+      gap: 16px;
+      align-items: start;
+    }
+
+    @media (max-width: 900px) {
+      .app-layout {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .world-container {
+      position: relative;
+      background: #0b1320;
+      border: 2px solid var(--panel-border);
+      border-radius: 14px;
+      overflow: hidden;
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.45);
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      cursor: pointer;
+    }
+
+    .dialogue-box {
+      position: absolute;
+      left: 14px;
+      right: 14px;
+      bottom: 14px;
+      background: rgba(17, 24, 39, 0.94);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 12px;
+      padding: 12px 16px;
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45);
+    }
+
+    .dialogue-box.active {
+      display: flex;
+    }
+
+    .dialogue-title {
+      font-weight: 700;
+      color: var(--accent);
+      font-size: 0.92rem;
+      margin-bottom: 3px;
+    }
+
+    .dialogue-text {
+      font-size: 0.9rem;
+      line-height: 1.4;
+      color: #e5e7eb;
+    }
+
+    .dialogue-close {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid var(--panel-border);
+      border-radius: 8px;
+      padding: 6px 10px;
+      cursor: pointer;
+      font-size: 0.8rem;
+      flex-shrink: 0;
+    }
+
+    .dialogue-close:hover {
+      color: var(--text);
+      border-color: var(--muted);
+    }
+
+    .sidebar {
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      border-radius: 14px;
+      padding: 15px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .sidebar h2 {
+      font-size: 0.98rem;
+      border-bottom: 1px solid var(--panel-border);
+      padding-bottom: 7px;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      background: var(--bg);
+      padding: 10px;
+      border-radius: 10px;
+      border: 1px solid var(--panel-border);
+      font-size: 0.8rem;
+    }
+
+    .stat-item strong {
+      color: var(--accent);
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .field label {
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .field input[type="text"],
+    .field select {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--panel-border);
+      border-radius: 8px;
+      padding: 6px 9px;
+      font-size: 0.86rem;
+      outline: none;
+    }
+
+    .swatches {
+      display: flex;
+      gap: 7px;
+      flex-wrap: wrap;
+    }
+
+    .swatch {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      border: 2px solid transparent;
+      cursor: pointer;
+      transition: transform 0.12s ease;
+    }
+
+    .swatch:hover {
+      transform: scale(1.08);
+    }
+
+    .swatch.selected {
+      border-color: #ffffff;
+      box-shadow: 0 0 0 2px var(--accent);
+    }
+
+    .btn-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    button.action-btn {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--panel-border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    button.action-btn:hover {
+      border-color: var(--accent);
+      background: rgba(52, 211, 153, 0.12);
+    }
+
+    button.action-btn.primary {
+      background: var(--accent-dark);
+      border-color: var(--accent);
+      grid-column: span 2;
+    }
+
+    button.action-btn.primary:hover {
+      background: var(--accent);
+      color: #06281e;
+    }
+
+    .status-bar {
+      font-size: 0.78rem;
+      color: var(--muted);
+      background: var(--bg);
+      border-radius: 8px;
+      padding: 8px 10px;
+      line-height: 1.4;
+      border: 1px solid var(--panel-border);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>🌿 Mini Avatar World <span class="badge">Cabaña · Granja · Cocina</span></h1>
+    <div class="controls-hint">
+      Mover: <kbd>WASD</kbd> / <kbd>Flechas</kbd> / <kbd>Clic</kbd> · Acción: <kbd>E</kbd>
+    </div>
+  </header>
+
+  <main class="app-layout">
+    <div class="world-container">
+      <canvas id="worldCanvas" width="720" height="480"></canvas>
+      <div id="dialogueBox" class="dialogue-box" role="status" aria-live="polite">
+        <div>
+          <div id="dialogueTitle" class="dialogue-title"></div>
+          <div id="dialogueText" class="dialogue-text"></div>
+        </div>
+        <button id="closeDialogue" class="dialogue-close">Cerrar</button>
+      </div>
+    </div>
+
+    <aside class="sidebar">
+      <h2>Estado e Inventario</h2>
+      <div class="stats-grid">
+        <div class="stat-item">🌸 Flores: <strong id="statFlowers">0</strong></div>
+        <div class="stat-item">🥩 Carne: <strong id="statMeat">0</strong></div>
+        <div class="stat-item">💧 Hidratación: <strong id="statWater">80%</strong></div>
+        <div class="stat-item">🍽️ Saciedad: <strong id="statFood">75%</strong></div>
+        <div class="stat-item">⚔️ Espada: <strong id="statSword">No</strong></div>
+        <div class="stat-item">🕒 Hora: <strong id="statTime">Día</strong></div>
+      </div>
+
+      <h2>Personalizar Avatar</h2>
+
+      <div class="field">
+        <label for="avatarName">Nombre</label>
+        <input id="avatarName" type="text" maxlength="16" value="Viajero" />
+      </div>
+
+      <div class="field">
+        <label for="hatStyle">Sombrero</label>
+        <select id="hatStyle">
+          <option value="none">Sin sombrero</option>
+          <option value="cap">Gorra</option>
+          <option value="beanie">Gorro de lana</option>
+          <option value="wizard">Sombrero de mago</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label>Tono de piel</label>
+        <div id="skinSwatches" class="swatches"></div>
+      </div>
+
+      <div class="field">
+        <label>Cabello</label>
+        <div id="hairSwatches" class="swatches"></div>
+      </div>
+
+      <div class="field">
+        <label>Camiseta</label>
+        <div id="shirtSwatches" class="swatches"></div>
+      </div>
+
+      <div class="btn-row">
+        <button id="cycleTimeBtn" class="action-btn">🌓 Cambiar hora</button>
+        <button id="randomBtn" class="action-btn">🎲 Aleatorio</button>
+        <button id="interactBtn" class="action-btn primary">✨ Interactuar (E)</button>
+      </div>
+
+      <div id="statusBar" class="status-bar">
+        Explora el prado, entra a la cabaña o acércate al estanque.
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    const canvas = document.getElementById("worldCanvas");
+    const ctx = canvas.getContext("2d");
+
+    const dialogueBox = document.getElementById("dialogueBox");
+    const dialogueTitle = document.getElementById("dialogueTitle");
+    const dialogueText = document.getElementById("dialogueText");
+    const closeDialogue = document.getElementById("closeDialogue");
+    const statusBar = document.getElementById("statusBar");
+
+    const SKIN_COLORS = ["#fcd5b5", "#e0ac69", "#c68642", "#8d5524", "#5c3818"];
+    const HAIR_COLORS = ["#2b1d0e", "#6f4e37", "#b55239", "#eab308", "#38bdf8", "#ec4899"];
+    const SHIRT_COLORS = ["#ef4444", "#3b82f6", "#10b981", "#f59e0b", "#8b5cf6", "#ec4899"];
+    const TIME_MODES = ["day", "sunset", "night"];
+    const TIME_LABELS = { day: "Día", sunset: "Atardecer", night: "Noche" };
+
+    const avatar = {
+      name: "Viajero",
+      x: 360,
+      y: 285,
+      radius: 14,
+      speed: 180,
+      target: null,
+      facing: "down",
+      walkPhase: 0,
+      skin: SKIN_COLORS[0],
+      hair: HAIR_COLORS[0],
+      shirt: SHIRT_COLORS[1],
+      hat: "cap",
+      location: "outside", // "outside" | "cabin"
+      hasSword: false,
+      flowers: 0,
+      rawMeat: 0,
+      water: 80,
+      hunger: 75,
+      slashTimer: 0
+    };
+
+    let timeModeIndex = 0;
+    const keys = new Set();
+
+    // Flores recolectables en el exterior
+    const flowers = [
+      { id: 1, x: 245, y: 215, color: "#f43f5e", collected: false },
+      { id: 2, x: 395, y: 170, color: "#facc15", collected: false },
+      { id: 3, x: 430, y: 345, color: "#c084fc", collected: false },
+      { id: 4, x: 180, y: 325, color: "#fb923c", collected: false },
+      { id: 5, x: 470, y: 120, color: "#f472b6", collected: false }
+    ];
+
+    // Vacas en el exterior
+    const cows = [
+      { id: 1, x: 390, y: 225, vx: 22, vy: 12, timer: 1.5, alive: true },
+      { id: 2, x: 445, y: 310, vx: -18, vy: 14, timer: 2.2, alive: true }
+    ];
+
+    // Obstáculos exteriores
+    const outsideObstacles = [
+      { x: 110, y: 95, w: 120, h: 72 }, // Cabaña
+      { x: 545, y: 80, w: 46, h: 46 },
+      { x: 615, y: 125, w: 46, h: 46 },
+      { x: 85, y: 345, w: 46, h: 46 },
+      { x: 585, y: 350, w: 46, h: 46 },
+      { x: 265, y: 375, w: 38, h: 28 },
+      { x: 312, y: 392, w: 28, h: 22 },
+      { x: 265, y: 175, w: 26, h: 22 }
+    ];
+
+    // Obstáculos interiores de la cabaña
+    const cabinObstacles = [
+      { x: 120, y: 95, w: 480, h: 36 }, // Pared superior
+      { x: 120, y: 95, w: 28, h: 290 }, // Pared izquierda
+      { x: 572, y: 95, w: 28, h: 290 }, // Pared derecha
+      { x: 155, y: 140, w: 110, h: 68 }, // Cama
+      { x: 435, y: 140, w: 125, h: 62 }  // Cocina
+    ];
+
+    function showDialogue(title, text) {
+      dialogueTitle.textContent = title;
+      dialogueText.textContent = text;
+      dialogueBox.classList.add("active");
+    }
+
+    function updateStatsUI() {
+      document.getElementById("statFlowers").textContent = avatar.flowers;
+      document.getElementById("statMeat").textContent = avatar.rawMeat;
+      document.getElementById("statWater").textContent = `${avatar.water}%`;
+      document.getElementById("statFood").textContent = `${avatar.hunger}%`;
+      document.getElementById("statSword").textContent = avatar.hasSword ? "Sí" : "No";
+      document.getElementById("statTime").textContent = TIME_LABELS[TIME_MODES[timeModeIndex]];
+    }
+
+    function buildSwatches(containerId, colors, propName) {
+      const container = document.getElementById(containerId);
+      colors.forEach((color) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "swatch" + (avatar[propName] === color ? " selected" : "");
+        btn.style.background = color;
+        btn.addEventListener("click", () => {
+          avatar[propName] = color;
+          container.querySelectorAll(".swatch").forEach((el) => el.classList.remove("selected"));
+          btn.classList.add("selected");
+        });
+        container.appendChild(btn);
+      });
+    }
+
+    function syncSwatchesUI() {
+      const map = [
+        ["skinSwatches", "skin"],
+        ["hairSwatches", "hair"],
+        ["shirtSwatches", "shirt"]
+      ];
+      map.forEach(([id, prop]) => {
+        const swatches = document.querySelectorAll(`#${id} .swatch`);
+        swatches.forEach((el) => {
+          const rgb = el.style.backgroundColor;
+          const num = parseInt(avatar[prop].replace("#", ""), 16);
+          const expected = `rgb(${(num >> 16) & 255}, ${(num >> 8) & 255}, ${num & 255})`;
+          el.classList.toggle("selected", rgb === expected);
+        });
+      });
+    }
+
+    buildSwatches("skinSwatches", SKIN_COLORS, "skin");
+    buildSwatches("hairSwatches", HAIR_COLORS, "hair");
+    buildSwatches("shirtSwatches", SHIRT_COLORS, "shirt");
+
+    document.getElementById("avatarName").addEventListener("input", (e) => {
+      avatar.name = e.target.value.trim() || "Viajero";
+    });
+
+    document.getElementById("hatStyle").addEventListener("change", (e) => {
+      avatar.hat = e.target.value;
+    });
+
+    document.getElementById("cycleTimeBtn").addEventListener("click", () => {
+      timeModeIndex = (timeModeIndex + 1) % TIME_MODES.length;
+      updateStatsUI();
+      statusBar.textContent = `Hora cambiada a: ${TIME_LABELS[TIME_MODES[timeModeIndex]]}.`;
+    });
+
+    document.getElementById("randomBtn").addEventListener("click", () => {
+      const hats = ["none", "cap", "beanie", "wizard"];
+      avatar.skin = SKIN_COLORS[Math.floor(Math.random() * SKIN_COLORS.length)];
+      avatar.hair = HAIR_COLORS[Math.floor(Math.random() * HAIR_COLORS.length)];
+      avatar.shirt = SHIRT_COLORS[Math.floor(Math.random() * SHIRT_COLORS.length)];
+      avatar.hat = hats[Math.floor(Math.random() * hats.length)];
+      document.getElementById("hatStyle").value = avatar.hat;
+      syncSwatchesUI();
+    });
+
+    function enterCabin() {
+      avatar.location = "cabin";
+      avatar.x = 360;
+      avatar.y = 335;
+      avatar.target = null;
+      showDialogue("🏡 Interior de la Cabaña", "A la izquierda tienes la cama (para dormir de noche), arriba/derecha la espada y a la derecha la cocina.");
+    }
+
+    function exitCabin() {
+      avatar.location = "outside";
+      avatar.x = 170;
+      avatar.y = 185;
+      avatar.target = null;
+      showDialogue("🌿 Exterior", "Has salido de la cabaña al prado.");
+    }
+
+    function getNearestAction() {
+      if (avatar.location === "outside") {
+        // Puerta de la cabaña
+        if (Math.hypot(avatar.x - 170, avatar.y - 172) <= 44) {
+          return { type: "enter_cabin", label: "Entrar a la cabaña" };
+        }
+        // Estanque para tomar agua
+        if (Math.hypot(avatar.x - 515, avatar.y - 255) <= 72) {
+          return { type: "drink_water", label: "Tomar agua del estanque" };
+        }
+        // Flores
+        for (const f of flowers) {
+          if (!f.collected && Math.hypot(avatar.x - f.x, avatar.y - f.y) <= 34) {
+            return { type: "pick_flower", flower: f, label: "Recoger flor" };
+          }
+        }
+        // Vacas
+        for (const c of cows) {
+          if (c.alive && Math.hypot(avatar.x - c.x, avatar.y - c.y) <= 46) {
+            return { type: "attack_cow", cow: c, label: "Atacar vaca con la espada" };
+          }
+        }
+      } else {
+        // Puerta de salida
+        if (Math.hypot(avatar.x - 360, avatar.y - 375) <= 46) {
+          return { type: "exit_cabin", label: "Salir de la cabaña" };
+        }
+        // Cama
+        if (Math.hypot(avatar.x - 210, avatar.y - 215) <= 56) {
+          return { type: "sleep_bed", label: "Dormir en la cama" };
+        }
+        // Espada en soporte
+        if (!avatar.hasSword && Math.hypot(avatar.x - 355, avatar.y - 155) <= 48) {
+          return { type: "take_sword", label: "Recoger espada" };
+        }
+        // Cocina
+        if (Math.hypot(avatar.x - 495, avatar.y - 210) <= 58) {
+          return { type: "cook_eat", label: "Cocinar y comer en la cocina" };
+        }
+      }
+      return null;
+    }
+
+    function triggerInteraction() {
+      const action = getNearestAction();
+      if (!action) {
+        showDialogue("💭 Sin acción cerca", "Acércate a un objeto o zona y pulsa E.");
+        return;
+      }
+
+      switch (action.type) {
+        case "enter_cabin":
+          enterCabin();
+          break;
+        case "exit_cabin":
+          exitCabin();
+          break;
+        case "drink_water":
+          avatar.water = Math.min(100, avatar.water + 25);
+          updateStatsUI();
+          showDialogue("💧 Agua fresca", `Bebiste agua clara del estanque. Hidratación: ${avatar.water}%.`);
+          break;
+        case "pick_flower":
+          action.flower.collected = true;
+          avatar.flowers += 1;
+          updateStatsUI();
+          showDialogue("🌸 Flor recogida", `Guardaste una flor en tu inventario (Total: ${avatar.flowers}).`);
+          break;
+        case "take_sword":
+          avatar.hasSword = true;
+          avatar.slashTimer = 0.25;
+          updateStatsUI();
+          showDialogue("⚔️ Espada equipada", "¡Tomaste la espada de la cabaña! Ahora puedes cazar vacas en el prado.");
+          break;
+        case "attack_cow":
+          if (!avatar.hasSword) {
+            showDialogue("⚔️ Necesitas una espada", "Entra a la cabaña y recoge la espada antes de atacar a una vaca.");
+          } else {
+            avatar.slashTimer = 0.28;
+            action.cow.alive = false;
+            avatar.rawMeat += 1;
+            updateStatsUI();
+            showDialogue("🥩 ¡Vaca cazada!", `Conseguiste 1 carne cruda (Total: ${avatar.rawMeat}). Llévala a la cocina de la cabaña para comerla.`);
+          }
+          break;
+        case "cook_eat":
+          if (avatar.rawMeat > 0) {
+            avatar.rawMeat -= 1;
+            avatar.hunger = Math.min(100, avatar.hunger + 35);
+            updateStatsUI();
+            showDialogue("🍳 Carne cocinada y comida", `Cocinaste la carne en la estufa y te la comiste. Saciedad: ${avatar.hunger}%.`);
+          } else {
+            showDialogue("🍳 Cocina vacía", "No tienes carne cruda. Usa la espada con una vaca afuera para conseguir carne.");
+          }
+          break;
+        case "sleep_bed":
+          if (TIME_MODES[timeModeIndex] === "night") {
+            timeModeIndex = 0; // Día
+            avatar.water = Math.min(100, avatar.water + 15);
+            avatar.hunger = Math.max(20, avatar.hunger - 10);
+            // Reaparece alguna vaca si se cazaron todas
+            if (cows.every((c) => !c.alive)) {
+              cows.forEach((c, idx) => {
+                c.alive = true;
+                c.x = 390 + idx * 55;
+                c.y = 240 + idx * 55;
+              });
+            }
+            updateStatsUI();
+            showDialogue("🌅 ¡Buenos días!", "Dormiste toda la noche en la cama y amaneció un nuevo día.");
+          } else {
+            showDialogue("🛏️ Aún es de día", "Solo puedes dormir en la cama cuando es de noche. Cambia la hora a Noche o espera.");
+          }
+          break;
+      }
+    }
+
+    document.getElementById("interactBtn").addEventListener("click", triggerInteraction);
+    closeDialogue.addEventListener("click", () => dialogueBox.classList.remove("active"));
+
+    window.addEventListener("keydown", (e) => {
+      const k = e.key.toLowerCase();
+      if (["arrowup", "arrowdown", "arrowleft", "arrowright", "w", "a", "s", "d", " "].includes(k)) {
+        e.preventDefault();
+      }
+      if (k === "e" || k === "enter") {
+        triggerInteraction();
+        return;
+      }
+      if (k === "escape") {
+        dialogueBox.classList.remove("active");
+        return;
+      }
+      keys.add(k);
+      avatar.target = null;
+    });
+
+    window.addEventListener("keyup", (e) => {
+      keys.delete(e.key.toLowerCase());
+    });
+
+    canvas.addEventListener("click", (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const scaleX = canvas.width / rect.width;
+      const scaleY = canvas.height / rect.height;
+      const cx = (e.clientX - rect.left) * scaleX;
+      const cy = (e.clientY - rect.top) * scaleY;
+      avatar.target = { x: cx, y: cy };
+    });
+
+    function collidesAt(nx, ny) {
+      const pad = 16;
+      if (nx < pad || nx > canvas.width - pad || ny < pad + 18 || ny > canvas.height - pad) {
+        return true;
+      }
+      const list = avatar.location === "outside" ? outsideObstacles : cabinObstacles;
+      for (const ob of list) {
+        const closestX = Math.max(ob.x, Math.min(nx, ob.x + ob.w));
+        const closestY = Math.max(ob.y, Math.min(ny, ob.y + ob.h));
+        const dx = nx - closestX;
+        const dy = ny - closestY;
+        if (dx * dx + dy * dy < (avatar.radius - 2) * (avatar.radius - 2)) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    function updateCows(dt) {
+      if (avatar.location !== "outside") return;
+      for (const c of cows) {
+        if (!c.alive) continue;
+        c.timer -= dt;
+        if (c.timer <= 0) {
+          c.timer = 1.6 + Math.random() * 1.8;
+          const angle = Math.random() * Math.PI * 2;
+          const speed = Math.random() < 0.35 ? 0 : 22;
+          c.vx = Math.cos(angle) * speed;
+          c.vy = Math.sin(angle) * speed;
+        }
+        const nx = c.x + c.vx * dt;
+        const ny = c.y + c.vy * dt;
+        if (nx > 330 && nx < 530 && ny > 120 && ny < 360) {
+          c.x = nx;
+          c.y = ny;
+        } else {
+          c.vx *= -1;
+          c.vy *= -1;
+        }
+      }
+    }
+
+    function update(dt) {
+      if (avatar.slashTimer > 0) {
+        avatar.slashTimer = Math.max(0, avatar.slashTimer - dt);
+      }
+
+      let vx = 0;
+      let vy = 0;
+      if (keys.has("arrowleft") || keys.has("a")) vx -= 1;
+      if (keys.has("arrowright") || keys.has("d")) vx += 1;
+      if (keys.has("arrowup") || keys.has("w")) vy -= 1;
+      if (keys.has("arrowdown") || keys.has("s")) vy += 1;
+
+      if (vx === 0 && vy === 0 && avatar.target) {
+        const dx = avatar.target.x - avatar.x;
+        const dy = avatar.target.y - avatar.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist > 4) {
+          vx = dx / dist;
+          vy = dy / dist;
+        } else {
+          avatar.target = null;
+        }
+      } else if (vx !== 0 || vy !== 0) {
+        const len = Math.hypot(vx, vy);
+        vx /= len;
+        vy /= len;
+      }
+
+      const moving = vx !== 0 || vy !== 0;
+      if (moving) {
+        if (Math.abs(vx) > Math.abs(vy)) {
+          avatar.facing = vx < 0 ? "left" : "right";
+        } else {
+          avatar.facing = vy < 0 ? "up" : "down";
+        }
+        const stepX = vx * avatar.speed * dt;
+        const stepY = vy * avatar.speed * dt;
+        if (!collidesAt(avatar.x + stepX, avatar.y)) avatar.x += stepX;
+        if (!collidesAt(avatar.x, avatar.y + stepY)) avatar.y += stepY;
+        avatar.walkPhase += dt * 11;
+      } else {
+        avatar.walkPhase = 0;
+      }
+
+      updateCows(dt);
+
+      const action = getNearestAction();
+      statusBar.textContent = action
+        ? `Acción disponible: ${action.label} (pulsa E)`
+        : `${avatar.location === "cabin" ? "Interior de la cabaña" : "Exterior"} · ${TIME_LABELS[TIME_MODES[timeModeIndex]]}`;
+    }
+
+    function drawOutside() {
+      ctx.fillStyle = "#4ade80";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      ctx.fillStyle = "#3fcf75";
+      for (let y = 0; y < canvas.height; y += 32) {
+        ctx.fillRect(0, y, canvas.width, 14);
+      }
+
+      // Sendero
+      ctx.fillStyle = "#e7c68a";
+      ctx.beginPath();
+      ctx.roundRect(150, 165, 65, 130, 16);
+      ctx.roundRect(150, 245, 330, 52, 20);
+      ctx.fill();
+
+      // Estanque
+      ctx.fillStyle = "#38bdf8";
+      ctx.beginPath();
+      ctx.ellipse(515, 255, 66, 44, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#bae6fd";
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      // Cabaña
+      const isNight = TIME_MODES[timeModeIndex] === "night";
+      ctx.fillStyle = "#b45309";
+      ctx.fillRect(114, 102, 112, 62);
+      ctx.fillStyle = "#7f1d1d";
+      ctx.beginPath();
+      ctx.moveTo(102, 106);
+      ctx.lineTo(170, 56);
+      ctx.lineTo(238, 106);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "#451a03";
+      ctx.fillRect(158, 130, 24, 34);
+      ctx.fillStyle = isNight ? "#fde047" : "#bae6fd";
+      ctx.fillRect(126, 118, 22, 20);
+
+      // Flores
+      for (const f of flowers) {
+        if (f.collected) continue;
+        ctx.fillStyle = "#166534";
+        ctx.fillRect(f.x - 1.5, f.y, 3, 8);
+        ctx.fillStyle = f.color;
+        ctx.beginPath();
+        ctx.arc(f.x, f.y - 2, 5.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#fef08a";
+        ctx.beginPath();
+        ctx.arc(f.x, f.y - 2, 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Vacas
+      for (const c of cows) {
+        if (!c.alive) continue;
+        ctx.fillStyle = "rgba(0,0,0,0.2)";
+        ctx.beginPath();
+        ctx.ellipse(c.x, c.y + 12, 16, 6, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#f8fafc";
+        ctx.beginPath();
+        ctx.roundRect(c.x - 15, c.y - 8, 30, 18, 6);
+        ctx.fill();
+        ctx.strokeStyle = "#1f2937";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        // Manchas
+        ctx.fillStyle = "#1f2937";
+        ctx.fillRect(c.x - 8, c.y - 5, 7, 6);
+        ctx.fillRect(c.x + 2, c.y, 6, 5);
+
+        // Cabeza
+        ctx.fillStyle = "#f8fafc";
+        ctx.fillRect(c.x + 12, c.y - 6, 8, 11);
+      }
+
+      // Rocas y árboles
+      ctx.fillStyle = "#9ca3af";
+      ctx.beginPath();
+      ctx.ellipse(284, 389, 19, 14, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      const treeCoords = [[545, 80], [615, 125], [85, 345], [585, 350]];
+      for (const [tx, ty] of treeCoords) {
+        ctx.fillStyle = "#78350f";
+        ctx.fillRect(tx + 17, ty + 24, 12, 18);
+        ctx.fillStyle = "#15803d";
+        ctx.beginPath();
+        ctx.arc(tx + 23, ty + 16, 20, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    function drawCabinInterior() {
+      // Suelo de madera
+      ctx.fillStyle = "#78350f";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      ctx.fillStyle = "#92400e";
+      ctx.fillRect(148, 130, 424, 250);
+
+      // Paredes
+      ctx.fillStyle = "#451a03";
+      ctx.fillRect(120, 95, 480, 36);
+      ctx.fillRect(120, 95, 28, 290);
+      ctx.fillRect(572, 95, 28, 290);
+
+      // Alfombra central
+      ctx.fillStyle = "#991b1b";
+      ctx.beginPath();
+      ctx.roundRect(295, 230, 130, 85, 10);
+      ctx.fill();
+
+      // Cama
+      ctx.fillStyle = "#b45309";
+      ctx.fillRect(155, 140, 110, 68);
+      ctx.fillStyle = "#38bdf8";
+      ctx.fillRect(162, 148, 96, 52);
+      ctx.fillStyle = "#f8fafc";
+      ctx.fillRect(162, 148, 26, 20);
+      ctx.fillStyle = "#fde68a";
+      ctx.font = "700 12px system-ui, sans-serif";
+      ctx.fillText("🛏️ CAMA", 180, 134);
+
+      // Espada en pared/soporte
+      if (!avatar.hasSword) {
+        ctx.strokeStyle = "#e5e7eb";
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(355, 132);
+        ctx.lineTo(355, 162);
+        ctx.stroke();
+        ctx.strokeStyle = "#f59e0b";
+        ctx.beginPath();
+        ctx.moveTo(347, 152);
+        ctx.lineTo(363, 152);
+        ctx.stroke();
+        ctx.fillStyle = "#fde68a";
+        ctx.fillText("⚔️ ESPADA", 326, 122);
+      }
+
+      // Cocina
+      ctx.fillStyle = "#6b7280";
+      ctx.fillRect(435, 140, 125, 62);
+      ctx.fillStyle = "#111827";
+      ctx.beginPath();
+      ctx.arc(470, 166, 12, 0, Math.PI * 2);
+      ctx.arc(520, 166, 12, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#ef4444";
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+      ctx.fillStyle = "#fde68a";
+      ctx.fillText("🍳 COCINA", 465, 134);
+
+      // Puerta de salida
+      ctx.fillStyle = "#d97706";
+      ctx.fillRect(335, 372, 50, 14);
+      ctx.fillStyle = "#f9fafb";
+      ctx.fillText("SALIDA", 338, 402);
+    }
+
+    function drawAvatar() {
+      const bob = Math.sin(avatar.walkPhase) * 2.5;
+      const legSwing = Math.sin(avatar.walkPhase) * 4;
+
+      ctx.fillStyle = "rgba(0,0,0,0.25)";
+      ctx.beginPath();
+      ctx.ellipse(avatar.x, avatar.y + 15, 13, 5.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = "#1e3a8a";
+      ctx.lineWidth = 4;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(avatar.x - 5, avatar.y + 6);
+      ctx.lineTo(avatar.x - 5 + legSwing, avatar.y + 14);
+      ctx.moveTo(avatar.x + 5, avatar.y + 6);
+      ctx.lineTo(avatar.x + 5 - legSwing, avatar.y + 14);
+      ctx.stroke();
+
+      ctx.fillStyle = avatar.shirt;
+      ctx.beginPath();
+      ctx.roundRect(avatar.x - 10, avatar.y - 5 + bob, 20, 13, 6);
+      ctx.fill();
+
+      ctx.fillStyle = avatar.skin;
+      ctx.beginPath();
+      ctx.arc(avatar.x, avatar.y - 14 + bob, 10, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = avatar.hair;
+      ctx.beginPath();
+      ctx.arc(avatar.x, avatar.y - 16 + bob, 10, Math.PI, Math.PI * 2);
+      ctx.fill();
+
+      // Espada equipada
+      if (avatar.hasSword) {
+        const swingAngle = avatar.slashTimer > 0 ? -0.9 : 0.35;
+        ctx.save();
+        ctx.translate(avatar.x + 12, avatar.y - 2 + bob);
+        ctx.rotate(swingAngle);
+        ctx.strokeStyle = "#f1f5f9";
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(14, -14);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Sombrero
+      const hy = avatar.y - 23 + bob;
+      if (avatar.hat === "cap") {
+        ctx.fillStyle = avatar.shirt;
+        ctx.beginPath();
+        ctx.arc(avatar.x, hy + 2, 9.5, Math.PI, 0);
+        ctx.fill();
+      } else if (avatar.hat === "beanie") {
+        ctx.fillStyle = "#f97316";
+        ctx.beginPath();
+        ctx.arc(avatar.x, hy + 3, 10, Math.PI, 0);
+        ctx.fill();
+      } else if (avatar.hat === "wizard") {
+        ctx.fillStyle = "#6d28d9";
+        ctx.beginPath();
+        ctx.moveTo(avatar.x - 13, hy + 3);
+        ctx.lineTo(avatar.x + 13, hy + 3);
+        ctx.lineTo(avatar.x, hy - 18);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Nombre
+      ctx.font = "600 12px system-ui, sans-serif";
+      const textWidth = ctx.measureText(avatar.name).width;
+      ctx.fillStyle = "rgba(17, 24, 39, 0.78)";
+      ctx.beginPath();
+      ctx.roundRect(avatar.x - textWidth / 2 - 7, avatar.y - 44 + bob, textWidth + 14, 18, 6);
+      ctx.fill();
+      ctx.fillStyle = "#f9fafb";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(avatar.name, avatar.x, avatar.y - 35 + bob);
+    }
+
+    function drawActionPrompt() {
+      const action = getNearestAction();
+      if (!action) return;
+      ctx.save();
+      ctx.fillStyle = "#111827";
+      ctx.beginPath();
+      ctx.roundRect(avatar.x - 12, avatar.y - 66, 24, 18, 5);
+      ctx.fill();
+      ctx.fillStyle = "#34d399";
+      ctx.font = "700 11px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("E", avatar.x, avatar.y - 57);
+      ctx.restore();
+    }
+
+    function drawLighting() {
+      if (avatar.location !== "outside") return;
+      const mode = TIME_MODES[timeModeIndex];
+      if (mode === "sunset") {
+        ctx.fillStyle = "rgba(251, 146, 60, 0.20)";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+      } else if (mode === "night") {
+        ctx.fillStyle = "rgba(15, 23, 42, 0.48)";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+      }
+    }
+
+    function render() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      if (avatar.location === "outside") {
+        drawOutside();
+      } else {
+        drawCabinInterior();
+      }
+      drawAvatar();
+      drawActionPrompt();
+      drawLighting();
+    }
+
+    updateStatsUI();
+
+    let lastTime = performance.now();
+    function loop(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      update(dt);
+      render();
+      requestAnimationFrame(loop);
+    }
+
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>

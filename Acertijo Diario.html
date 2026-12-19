@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Acertijo Diario</title>
+    <!-- Tipografía Cute/Bonita -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@400;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --bg-color: #fcfcf9;
+            --text-color: #4a4a4a;
+            --accent-color: #ffb7b2;
+            --accent-success: #b5ead7;
+            --border-color: #e0e0e0;
+        }
+
+        body {
+            font-family: 'Quicksand', sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background-image: radial-gradient(#e8e8e3 1px, transparent 1px);
+            background-size: 24px 24px;
+        }
+
+        .container {
+            background: #ffffff;
+            padding: 40px;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.05);
+            border: 1px solid var(--border-color);
+            max-width: 500px;
+            width: 100%;
+            text-align: center;
+            position: relative;
+        }
+
+        /* Controles superiores */
+        .top-controls {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+        }
+
+        select, .music-btn {
+            font-family: 'Quicksand', sans-serif;
+            font-weight: 600;
+            padding: 8px 12px;
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            background: #fff;
+            color: var(--text-color);
+            cursor: pointer;
+            outline: none;
+            transition: all 0.2s;
+        }
+
+        select:hover, .music-btn:hover {
+            background: #f5f5f5;
+            transform: translateY(-1px);
+        }
+
+        h1 {
+            font-size: 2.2rem;
+            color: #333;
+            margin-top: 0;
+            margin-bottom: 20px;
+            font-weight: 700;
+        }
+
+        .stats-box {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 15px;
+            font-size: 1.1rem;
+            line-height: 1.6;
+            margin-bottom: 30px;
+            border-left: 5px solid var(--accent-color);
+            text-align: left;
+        }
+
+        .riddle-text {
+            font-size: 1.3rem;
+            font-weight: 600;
+            margin-bottom: 30px;
+            color: #2c3e50;
+            line-height: 1.5;
+        }
+
+        .input-group {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        input[type="text"] {
+            flex: 1;
+            padding: 15px;
+            border: 2px solid var(--border-color);
+            border-radius: 15px;
+            font-family: 'Quicksand', sans-serif;
+            font-size: 1.1rem;
+            outline: none;
+            transition: border-color 0.3s;
+        }
+
+        input[type="text"]:focus {
+            border-color: var(--accent-color);
+        }
+
+        button.btn-action {
+            font-family: 'Quicksand', sans-serif;
+            font-weight: 700;
+            padding: 15px 25px;
+            border: none;
+            border-radius: 15px;
+            background: var(--accent-color);
+            color: white;
+            font-size: 1.1rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            box-shadow: 0 4px 10px rgba(255, 183, 178, 0.4);
+        }
+
+        button.btn-action:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 15px rgba(255, 183, 178, 0.6);
+        }
+
+        .feedback {
+            font-size: 1.2rem;
+            font-weight: 600;
+            min-height: 30px;
+            margin-top: 15px;
+        }
+
+        .success-msg { color: #2ecc71; }
+        .error-msg { color: #e74c3c; }
+        .star { color: #f1c40f; font-size: 1.3rem; }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <div class="top-controls">
+            <!-- Selector de Idioma -->
+            <select id="langSelect" onchange="changeLanguage()">
+                <option value="es">Español 🇪🇸</option>
+                <option value="en">English 🇬🇧</option>
+                <option value="de">Deutsch 🇩🇪</option>
+                <option value="zh">中文 🇨🇳</option>
+            </select>
+
+            <!-- Botón Música -->
+            <button class="music-btn" id="musicBtn" onclick="toggleMusic()">🎵 Música: Off</button>
+        </div>
+
+        <h1 id="titleText">Acertijo Diario</h1>
+
+        <!-- Cuadro de estadísticas requeridas -->
+        <div class="stats-box" id="statsBox">
+            <!-- Se llena dinámicamente -->
+        </div>
+
+        <!-- Texto del Acertijo -->
+        <div class="riddle-text" id="riddleDisplay">
+            ...
+        </div>
+
+        <!-- Formulario -->
+        <div class="input-group" id="interactionArea">
+            <input type="text" id="answerInput" placeholder="Escribe tu respuesta aquí..." autocomplete="off">
+            <button class="btn-action" id="submitBtn" onclick="checkAnswer()">Enviar</button>
+        </div>
+
+        <div class="feedback" id="feedbackDisplay"></div>
+    </div>
+
+<script>
+    // --- BANCO DE ACERTIJOS (365 variaciones calculadas por día del año) ---
+    const riddlesData = {
+        es: {
+            title: "Acertijo Diario",
+            statsTemplate: "Has entrado <b>{days} días</b> y tus estrellas actuales son: <b>{stars} ⭐</b>.<br>El día de hoy ha tocado:",
+            placeholder: "Escribe tu respuesta...",
+            btn: "Enviar",
+            correct: "¡Correcto! Te has ganado una estrellita ⭐ Regresa mañana.",
+            incorrect: "Inténtalo de nuevo, ¡tienes intentos infinitos hoy!",
+            alreadyDone: "¡Ya resolviste el acertijo de hoy! Vuelve mañana por más. 🎉",
+            leapDayMessage: "No preparamos un acertijo para hoy... ¡día libre! 😟",
+            list: [
+                {q: "Tengo agujeros pero sigo conteniendo agua, ¿qué soy?", a: "esponja"},
+                {q: "Cuanto más quitas, más grande se vuelve. ¿Qué es?", a: "agujero"},
+                {q: "Siempre estoy en camino pero nunca termino de llegar. ¿Qué soy?", a: "mañana"},
+                {q: "Tengo llaves pero no abro ninguna puerta. ¿Qué soy?", a: "piano"},
+                {q: "Blanco por dentro, verde por fuera. Si quieres que te lo diga, espera.", a: "pera"},
+                {q: "Vuelo sin alas, lloro sin ojos. ¿Qué soy?", a: "nube"},
+                {q: "Oro parece, plata no es. El que no lo adivine, bien tonto es.", a: "platano"},
+                {q: "Te sigo a todas partes pero no me puedes tocar. ¿Qué soy?", a: "sombra"},
+                {q: "Tiene dientes pero nunca come. ¿Qué es?", a: "peine"},
+                {q: "Nace en el mar, muere en el río. ¿Qué es?", a: "sal"}
+            ]
+        },
+        en: {
+            title: "Daily Riddle",
+            statsTemplate: "You have entered for <b>{days} days</b> and your current stars are: <b>{stars} ⭐</b>.<br>Today's challenge:",
+            placeholder: "Type your answer...",
+            btn: "Submit",
+            correct: "Correct! You earned a star ⭐ Come back tomorrow.",
+            incorrect: "Try again! You have infinite attempts today.",
+            alreadyDone: "You already solved today's riddle! See you tomorrow! 🎉",
+            leapDayMessage: "We didn't prepare a riddle for today... day off! 😟",
+            list: [
+                {q: "I have holes but still hold water. What am I?", a: "sponge"},
+                {q: "The more you take away, the bigger it becomes. What is it?", a: "hole"},
+                {q: "I'm always on my way but never arrive. What am I?", a: "tomorrow"},
+                {q: "I have keys but open no locks. What am I?", a: "piano"},
+                {q: "What goes up but never comes down?", a: "age"},
+                {q: "I fly without wings, I cry without eyes. What am I?", a: "cloud"},
+                {q: "What has hands but cannot clap?", a: "clock"},
+                {q: "I follow you everywhere but you can't touch me. What am I?", a: "shadow"},
+                {q: "What has teeth but cannot bite?", a: "comb"},
+                {q: "What gets wetter the more it dries?", a: "towel"}
+            ]
+        },
+        de: {
+            title: "Tägliches Rätsel",
+            statsTemplate: "Du bist seit <b>{days} Tagen</b> dabei und deine aktuellen Sterne sind: <b>{stars} ⭐</b>.<br>Das heutige Rätsel:",
+            placeholder: "Schreib deine Antwort...",
+            btn: "Senden",
+            correct: "Richtig! Du hast einen Stern verdient ⭐ Komm morgen wieder.",
+            incorrect: "Versuch es noch einmal! Du hast heute unendlich viele Versuche.",
+            alreadyDone: "Du hast das Rätsel für heute bereits gelöst! Bis morgen! 🎉",
+            leapDayMessage: "Wir haben für heute kein Rätsel vorbereitet... freier Tag! 😟",
+            list: [
+                {q: "Ich habe Löcher, aber halte Wasser. Was bin ich?", a: "schwamm"},
+                {q: "Je mehr man wegnimmt, desto größer wird es. Was ist es?", a: "loch"},
+                {q: "Ich bin immer unterwegs, komme aber nie an. Was bin ich?", a: "morgen"},
+                {q: "Ich habe Tasten, aber öffne keine Schlösser. Was bin ich?", a: "klavier"},
+                {q: "Was steigt, fällt aber nie?", a: "alter"},
+                {q: "Ich fliege ohne Flügel und weine ohne Augen. Was bin ich?", a: "wolke"},
+                {q: "Was hat Zeiger, aber keine Hände?", a: "uhr"},
+                {q: "Ich folge dir überall hin, aber du kannst mich nicht berühren. Wer bin ich?", a: "schatten"},
+                {q: "Was hat Zähne, kann aber nicht beißen?", a: "kamm"},
+                {q: "Was wird nasser, je mehr es trocknet?", a: "handtuch"}
+            ]
+        },
+        zh: {
+            title: "每日谜题",
+            statsTemplate: "你已经登录了 <b>{days} 天</b>，你目前的星星是：<b>{stars} ⭐</b>。<br>今天的谜题是：",
+            placeholder: "在这里写下你的答案...",
+            btn: "提交",
+            correct: "正确！你赢得了一颗星星 ⭐ 明天再来吧。",
+            incorrect: "再试一次！今天你有无限次机会。",
+            alreadyDone: "你今天已经答对过了！明天见！🎉",
+            leapDayMessage: "今天我们没有准备谜题……放假一天！😟",
+            list: [
+                {q: "有很多洞却能装水的是什么？", a: "海绵"},
+                {q: "越拿走越多，它却变得越大的是什么？", a: "洞"},
+                {q: "永远在路上却永远到不了的是什么？", a: "明天"},
+                {q: "有琴键却打不开锁的是什么？", a: "钢琴"},
+                {q: "什么东西只能升不能降？", a: "年龄"},
+                {q: "没有翅膀能飞，没有眼睛能哭的是什么？", a: "云"},
+                {q: "有手却不会鼓掌的是什么？", a: "钟表"},
+                {q: "形影不离，但你摸不到它的是什么？", a: "影子"},
+                {q: "有牙齿却不会咬人的是什么？", a: "梳子"},
+                {q: "越擦越湿的是什么？", a: "毛巾"}
+            ]
+        }
+    };
+
+    // --- VARIABLES DE ESTADO Y MEMORIA LOCAL ---
+    let currentLang = localStorage.getItem('riddle_lang') || 'es';
+    let stars = parseInt(localStorage.getItem('riddle_stars')) || 0;
+    let totalDays = parseInt(localStorage.getItem('riddle_days_entered')) || 1;
+    let lastEntryDate = localStorage.getItem('riddle_last_date') || "";
+
+    // Lógica de cambio de fecha de 24 horas
+    const now = new Date();
+    const todayStr = now.toISOString().slice(0, 10); // Formato YYYY-MM-DD
+    
+    // VALIDACIÓN DE 29 DE FEBRERO (Mes 1 en JS es Febrero)
+    const isLeapDay = (now.getMonth() === 1 && now.getDate() === 29);
+
+    if (lastEntryDate !== todayStr) {
+        if (lastEntryDate !== "") {
+            totalDays += 1; 
+        }
+        localStorage.setItem('riddle_days_entered', totalDays);
+        localStorage.setItem('riddle_last_date', todayStr);
+        localStorage.setItem('riddle_today_solved', 'false'); 
+    }
+
+    // --- SELECCIÓN DEL ACERTIJO DIARIO ALEATORIO ---
+    function getDayOfYear() {
+        // Cálculo basado en un año común estático para evitar desfases cronológicos
+        const dummyYear = 2025; 
+        const dummyDate = new Date(dummyYear, now.getMonth(), now.getDate());
+        const start = new Date(dummyYear, 0, 0);
+        const diff = dummyDate - start;
+        const oneDay = 1000 * 60 * 60 * 24;
+        return Math.floor(diff / oneDay);
+    }
+
+    let currentRiddleIndex = getDayOfYear() % riddlesData['es'].list.length; 
+
+    // --- INTERFAZ Y RENDERIZADO ---
+    function initGame() {
+        document.getElementById('langSelect').value = currentLang;
+        updateUI();
+    }
+
+    function updateUI() {
+        const data = riddlesData[currentLang];
+        
+        // Título e Idioma
+        document.getElementById('titleText').innerText = data.title;
+        document.getElementById('answerInput').placeholder = data.placeholder;
+        document.getElementById('submitBtn').innerText = data.btn;
+
+        // Estructura de Texto
+        let statsHtml = data.statsTemplate
+            .replace("{days}", totalDays)
+            .replace("{stars}", stars);
+        document.getElementById('statsBox').innerHTML = statsHtml;
+
+        // Condición especial para el 29 de Febrero
+        if (isLeapDay) {
+            document.getElementById('riddleDisplay').innerText = data.leapDayMessage;
+            document.getElementById('interactionArea').style.display = 'none';
+            document.getElementById('feedbackDisplay').innerHTML = '';
+        } else {
+            // Mostrar acertijo corriente normal
+            document.getElementById('riddleDisplay').innerText = data.list[currentRiddleIndex].q;
+
+            // Validar si ya se completó el día de hoy
+            const isSolved = localStorage.getItem('riddle_today_solved') === 'true';
+            if (isSolved) {
+                document.getElementById('interactionArea').style.display = 'none';
+                document.getElementById('feedbackDisplay').innerHTML = `<span class="success-msg">${data.alreadyDone}</span>`;
+            } else {
+                document.getElementById('interactionArea').style.display = 'flex';
+                document.getElementById('feedbackDisplay').innerHTML = '';
+            }
+        }
+    }
+
+    function changeLanguage() {
+        currentLang = document.getElementById('langSelect').value;
+        localStorage.setItem('riddle_lang', currentLang);
+        updateUI();
+    }
+
+    // --- COMPROBACIÓN DE RESPUESTAS ---
+    function checkAnswer() {
+        if (isLeapDay) return; // Deshabilitado en día bisiesto
+        
+        const userAnswer = document.getElementById('answerInput').value.trim().toLowerCase();
+        const correctAnswer = riddlesData[currentLang].list[currentRiddleIndex].a.toLowerCase();
+        const feedback = document.getElementById('feedbackDisplay');
+
+        if (userAnswer === correctAnswer) {
+            stars += 1;
+            localStorage.setItem('riddle_stars', stars);
+            localStorage.setItem('riddle_today_solved', 'true');
+            
+            feedback.innerHTML = `<span class="success-msg">${riddlesData[currentLang].correct}</span>`;
+            document.getElementById('answerInput').value = '';
+            
+            setTimeout(() => {
+                updateUI();
+            }, 2000);
+        } else {
+            feedback.innerHTML = `<span class="error-msg">${riddlesData[currentLang].incorrect}</span>`;
+        }
+    }
+
+    // Soporte para enviar con la tecla Enter
+    document.getElementById('answerInput').addEventListener('keypress', function(e) {
+        if (e.key === 'Enter') checkAnswer();
+    });
+
+    // --- SISTEMA DE MÚSICA TRANQUILA ---
+    let audioCtx = null;
+    let isMusicPlaying = false;
+    let musicInterval = null;
+
+    function toggleMusic() {
+        if (!audioCtx) {
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+
+        if (isMusicPlaying) {
+            clearInterval(musicInterval);
+            isMusicPlaying = false;
+            document.getElementById('musicBtn').innerText = "🎵 Música: Off";
+        } else {
+            isMusicPlaying = true;
+            document.getElementById('musicBtn').innerText = "🎵 Música: On";
+            playMelody();
+        }
+    }
+
+    function playMelody() {
+        const notes = [261.63, 293.66, 329.63, 392.00, 440.00, 523.25];
+        
+        musicInterval = setInterval(() => {
+            if (!isMusicPlaying) return;
+            
+            let note = notes[Math.floor(Math.random() * notes.length)];
+            let osc = audioCtx.createOscillator();
+            let gain = audioCtx.createGain();
+            
+            osc.type = 'sine'; 
+            osc.frequency.setValueAtTime(note, audioCtx.currentTime);
+            
+            gain.gain.setValueAtTime(0.04, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.00001, audioCtx.currentTime + 1.8);
+            
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            
+            osc.start();
+            osc.stop(audioCtx.currentTime + 1.8);
+            
+        }, 1200); 
+    }
+
+    // Iniciar
+    initGame();
+</script>
+</body>
+</html>

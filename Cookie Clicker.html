@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cookie Clicker</title>
+  <style>
+    :root {
+      --bg: #140f0a;
+      --panel: #221911;
+      --panel-2: #2d2117;
+      --border: #473525;
+      --text: #fff7ed;
+      --muted: #d6c3ae;
+      --accent: #f59e0b;
+      --accent-bright: #fbbf24;
+      --ok: #34d399;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      user-select: none;
+    }
+
+    body {
+      background: radial-gradient(circle at top left, #332214 0%, var(--bg) 68%);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      background: rgba(20, 15, 10, 0.88);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    header h1 {
+      font-size: 1.3rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .save-badge {
+      font-size: 0.78rem;
+      color: var(--ok);
+      background: rgba(52, 211, 153, 0.12);
+      border: 1px solid rgba(52, 211, 153, 0.3);
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+
+    button.small-btn {
+      background: var(--panel-2);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 11px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    button.small-btn:hover {
+      color: var(--text);
+      border-color: var(--accent);
+    }
+
+    .game-layout {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1.15fr 1fr;
+      gap: 18px;
+      padding: 18px 20px;
+      max-width: 1120px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    @media (max-width: 840px) {
+      .game-layout {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .cookie-stage {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 24px 18px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.45);
+    }
+
+    .counter-box {
+      text-align: center;
+      z-index: 2;
+    }
+
+    .cookie-count {
+      font-size: 2.4rem;
+      font-weight: 900;
+      color: var(--accent-bright);
+      text-shadow: 0 3px 12px rgba(245, 158, 11, 0.25);
+    }
+
+    .cookie-label {
+      font-size: 0.9rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .cps-text {
+      margin-top: 6px;
+      font-size: 0.86rem;
+      color: #fde68a;
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid rgba(245, 158, 11, 0.25);
+      padding: 4px 12px;
+      border-radius: 999px;
+      display: inline-block;
+    }
+
+    .cookie-btn {
+      width: 210px;
+      height: 210px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #e59a4c 0%, #b46924 72%, #8a4b14 100%);
+      border: 6px solid #69360c;
+      box-shadow: 0 14px 30px rgba(0, 0, 0, 0.55), inset 0 -10px 18px rgba(0, 0, 0, 0.35);
+      cursor: pointer;
+      position: relative;
+      transition: transform 0.07s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .cookie-btn:hover {
+      transform: scale(1.03);
+    }
+
+    .cookie-btn:active {
+      transform: scale(0.94);
+    }
+
+    .chip {
+      position: absolute;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #3b1d08;
+      box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.6);
+      pointer-events: none;
+    }
+
+    .floating-num {
+      position: absolute;
+      font-size: 1.15rem;
+      font-weight: 900;
+      color: #fef08a;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8);
+      pointer-events: none;
+      animation: floatUp 0.75s ease-out forwards;
+      z-index: 5;
+    }
+
+    @keyframes floatUp {
+      0% {
+        opacity: 1;
+        transform: translate(-50%, -10%) scale(1);
+      }
+      100% {
+        opacity: 0;
+        transform: translate(-50%, -95%) scale(1.15);
+      }
+    }
+
+    .click-power-info {
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .shop-panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.45);
+    }
+
+    .shop-panel h2 {
+      font-size: 1.05rem;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 8px;
+    }
+
+    .upgrades-row {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    .upgrade-card {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 9px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      cursor: pointer;
+      text-align: left;
+      color: var(--text);
+      transition: border-color 0.14s ease, transform 0.08s ease;
+    }
+
+    .upgrade-card:hover:not(:disabled) {
+      border-color: var(--accent);
+      transform: translateY(-1px);
+    }
+
+    .upgrade-card:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .upgrade-title {
+      font-size: 0.84rem;
+      font-weight: 800;
+      color: #fde68a;
+    }
+
+    .upgrade-desc {
+      font-size: 0.74rem;
+      color: var(--muted);
+    }
+
+    .upgrade-cost {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--accent-bright);
+    }
+
+    .buildings-list {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .building-btn {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      cursor: pointer;
+      color: var(--text);
+      text-align: left;
+      transition: border-color 0.14s ease, background 0.14s ease;
+    }
+
+    .building-btn:hover:not(:disabled) {
+      background: #38291d;
+      border-color: var(--accent);
+    }
+
+    .building-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .b-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .b-icon {
+      font-size: 1.5rem;
+    }
+
+    .b-name {
+      font-size: 0.92rem;
+      font-weight: 800;
+    }
+
+    .b-sub {
+      font-size: 0.76rem;
+      color: var(--muted);
+    }
+
+    .b-right {
+      text-align: right;
+    }
+
+    .b-cost {
+      font-size: 0.88rem;
+      font-weight: 800;
+      color: var(--accent-bright);
+    }
+
+    .b-owned {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>🍪 Cookie Clicker</h1>
+    <div class="header-actions">
+      <span id="saveBadge" class="save-badge">Guardado automático activo</span>
+      <button id="resetSaveBtn" class="small-btn">Reiniciar partida</button>
+    </div>
+  </header>
+
+  <main class="game-layout">
+    <section id="cookieStage" class="cookie-stage">
+      <div class="counter-box">
+        <div id="cookieCount" class="cookie-count">0</div>
+        <div class="cookie-label">galletas</div>
+        <div id="cpsText" class="cps-text">por segundo: 0.0</div>
+      </div>
+
+      <button id="cookieBtn" class="cookie-btn" aria-label="Hacer clic en la galleta">
+        <span class="chip" style="top:24%;left:28%;"></span>
+        <span class="chip" style="top:22%;left:62%;width:18px;height:18px;"></span>
+        <span class="chip" style="top:46%;left:45%;width:24px;height:24px;"></span>
+        <span class="chip" style="top:54%;left:22%;width:17px;height:17px;"></span>
+        <span class="chip" style="top:64%;left:64%;width:21px;height:21px;"></span>
+        <span class="chip" style="top:75%;left:40%;width:16px;height:16px;"></span>
+      </button>
+
+      <div id="clickPowerInfo" class="click-power-info">Poder por clic: +1 galleta</div>
+    </section>
+
+    <aside class="shop-panel">
+      <h2>Mejoras de Clic</h2>
+      <div id="upgradesRow" class="upgrades-row"></div>
+
+      <h2>Producción Automática</h2>
+      <div id="buildingsList" class="buildings-list"></div>
+    </aside>
+  </main>
+
+  <script>
+    const STORAGE_KEY = "mini_cookie_clicker_save_v1";
+
+    const BUILDINGS_DEF = [
+      { id: "cursor", name: "Cursor", icon: "👆", baseCost: 15, cps: 0.2, desc: "Hace clics automáticos suaves" },
+      { id: "grandma", name: "Abuela", icon: "👵", baseCost: 100, cps: 1.5, desc: "Hornea galletas con cariño" },
+      { id: "farm", name: "Granja de trigo", icon: "🌾", baseCost: 500, cps: 8, desc: "Cultiva ingredientes frescos" },
+      { id: "bakery", name: "Panadería", icon: "🏪", baseCost: 2200, cps: 32, desc: "Vende lotes diarios sin parar" },
+      { id: "factory", name: "Fábrica", icon: "🏭", baseCost: 10000, cps: 140, desc: "Línea industrial de galletas" }
+    ];
+
+    const UPGRADES_DEF = [
+      { id: "u1", name: "Masa crujiente", cost: 50, bonus: 1, desc: "+1 galleta por clic" },
+      { id: "u2", name: "Chispas extra", cost: 250, bonus: 4, desc: "+4 galletas por clic" },
+      { id: "u3", name: "Horno de piedra", cost: 1200, bonus: 15, desc: "+15 galletas por clic" },
+      { id: "u4", name: "Receta secreta", cost: 5500, bonus: 55, desc: "+55 galletas por clic" }
+    ];
+
+    const cookieStage = document.getElementById("cookieStage");
+    const cookieBtn = document.getElementById("cookieBtn");
+    const cookieCountEl = document.getElementById("cookieCount");
+    const cpsTextEl = document.getElementById("cpsText");
+    const clickPowerInfoEl = document.getElementById("clickPowerInfo");
+    const upgradesRowEl = document.getElementById("upgradesRow");
+    const buildingsListEl = document.getElementById("buildingsList");
+    const saveBadgeEl = document.getElementById("saveBadge");
+
+    let state = {
+      cookies: 0,
+      owned: { cursor: 0, grandma: 0, farm: 0, bakery: 0, factory: 0 },
+      boughtUpgrades: []
+    };
+
+    function formatNum(num) {
+      if (num >= 1e9) return (num / 1e9).toFixed(2) + "B";
+      if (num >= 1e6) return (num / 1e6).toFixed(2) + "M";
+      if (num >= 1e3) return (num / 1e3).toFixed(1) + "K";
+      return Math.floor(num).toString();
+    }
+
+    function getBuildingCost(def) {
+      const count = state.owned[def.id] || 0;
+      return Math.floor(def.baseCost * Math.pow(1.15, count));
+    }
+
+    function getClickPower() {
+      let power = 1;
+      for (const upg of UPGRADES_DEF) {
+        if (state.boughtUpgrades.includes(upg.id)) {
+          power += upg.bonus;
+        }
+      }
+      return power;
+    }
+
+    function getCps() {
+      let total = 0;
+      for (const b of BUILDINGS_DEF) {
+        total += (state.owned[b.id] || 0) * b.cps;
+      }
+      return total;
+    }
+
+    function spawnFloatingText(x, y, text) {
+      const el = document.createElement("div");
+      el.className = "floating-num";
+      el.textContent = text;
+      el.style.left = `${x}px`;
+      el.style.top = `${y}px`;
+      cookieStage.appendChild(el);
+      setTimeout(() => el.remove(), 760);
+    }
+
+    cookieBtn.addEventListener("click", (e) => {
+      const power = getClickPower();
+      state.cookies += power;
+
+      const stageRect = cookieStage.getBoundingClientRect();
+      const fx = e.clientX ? e.clientX - stageRect.left : stageRect.width / 2;
+      const fy = e.clientY ? e.clientY - stageRect.top - 10 : stageRect.height / 2;
+      spawnFloatingText(fx, fy, `+${formatNum(power)}`);
+
+      render();
+    });
+
+    function buyUpgrade(upg) {
+      if (state.boughtUpgrades.includes(upg.id)) return;
+      if (state.cookies < upg.cost) return;
+      state.cookies -= upg.cost;
+      state.boughtUpgrades.push(upg.id);
+      saveGame();
+      render();
+    }
+
+    function buyBuilding(def) {
+      const cost = getBuildingCost(def);
+      if (state.cookies < cost) return;
+      state.cookies -= cost;
+      state.owned[def.id] = (state.owned[def.id] || 0) + 1;
+      saveGame();
+      render();
+    }
+
+    function buildShopDOM() {
+      upgradesRowEl.innerHTML = "";
+      for (const upg of UPGRADES_DEF) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "upgrade-card";
+        btn.dataset.upgId = upg.id;
+        btn.innerHTML = `
+          <div class="upgrade-title">${upg.name}</div>
+          <div class="upgrade-desc">${upg.desc}</div>
+          <div class="upgrade-cost">🍪 ${formatNum(upg.cost)}</div>
+        `;
+        btn.addEventListener("click", () => buyUpgrade(upg));
+        upgradesRowEl.appendChild(btn);
+      }
+
+      buildingsListEl.innerHTML = "";
+      for (const b of BUILDINGS_DEF) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "building-btn";
+        btn.dataset.bId = b.id;
+        btn.innerHTML = `
+          <div class="b-left">
+            <span class="b-icon">${b.icon}</span>
+            <div>
+              <div class="b-name">${b.name}</div>
+              <div class="b-sub">+${b.cps} galletas/s · ${b.desc}</div>
+            </div>
+          </div>
+          <div class="b-right">
+            <div class="b-cost">🍪 ${formatNum(b.baseCost)}</div>
+            <div class="b-owned">x0</div>
+          </div>
+        `;
+        btn.addEventListener("click", () => buyBuilding(b));
+        buildingsListEl.appendChild(btn);
+      }
+    }
+
+    function render() {
+      const cps = getCps();
+      const power = getClickPower();
+
+      cookieCountEl.textContent = formatNum(state.cookies);
+      cpsTextEl.textContent = `por segundo: ${cps.toFixed(1)}`;
+      clickPowerInfoEl.textContent = `Poder por clic: +${formatNum(power)} galleta${power === 1 ? "" : "s"}`;
+
+      // Actualiza mejoras
+      for (const upg of UPGRADES_DEF) {
+        const card = upgradesRowEl.querySelector(`[data-upg-id="${upg.id}"]`);
+        if (!card) continue;
+        const owned = state.boughtUpgrades.includes(upg.id);
+        card.disabled = owned || state.cookies < upg.cost;
+        const costEl = card.querySelector(".upgrade-cost");
+        costEl.textContent = owned ? "✔ Comprada" : `🍪 ${formatNum(upg.cost)}`;
+      }
+
+      // Actualiza edificios
+      for (const b of BUILDINGS_DEF) {
+        const btn = buildingsListEl.querySelector(`[data-b-id="${b.id}"]`);
+        if (!btn) continue;
+        const cost = getBuildingCost(b);
+        const count = state.owned[b.id] || 0;
+        btn.disabled = state.cookies < cost;
+        btn.querySelector(".b-cost").textContent = `🍪 ${formatNum(cost)}`;
+        btn.querySelector(".b-owned").textContent = `x${count}`;
+      }
+    }
+
+    function saveGame() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      saveBadgeEl.textContent = "Guardado ✓";
+      setTimeout(() => {
+        saveBadgeEl.textContent = "Guardado automático activo";
+      }, 1200);
+    }
+
+    function loadGame() {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return;
+      try {
+        const parsed = JSON.parse(raw);
+        if (typeof parsed.cookies === "number") state.cookies = parsed.cookies;
+        if (parsed.owned && typeof parsed.owned === "object") {
+          state.owned = { ...state.owned, ...parsed.owned };
+        }
+        if (Array.isArray(parsed.boughtUpgrades)) {
+          state.boughtUpgrades = parsed.boughtUpgrades;
+        }
+      } catch (_) {}
+    }
+
+    document.getElementById("resetSaveBtn").addEventListener("click", () => {
+      localStorage.removeItem(STORAGE_KEY);
+      state = {
+        cookies: 0,
+        owned: { cursor: 0, grandma: 0, farm: 0, bakery: 0, factory: 0 },
+        boughtUpgrades: []
+      };
+      render();
+    });
+
+    buildShopDOM();
+    loadGame();
+    render();
+
+    let lastTime = performance.now();
+    let saveAccumulator = 0;
+
+    function tick(now) {
+      const dt = Math.min(0.25, (now - lastTime) / 1000);
+      lastTime = now;
+
+      const cps = getCps();
+      if (cps > 0) {
+        state.cookies += cps * dt;
+      }
+
+      saveAccumulator += dt;
+      if (saveAccumulator >= 8) {
+        saveAccumulator = 0;
+        saveGame();
+      }
+
+      render();
+      requestAnimationFrame(tick);
+    }
+
+    requestAnimationFrame(tick);
+  </script>
+</body>
+</html>

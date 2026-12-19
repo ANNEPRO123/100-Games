@@ -1,0 +1,677 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>SOLARIS GARDEN 3D — Santuario Contemplativo</title>
+  <style>
+    :root {
+      --panel: rgba(14, 21, 36, 0.72);
+      --border: rgba(255, 255, 255, 0.14);
+      --text: #f4f7fb;
+      --muted: #b2bfd4;
+      --accent: #7ce8c8;
+      --warm: #ffd180;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0b1220;
+      color: var(--text);
+      font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      touch-action: none;
+    }
+
+    #canvas-wrap {
+      position: fixed;
+      inset: 0;
+    }
+
+    .top-bar {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      right: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      z-index: 10;
+      pointer-events: none;
+    }
+
+    .title-card {
+      background: var(--panel);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px 16px;
+      pointer-events: auto;
+    }
+
+    .title-card h1 {
+      margin: 0;
+      font-size: 1.05rem;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+    }
+
+    .title-card span {
+      display: block;
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .top-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      pointer-events: auto;
+    }
+
+    button {
+      background: var(--panel);
+      backdrop-filter: blur(12px);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 9px 13px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.16s, border-color 0.16s, transform 0.1s;
+    }
+
+    button:hover {
+      background: rgba(255, 255, 255, 0.12);
+      border-color: rgba(255, 255, 255, 0.3);
+    }
+
+    button:active {
+      transform: scale(0.97);
+    }
+
+    button.active {
+      border-color: var(--accent);
+      background: rgba(124, 232, 200, 0.16);
+      color: var(--accent);
+    }
+
+    .bottom-dock {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--panel);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+      z-index: 10;
+      max-width: calc(100vw - 24px);
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
+    }
+
+    .dock-label {
+      font-size: 0.74rem;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--muted);
+      font-weight: 700;
+      margin-right: 2px;
+    }
+
+    .flora-dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      display: inline-block;
+      margin-right: 6px;
+      vertical-align: middle;
+    }
+
+    .hint-pill {
+      position: fixed;
+      bottom: 78px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 0.78rem;
+      color: var(--muted);
+      background: rgba(10, 15, 26, 0.55);
+      backdrop-filter: blur(8px);
+      padding: 5px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      pointer-events: none;
+      white-space: nowrap;
+      z-index: 9;
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-wrap"></div>
+
+  <div class="top-bar">
+    <div class="title-card">
+      <h1>SOLARIS GARDEN 3D</h1>
+      <span>Clic en la isla para plantar • Arrastra para orbitar • Rueda para zoom</span>
+    </div>
+
+    <div class="top-actions">
+      <button id="moodBtn" title="Cambiar ambiente lumínico">🌅 Atardecer</button>
+      <button id="breatheBtn" title="Guía visual de respiración">🫁 Respirar</button>
+      <button id="ambientBtn" class="active" title="Sonido ambiental suave">🎵 Sonido</button>
+      <button id="clearBtn" title="Quitar flores">🍃 Limpiar</button>
+    </div>
+  </div>
+
+  <div class="hint-pill" id="hintPill">
+    Flores plantadas: <strong id="flowerCount">0</strong> • Arrastra con clic derecho o fuera de la isla para girar
+  </div>
+
+  <div class="bottom-dock">
+    <span class="dock-label">Especie:</span>
+    <button class="flora-btn active" data-flora="lotus">
+      <span class="flora-dot" style="background:#ff9ebb;"></span>Loto Rosa
+    </button>
+    <button class="flora-btn" data-flora="lantern">
+      <span class="flora-dot" style="background:#ffd180;"></span>Farol Ámbar
+    </button>
+    <button class="flora-btn" data-flora="crystal">
+      <span class="flora-dot" style="background:#7ce8c8;"></span>Brote Menta
+    </button>
+    <button class="flora-btn" data-flora="moonbell">
+      <span class="flora-dot" style="background:#b79eff;"></span>Campanilla Lila
+    </button>
+  </div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.169.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.169.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from "three";
+    import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+
+    const wrap = document.getElementById("canvas-wrap");
+    const moodBtn = document.getElementById("moodBtn");
+    const breatheBtn = document.getElementById("breatheBtn");
+    const ambientBtn = document.getElementById("ambientBtn");
+    const clearBtn = document.getElementById("clearBtn");
+    const flowerCountEl = document.getElementById("flowerCount");
+
+    // Acordes pentatónicos suaves (Do mayor / La menor pentatónico) con Web Audio API
+    const ambientAudio = {
+      ctx: null,
+      enabled: true,
+      timer: null,
+      notes: [261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 587.33, 659.25],
+      ensure() {
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) this.ctx = new AC();
+        }
+        if (this.ctx && this.ctx.state === "suspended") {
+          this.ctx.resume();
+        }
+      },
+      playChime(freq = null, duration = 2.4, volume = 0.045) {
+        if (!this.enabled) return;
+        this.ensure();
+        if (!this.ctx) return;
+
+        const f = freq || this.notes[Math.floor(Math.random() * this.notes.length)];
+        const now = this.ctx.currentTime;
+
+        const osc = this.ctx.createOscillator();
+        const overtone = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        const filter = this.ctx.createBiquadFilter();
+
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(f, now);
+
+        overtone.type = "triangle";
+        overtone.frequency.setValueAtTime(f * 2, now);
+
+        filter.type = "lowpass";
+        filter.frequency.setValueAtTime(1400, now);
+
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(volume, now + 0.18);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+        osc.connect(filter);
+        overtone.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+
+        osc.start(now);
+        overtone.start(now);
+        osc.stop(now + duration + 0.05);
+        overtone.stop(now + duration + 0.05);
+      },
+      startLoop() {
+        if (this.timer) return;
+        this.timer = setInterval(() => {
+          if (this.enabled && document.visibilityState === "visible") {
+            this.playChime(null, 2.8, 0.03);
+          }
+        }, 2600);
+      }
+    };
+
+    // Escena y cámara
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 180);
+    camera.position.set(11, 8.5, 13);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
+    wrap.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.05;
+    controls.maxPolarAngle = Math.PI * 0.48;
+    controls.minDistance = 5;
+    controls.maxDistance = 28;
+    controls.target.set(0, 0.6, 0);
+
+    // Iluminación y estados de ánimo
+    const hemiLight = new THREE.HemisphereLight(0xaad8ff, 0x243b36, 0.9);
+    scene.add(hemiLight);
+
+    const sunLight = new THREE.DirectionalLight(0xffe6ba, 1.5);
+    sunLight.position.set(12, 18, 10);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.set(1024, 1024);
+    sunLight.shadow.camera.near = 2;
+    sunLight.shadow.camera.far = 45;
+    const d = 11;
+    sunLight.shadow.camera.left = -d;
+    sunLight.shadow.camera.right = d;
+    sunLight.shadow.camera.top = d;
+    sunLight.shadow.camera.bottom = -d;
+    scene.add(sunLight);
+
+    const moods = [
+      {
+        name: "🌅 Atardecer",
+        sky: 0x1b223c,
+        fog: 0x1b223c,
+        hemiTop: 0xffb899,
+        hemiBot: 0x1f363d,
+        sunColor: 0xff9e6d,
+        sunIntensity: 1.55,
+        waterColor: 0x183852
+      },
+      {
+        name: "☀️ Día sereno",
+        sky: 0x6ea8d6,
+        fog: 0x8cc2e6,
+        hemiTop: 0xdff3ff,
+        hemiBot: 0x3b6e5c,
+        sunColor: 0xfff3d1,
+        sunIntensity: 1.7,
+        waterColor: 0x266c8e
+      },
+      {
+        name: "🌙 Noche calma",
+        sky: 0x091021,
+        fog: 0x091021,
+        hemiTop: 0x5674b8,
+        hemiBot: 0x0d1b24,
+        sunColor: 0x9bb8ff,
+        sunIntensity: 0.75,
+        waterColor: 0x0c2238
+      }
+    ];
+    let moodIdx = 0;
+
+    function applyMood(index) {
+      const m = moods[index];
+      scene.background = new THREE.Color(m.sky);
+      scene.fog = new THREE.FogExp2(m.fog, 0.022);
+      hemiLight.color.setHex(m.hemiTop);
+      hemiLight.groundColor.setHex(m.hemiBot);
+      sunLight.color.setHex(m.sunColor);
+      sunLight.intensity = m.sunIntensity;
+      waterMat.color.setHex(m.waterColor);
+      moodBtn.textContent = m.name;
+    }
+
+    // Océano suave
+    const waterGeo = new THREE.PlaneGeometry(140, 140, 64, 64);
+    waterGeo.rotateX(-Math.PI / 2);
+    const waterPosBase = waterGeo.attributes.position.array.slice();
+    const waterMat = new THREE.MeshStandardMaterial({
+      color: 0x183852,
+      roughness: 0.35,
+      metalness: 0.45,
+      transparent: true,
+      opacity: 0.92
+    });
+    const waterMesh = new THREE.Mesh(waterGeo, waterMat);
+    waterMesh.position.y = -1.35;
+    scene.add(waterMesh);
+
+    // Isla flotante principal
+    const islandGroup = new THREE.Group();
+    scene.add(islandGroup);
+
+    const rockGeo = new THREE.ConeGeometry(7.2, 4.2, 24);
+    rockGeo.rotateX(Math.PI);
+    const rockMat = new THREE.MeshStandardMaterial({
+      color: 0x2f384b,
+      roughness: 0.88,
+      metalness: 0.1
+    });
+    const rockMesh = new THREE.Mesh(rockGeo, rockMat);
+    rockMesh.position.y = -2.1;
+    rockMesh.receiveShadow = true;
+    islandGroup.add(rockMesh);
+
+    const turfGeo = new THREE.CylinderGeometry(6.9, 7.1, 0.55, 36);
+    const turfMat = new THREE.MeshStandardMaterial({
+      color: 0x2e6f5e,
+      roughness: 0.8
+    });
+    const turfMesh = new THREE.Mesh(turfGeo, turfMat);
+    turfMesh.position.y = 0.15;
+    turfMesh.receiveShadow = true;
+    islandGroup.add(turfMesh);
+
+    // Pequeño estanque central en la isla
+    const pondGeo = new THREE.CylinderGeometry(1.65, 1.65, 0.6, 28);
+    const pondMat = new THREE.MeshStandardMaterial({
+      color: 0x246b8a,
+      roughness: 0.2,
+      metalness: 0.5
+    });
+    const pondMesh = new THREE.Mesh(pondGeo, pondMat);
+    pondMesh.position.set(-1.3, 0.18, 0.8);
+    islandGroup.add(pondMesh);
+
+    // Piedras decorativas
+    const pebbleMat = new THREE.MeshStandardMaterial({ color: 0x627087, roughness: 0.75 });
+    for (let i = 0; i < 9; i++) {
+      const angle = (i / 9) * Math.PI * 2;
+      const dist = 2.2 + (i % 3) * 1.1;
+      const p = new THREE.Mesh(new THREE.DodecahedronGeometry(0.28 + (i % 2) * 0.16, 0), pebbleMat);
+      p.position.set(Math.cos(angle) * dist, 0.45, Math.sin(angle) * dist);
+      p.scale.y = 0.65;
+      p.castShadow = true;
+      p.receiveShadow = true;
+      islandGroup.add(p);
+    }
+
+    // Luciérnagas flotantes
+    const fireflies = [];
+    const fireflyGeo = new THREE.SphereGeometry(0.07, 8, 8);
+    const fireflyMat = new THREE.MeshBasicMaterial({ color: 0xffe89e });
+    for (let i = 0; i < 28; i++) {
+      const m = new THREE.Mesh(fireflyGeo, fireflyMat);
+      const baseAngle = Math.random() * Math.PI * 2;
+      const radius = 2 + Math.random() * 6.5;
+      m.position.set(Math.cos(baseAngle) * radius, 1.2 + Math.random() * 3.2, Math.sin(baseAngle) * radius);
+      scene.add(m);
+      fireflies.push({
+        mesh: m,
+        angle: baseAngle,
+        radius,
+        speed: 0.25 + Math.random() * 0.35,
+        yBase: m.position.y,
+        phase: Math.random() * Math.PI * 2
+      });
+    }
+
+    // Orbe central de respiración guiada (opcional)
+    const breathOrb = new THREE.Mesh(
+      new THREE.SphereGeometry(0.85, 28, 28),
+      new THREE.MeshStandardMaterial({
+        color: 0x7ce8c8,
+        emissive: 0x2c8c74,
+        emissiveIntensity: 0.7,
+        transparent: true,
+        opacity: 0.55,
+        roughness: 0.2
+      })
+    );
+    breathOrb.position.set(0, 3.3, 0);
+    breathOrb.visible = false;
+    scene.add(breathOrb);
+
+    // Especies de flores
+    const FLORA_SPECS = {
+      lotus: { petalColor: 0xff9ebb, centerColor: 0xffe066, note: 523.25 },
+      lantern: { petalColor: 0xffb85c, centerColor: 0xfff3b0, note: 440.00 },
+      crystal: { petalColor: 0x7ce8c8, centerColor: 0xe6fff7, note: 659.25 },
+      moonbell: { petalColor: 0xb79eff, centerColor: 0xf7e8ff, note: 392.00 }
+    };
+
+    let selectedFlora = "lotus";
+    const flowers = [];
+
+    function createFlower(x, z, type) {
+      const spec = FLORA_SPECS[type] || FLORA_SPECS.lotus;
+      const group = new THREE.Group();
+      group.position.set(x, 0.4, z);
+
+      const stemMat = new THREE.MeshStandardMaterial({ color: 0x3f8f6b, roughness: 0.7 });
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 0.95, 8), stemMat);
+      stem.position.y = 0.45;
+      stem.castShadow = true;
+      group.add(stem);
+
+      const headGroup = new THREE.Group();
+      headGroup.position.y = 0.95;
+      group.add(headGroup);
+
+      const petalMat = new THREE.MeshStandardMaterial({
+        color: spec.petalColor,
+        emissive: spec.petalColor,
+        emissiveIntensity: 0.22,
+        roughness: 0.4
+      });
+
+      const petalCount = 6;
+      for (let i = 0; i < petalCount; i++) {
+        const a = (i / petalCount) * Math.PI * 2;
+        const petal = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.46, 6), petalMat);
+        petal.position.set(Math.cos(a) * 0.16, 0.08, Math.sin(a) * 0.16);
+        petal.rotation.z = -Math.cos(a) * 0.65;
+        petal.rotation.x = Math.sin(a) * 0.65;
+        petal.castShadow = true;
+        headGroup.add(petal);
+      }
+
+      const core = new THREE.Mesh(
+        new THREE.SphereGeometry(0.13, 12, 12),
+        new THREE.MeshStandardMaterial({
+          color: spec.centerColor,
+          emissive: spec.centerColor,
+          emissiveIntensity: 0.55
+        })
+      );
+      core.position.y = 0.12;
+      headGroup.add(core);
+
+      group.scale.setScalar(0.01);
+      islandGroup.add(group);
+
+      flowers.push({
+        group,
+        headGroup,
+        scale: 0.01,
+        targetScale: 0.9 + Math.random() * 0.35,
+        phase: Math.random() * Math.PI * 2
+      });
+
+      flowerCountEl.textContent = String(flowers.length);
+      ambientAudio.playChime(spec.note, 2.2, 0.055);
+    }
+
+    // Raycaster para plantar sobre el césped
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    let pointerDownPos = { x: 0, y: 0 };
+
+    renderer.domElement.addEventListener("pointerdown", (e) => {
+      pointerDownPos = { x: e.clientX, y: e.clientY };
+    });
+
+    renderer.domElement.addEventListener("pointerup", (e) => {
+      if (e.button !== 0) return;
+      const moved = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+      if (moved > 6) return; // Era órbita, no clic para plantar
+
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObject(turfMesh, false);
+      if (hits.length > 0) {
+        const pt = hits[0].point;
+        const distFromPond = Math.hypot(pt.x - (-1.3), pt.z - 0.8);
+        const distFromCenter = Math.hypot(pt.x, pt.z);
+        if (distFromPond > 1.85 && distFromCenter < 6.35) {
+          createFlower(pt.x, pt.z, selectedFlora);
+        }
+      }
+    });
+
+    // Controles UI
+    document.querySelectorAll(".flora-btn").forEach((btn) => {
+      btn.onclick = () => {
+        selectedFlora = btn.dataset.flora;
+        document.querySelectorAll(".flora-btn").forEach((b) => {
+          b.classList.toggle("active", b === btn);
+        });
+      };
+    });
+
+    moodBtn.onclick = () => {
+      moodIdx = (moodIdx + 1) % moods.length;
+      applyMood(moodIdx);
+    };
+
+    let breathingGuide = false;
+    breatheBtn.onclick = () => {
+      breathingGuide = !breathingGuide;
+      breathOrb.visible = breathingGuide;
+      breatheBtn.classList.toggle("active", breathingGuide);
+    };
+
+    ambientBtn.onclick = () => {
+      ambientAudio.enabled = !ambientAudio.enabled;
+      ambientBtn.classList.toggle("active", ambientAudio.enabled);
+      ambientBtn.textContent = ambientAudio.enabled ? "🎵 Sonido" : "🔇 Silencio";
+      if (ambientAudio.enabled) {
+        ambientAudio.ensure();
+        ambientAudio.playChime(523.25, 2.0, 0.04);
+      }
+    };
+
+    clearBtn.onclick = () => {
+      for (const f of flowers) islandGroup.remove(f.group);
+      flowers.length = 0;
+      flowerCountEl.textContent = "0";
+    };
+
+    window.addEventListener("resize", () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // Sembrar algunas flores iniciales para dar vida al abrir
+    createFlower(1.4, -1.2, "lotus");
+    createFlower(-2.6, -1.8, "lantern");
+    createFlower(2.3, 1.7, "crystal");
+    createFlower(0.4, 2.5, "moonbell");
+
+    applyMood(0);
+    ambientAudio.startLoop();
+
+    // Bucle de animación suave
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, clock.getDelta());
+      const elapsed = clock.getElapsedTime();
+
+      // Flotación suave de la isla
+      islandGroup.position.y = Math.sin(elapsed * 0.9) * 0.16;
+
+      // Ondas suaves en el agua
+      const posAttr = waterGeo.attributes.position;
+      for (let i = 0; i < posAttr.count; i++) {
+        const bx = waterPosBase[i * 3];
+        const bz = waterPosBase[i * 3 + 2];
+        posAttr.array[i * 3 + 1] =
+          Math.sin(bx * 0.22 + elapsed * 1.1) * 0.14 +
+          Math.cos(bz * 0.22 + elapsed * 0.9) * 0.14;
+      }
+      posAttr.needsUpdate = true;
+      waterGeo.computeVertexNormals();
+
+      // Crecimiento y brisa en las flores
+      for (const f of flowers) {
+        f.scale += (f.targetScale - f.scale) * Math.min(1, dt * 6);
+        f.group.scale.setScalar(f.scale);
+        f.phase += dt * 1.4;
+        f.headGroup.rotation.z = Math.sin(f.phase) * 0.08;
+        f.headGroup.rotation.x = Math.cos(f.phase * 0.8) * 0.06;
+      }
+
+      // Luciérnagas
+      for (const ff of fireflies) {
+        ff.angle += ff.speed * dt * 0.35;
+        ff.mesh.position.x = Math.cos(ff.angle) * ff.radius;
+        ff.mesh.position.z = Math.sin(ff.angle) * ff.radius;
+        ff.mesh.position.y = ff.yBase + Math.sin(elapsed * 1.5 + ff.phase) * 0.35;
+      }
+
+      // Ciclo de respiración 4s inhalar / 4s exhalar
+      if (breathingGuide) {
+        const cycle = (Math.sin(elapsed * (Math.PI / 4) - Math.PI / 2) + 1) * 0.5;
+        const s = 0.7 + cycle * 0.85;
+        breathOrb.scale.setScalar(s);
+        breathOrb.position.y = 3.2 + Math.sin(elapsed * 0.9) * 0.16;
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    animate();
+  </script>
+</body>
+</html>

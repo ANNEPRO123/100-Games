@@ -1,0 +1,1113 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>TV 10 Canales + Control Remoto + Joystick</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  body {
+    min-height: 100vh;
+    background: radial-gradient(circle at top, #1e293b 0%, #070b12 100%);
+    color: #f8fafc;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 28px;
+    padding: 20px;
+  }
+
+  /* Televisor */
+  .tv-shell {
+    background: linear-gradient(150deg, #2d3748, #111827);
+    padding: 20px 20px 18px;
+    border-radius: 26px;
+    border: 3px solid #475569;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+  }
+  .tv-bezel {
+    position: relative;
+    width: 660px;
+    max-width: 92vw;
+    aspect-ratio: 4 / 3;
+    background: #04060a;
+    border-radius: 18px;
+    overflow: hidden;
+    border: 4px solid #090d16;
+  }
+  canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+    pointer-events: none; /* Pantalla no táctil / sin clic directo */
+  }
+  .osd {
+    position: absolute;
+    top: 14px;
+    left: 18px;
+    right: 18px;
+    display: flex;
+    justify-content: space-between;
+    pointer-events: none;
+    font-weight: 700;
+    font-size: 14px;
+    transition: opacity 0.2s;
+  }
+  .osd-pill {
+    background: rgba(9, 13, 22, 0.78);
+    padding: 5px 12px;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    text-shadow: 0 2px 4px #000;
+  }
+
+  /* Barra inferior del TV con Joystick */
+  .tv-deck {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 14px;
+    background: rgba(15, 23, 42, 0.75);
+    border-radius: 16px;
+    border: 1px solid rgba(148, 163, 184, 0.22);
+  }
+  .joy-zone {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .joystick-btn {
+    width: 58px;
+    height: 58px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #fb7185, #be123c);
+    border: 3px solid #fda4af;
+    box-shadow: 0 5px 0 #881337, 0 8px 16px rgba(0,0,0,0.6);
+    cursor: pointer;
+    transition: transform 0.08s;
+  }
+  .joystick-btn:active {
+    transform: translateY(3px);
+    box-shadow: 0 2px 0 #881337;
+  }
+  .joystick-btn.active-mode {
+    background: radial-gradient(circle at 35% 30%, #34d399, #047857);
+    border-color: #6ee7b7;
+    box-shadow: 0 5px 0 #064e3b, 0 0 18px rgba(52, 211, 153, 0.5);
+  }
+  .joy-label {
+    font-size: 12px;
+    font-weight: 700;
+    color: #e2e8f0;
+    line-height: 1.3;
+  }
+  .joy-sub {
+    font-size: 11px;
+    color: #94a3b8;
+  }
+  .tv-led {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #22c55e;
+    box-shadow: 0 0 8px #22c55e;
+  }
+
+  /* Control Remoto */
+  .remote {
+    width: 245px;
+    background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+    border: 2px solid #475569;
+    border-radius: 28px;
+    padding: 18px 16px 22px;
+    box-shadow: 0 20px 45px rgba(0, 0, 0, 0.65);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .remote-title {
+    text-align: center;
+    font-size: 11px;
+    letter-spacing: 2px;
+    color: #94a3b8;
+    font-weight: 700;
+  }
+  .row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+  }
+  button {
+    border: none;
+    cursor: pointer;
+    font-weight: 700;
+    color: #f8fafc;
+    background: #334155;
+    border-radius: 10px;
+    transition: transform 0.08s, background 0.15s;
+  }
+  button:hover { background: #475569; }
+  button:active { transform: scale(0.95); }
+  .btn-pwr {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    background: #dc2626;
+    font-size: 14px;
+  }
+  .btn-pwr:hover { background: #ef4444; }
+  .btn-mini {
+    padding: 7px 8px;
+    font-size: 10px;
+    background: #1e293b;
+    border: 1px solid #475569;
+  }
+  .btn-mini.on {
+    background: #0284c7;
+    border-color: #7dd3fc;
+  }
+  .rocker {
+    flex: 1;
+    background: #090d16;
+    border: 1px solid #334155;
+    border-radius: 14px;
+    padding: 6px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+  }
+  .rocker-lbl {
+    font-size: 10px;
+    font-weight: 700;
+    color: #94a3b8;
+  }
+  .btn-rock {
+    width: 100%;
+    padding: 7px 0;
+    font-size: 12px;
+    background: #1e293b;
+    border: 1px solid #475569;
+  }
+  .dpad {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    background: #090d16;
+    padding: 8px;
+    border-radius: 14px;
+    border: 1px solid #334155;
+  }
+  .btn-dir {
+    padding: 8px 0;
+    font-size: 12px;
+    background: #1e293b;
+    border: 1px solid #475569;
+  }
+  .numpad {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+  .btn-num {
+    padding: 8px 0;
+    font-size: 13px;
+    background: #1e293b;
+    border: 1px solid #334155;
+  }
+  .btn-num.active-ch {
+    background: #0284c7;
+    border-color: #38bdf8;
+  }
+  .help-note {
+    font-size: 11px;
+    color: #94a3b8;
+    text-align: center;
+    line-height: 1.35;
+  }
+</style>
+</head>
+<body>
+
+<div class="tv-shell">
+  <div class="tv-bezel">
+    <canvas id="tvCanvas" width="660" height="495"></canvas>
+    <div class="osd" id="osd">
+      <div class="osd-pill" id="osdLeft">CH 01</div>
+      <div class="osd-pill" id="osdRight">VOL 70%</div>
+    </div>
+  </div>
+
+  <div class="tv-deck">
+    <div class="joy-zone">
+      <button class="joystick-btn" id="joyBtn" onclick="toggleConsoleMode()" title="Activar / Desactivar Joystick de 5 Cartuchos"></button>
+      <div>
+        <div class="joy-label">JOYSTICK CONSOLA (5 CARTUCHOS)</div>
+        <div class="joy-sub" id="joyStatus">Pantalla no táctil — Usa botones o teclado</div>
+      </div>
+    </div>
+    <div class="tv-led" id="tvLed"></div>
+  </div>
+</div>
+
+<div class="remote">
+  <div class="remote-title">CONTROL REMOTO 10 CH</div>
+
+  <div class="row">
+    <button class="btn-pwr" id="btnPower" onclick="togglePower()" title="Encender/Apagar">⏻</button>
+    <button class="btn-mini" id="btnMute" onclick="toggleMute()">MUTE</button>
+    <button class="btn-mini" id="btnInfo" onclick="toggleInfo()">INFO</button>
+    <button class="btn-mini" id="btnBack" onclick="backAction()">VOLVER</button>
+  </div>
+
+  <div class="row">
+    <div class="rocker">
+      <button class="btn-rock" id="btnChUp" onclick="stepChannel(1)">CH +</button>
+      <div class="rocker-lbl">CANAL</div>
+      <button class="btn-rock" id="btnChDown" onclick="stepChannel(-1)">CH -</button>
+    </div>
+    <div class="rocker">
+      <button class="btn-rock" id="btnVolUp" onclick="stepVolume(10)">VOL +</button>
+      <div class="rocker-lbl">VOLUMEN</div>
+      <button class="btn-rock" id="btnVolDown" onclick="stepVolume(-10)">VOL -</button>
+    </div>
+  </div>
+
+  <div class="dpad">
+    <div></div>
+    <button class="btn-dir" id="btnUp" onclick="gameInput('UP')">▲</button>
+    <div></div>
+    <button class="btn-dir" id="btnLeft" onclick="gameInput('LEFT')">◀</button>
+    <button class="btn-dir" id="btnOk" onclick="gameInput('ACTION')">OK</button>
+    <button class="btn-dir" id="btnRight" onclick="gameInput('RIGHT')">▶</button>
+    <div></div>
+    <button class="btn-dir" id="btnDown" onclick="gameInput('DOWN')">▼</button>
+    <div></div>
+  </div>
+
+  <div class="numpad" id="numpad"></div>
+
+  <div class="help-note">Teclado: ↑/↓ Canal (o juego), ←/→ Vol (o juego), Espacio OK, J Joystick, Esc Volver</div>
+</div>
+
+<script>
+const canvas = document.getElementById('tvCanvas');
+const ctx = canvas.getContext('2d');
+const osdEl = document.getElementById('osd');
+const osdLeft = document.getElementById('osdLeft');
+const osdRight = document.getElementById('osdRight');
+const joyBtn = document.getElementById('joyBtn');
+const joyStatus = document.getElementById('joyStatus');
+const tvLed = document.getElementById('tvLed');
+const numpadEl = document.getElementById('numpad');
+const btnMute = document.getElementById('btnMute');
+const btnInfo = document.getElementById('btnInfo');
+
+const CHANNELS = [
+  { num: 1, name: 'HORA, CLIMA Y CALENDARIO' },
+  { num: 2, name: 'NOTICIAS TERREMOTO Y LLUVIA' },
+  { num: 3, name: 'FÚTBOL EN VIVO' },
+  { num: 4, name: 'SERIE NIÑOS JUGANDO' },
+  { num: 5, name: 'MÚSICA' },
+  { num: 6, name: 'CANAL VACÍO (SHHHHH)' },
+  { num: 7, name: 'PELÍCULA DE TERROR' },
+  { num: 8, name: 'ANUNCIO PASTA ESPAGUETI' },
+  { num: 9, name: 'DOS MUÑEQUITOS BESÁNDOSE' },
+  { num: 10, name: 'CANAL DE COCINA' }
+];
+
+const CARTRIDGES = ['PONG', 'TETRIS', 'CARRITOS', 'FROGGER', 'TANKS'];
+
+let powerOn = true;
+let chIndex = 0; // 0..9 -> canales 1..10
+let volume = 70;
+let muted = false;
+let staticFrames = 0;
+let showInfo = false;
+let consoleMode = false;
+let selectedCartridge = null;
+let menuCursor = 0;
+let osdTimeout = null;
+
+// Botones numéricos 1..9 y 0 (0 selecciona el canal 10)
+[1,2,3,4,5,6,7,8,9,0].forEach(n => {
+  const b = document.createElement('button');
+  b.className = 'btn-num';
+  b.textContent = n;
+  b.onclick = () => pressDigit(n);
+  numpadEl.appendChild(b);
+});
+
+function highlightChannelKey() {
+  const btns = numpadEl.querySelectorAll('.btn-num');
+  const currentNum = chIndex + 1; // 1..10
+  btns.forEach(b => {
+    const val = parseInt(b.textContent, 10);
+    const matches = (currentNum === 10 && val === 0) || (val === currentNum);
+    b.classList.toggle('active-ch', !consoleMode && matches);
+  });
+}
+
+function pressDigit(d) {
+  if (!powerOn || consoleMode) return;
+  if (d === 0) {
+    chIndex = 9; // Canal 10
+  } else {
+    chIndex = d - 1; // Canales 1..9
+  }
+  staticFrames = 12;
+  highlightChannelKey();
+  flashOSD();
+}
+
+function flashOSD() {
+  if (!powerOn) {
+    osdEl.style.opacity = '0';
+    return;
+  }
+  if (consoleMode) {
+    osdLeft.textContent = selectedCartridge ? `CARTUCHO: ${selectedCartridge}` : 'SELECTOR DE CARTUCHOS';
+  } else {
+    const ch = CHANNELS[chIndex];
+    osdLeft.textContent = `CH ${String(ch.num).padStart(2, '0')} • ${ch.name}`;
+  }
+  osdRight.textContent = muted ? 'VOL MUTE' : `VOL ${volume}%`;
+  osdEl.style.opacity = '1';
+  clearTimeout(osdTimeout);
+  osdTimeout = setTimeout(() => { osdEl.style.opacity = '0'; }, 2400);
+}
+
+function togglePower() {
+  powerOn = !powerOn;
+  tvLed.style.background = powerOn ? '#22c55e' : '#ef4444';
+  tvLed.style.boxShadow = powerOn ? '0 0 8px #22c55e' : '0 0 8px #ef4444';
+  staticFrames = powerOn ? 10 : 0;
+  flashOSD();
+}
+
+function stepChannel(delta) {
+  if (!powerOn || consoleMode) return;
+  chIndex = (chIndex + delta + CHANNELS.length) % CHANNELS.length;
+  staticFrames = 12;
+  highlightChannelKey();
+  flashOSD();
+}
+
+function stepVolume(delta) {
+  if (!powerOn) return;
+  muted = false;
+  btnMute.classList.remove('on');
+  volume = Math.max(0, Math.min(100, volume + delta));
+  flashOSD();
+}
+
+function toggleMute() {
+  if (!powerOn) return;
+  muted = !muted;
+  btnMute.classList.toggle('on', muted);
+  flashOSD();
+}
+
+function toggleInfo() {
+  if (!powerOn) return;
+  showInfo = !showInfo;
+  btnInfo.classList.toggle('on', showInfo);
+  flashOSD();
+}
+
+function toggleConsoleMode() {
+  if (!powerOn) return;
+  consoleMode = !consoleMode;
+  selectedCartridge = null;
+  staticFrames = 10;
+  joyBtn.classList.toggle('active-mode', consoleMode);
+  joyStatus.textContent = consoleMode
+    ? 'Canales quitados — Elige 1 de los 5 cartuchos'
+    : 'Pantalla no táctil — Usa botones o teclado';
+  highlightChannelKey();
+  flashOSD();
+}
+
+function backAction() {
+  if (!powerOn) return;
+  if (consoleMode && selectedCartridge) {
+    selectedCartridge = null;
+    staticFrames = 8;
+    flashOSD();
+  } else if (consoleMode) {
+    toggleConsoleMode();
+  }
+}
+
+// --- 5 CARTUCHOS DE CONSOLA ---
+const keysDown = {};
+const pongState = { ballX: 330, ballY: 250, vx: 4.5, vy: 3.4, py: 210, ey: 210, ps: 0, es: 0 };
+
+const TETRIS_SHAPES = [
+  [[1,1,1,1]], [[1,1],[1,1]], [[0,1,0],[1,1,1]],
+  [[1,0,0],[1,1,1]], [[0,0,1],[1,1,1]], [[1,1,0],[0,1,1]], [[0,1,1],[1,1,0]]
+];
+const tetrisState = {
+  cols: 10, rows: 16,
+  board: Array.from({ length: 16 }, () => Array(10).fill(0)),
+  piece: null, px: 3, py: 0, tick: 0, score: 0
+};
+function spawnTetrisPiece() {
+  const idx = Math.floor(Math.random() * TETRIS_SHAPES.length);
+  tetrisState.piece = { matrix: TETRIS_SHAPES[idx], color: idx + 1 };
+  tetrisState.px = 3; tetrisState.py = 0;
+  if (tetrisCollides(3, 0, tetrisState.piece.matrix)) {
+    tetrisState.board = Array.from({ length: 16 }, () => Array(10).fill(0));
+    tetrisState.score = 0;
+  }
+}
+function rotateMatrix(m) { return m[0].map((_, i) => m.map(row => row[i]).reverse()); }
+function tetrisCollides(nx, ny, mat) {
+  for (let r = 0; r < mat.length; r++) {
+    for (let c = 0; c < mat[r].length; c++) {
+      if (!mat[r][c]) continue;
+      const gx = nx + c, gy = ny + r;
+      if (gx < 0 || gx >= tetrisState.cols || gy >= tetrisState.rows) return true;
+      if (gy >= 0 && tetrisState.board[gy][gx]) return true;
+    }
+  }
+  return false;
+}
+function lockTetrisPiece() {
+  const { matrix, color } = tetrisState.piece;
+  for (let r = 0; r < matrix.length; r++) {
+    for (let c = 0; c < matrix[r].length; c++) {
+      if (matrix[r][c] && tetrisState.py + r >= 0) tetrisState.board[tetrisState.py + r][tetrisState.px + c] = color;
+    }
+  }
+  for (let r = tetrisState.rows - 1; r >= 0; r--) {
+    if (tetrisState.board[r].every(cell => cell > 0)) {
+      tetrisState.board.splice(r, 1);
+      tetrisState.board.unshift(Array(tetrisState.cols).fill(0));
+      tetrisState.score += 100;
+      r++;
+    }
+  }
+  spawnTetrisPiece();
+}
+spawnTetrisPiece();
+
+const carState = { lane: 1, cars: [], timer: 0, score: 0 };
+const froggerState = {
+  fx: 330, fy: 430, score: 0,
+  traffic: Array.from({ length: 6 }, (_, i) => ({
+    x: i * 130, y: 160 + (i % 3) * 75, vx: (i % 2 === 0 ? 1 : -1) * (2.5 + (i % 3))
+  }))
+};
+const tankState = {
+  tx: 330, ty: 410, angle: -Math.PI / 2, bullets: [], score: 0,
+  enemies: Array.from({ length: 4 }, (_, i) => ({ x: 110 + i * 145, y: 110, dir: i % 2 === 0 ? 1 : -1 }))
+};
+
+function gameInput(dir) {
+  if (!powerOn || !consoleMode) return;
+  if (!selectedCartridge) {
+    if (dir === 'UP' || dir === 'LEFT') menuCursor = (menuCursor - 1 + CARTRIDGES.length) % CARTRIDGES.length;
+    if (dir === 'DOWN' || dir === 'RIGHT') menuCursor = (menuCursor + 1) % CARTRIDGES.length;
+    if (dir === 'ACTION') {
+      selectedCartridge = CARTRIDGES[menuCursor];
+      staticFrames = 8;
+      flashOSD();
+    }
+    return;
+  }
+
+  if (selectedCartridge === 'TETRIS') {
+    if (dir === 'LEFT' && !tetrisCollides(tetrisState.px - 1, tetrisState.py, tetrisState.piece.matrix)) tetrisState.px--;
+    if (dir === 'RIGHT' && !tetrisCollides(tetrisState.px + 1, tetrisState.py, tetrisState.piece.matrix)) tetrisState.px++;
+    if (dir === 'DOWN' && !tetrisCollides(tetrisState.px, tetrisState.py + 1, tetrisState.piece.matrix)) tetrisState.py++;
+    if (dir === 'UP' || dir === 'ACTION') {
+      const rot = rotateMatrix(tetrisState.piece.matrix);
+      if (!tetrisCollides(tetrisState.px, tetrisState.py, rot)) tetrisState.piece.matrix = rot;
+    }
+  } else if (selectedCartridge === 'CARRITOS') {
+    if (dir === 'LEFT') carState.lane = Math.max(0, carState.lane - 1);
+    if (dir === 'RIGHT') carState.lane = Math.min(2, carState.lane + 1);
+  } else if (selectedCartridge === 'FROGGER') {
+    const step = 36;
+    if (dir === 'UP') froggerState.fy = Math.max(70, froggerState.fy - step);
+    if (dir === 'DOWN') froggerState.fy = Math.min(440, froggerState.fy + step);
+    if (dir === 'LEFT') froggerState.fx = Math.max(70, froggerState.fx - step);
+    if (dir === 'RIGHT') froggerState.fx = Math.min(590, froggerState.fx + step);
+    if (froggerState.fy <= 85) { froggerState.score += 50; froggerState.fy = 430; }
+  } else if (selectedCartridge === 'TANKS') {
+    if (dir === 'LEFT') tankState.angle -= 0.25;
+    if (dir === 'RIGHT') tankState.angle += 0.25;
+    if (dir === 'UP') { tankState.tx += Math.cos(tankState.angle) * 14; tankState.ty += Math.sin(tankState.angle) * 14; }
+    if (dir === 'DOWN') { tankState.tx -= Math.cos(tankState.angle) * 14; tankState.ty -= Math.sin(tankState.angle) * 14; }
+    if (dir === 'ACTION') {
+      tankState.bullets.push({
+        x: tankState.tx + Math.cos(tankState.angle) * 18,
+        y: tankState.ty + Math.sin(tankState.angle) * 18,
+        vx: Math.cos(tankState.angle) * 7,
+        vy: Math.sin(tankState.angle) * 7
+      });
+    }
+  }
+}
+
+function drawStatic() {
+  const img = ctx.createImageData(canvas.width, canvas.height);
+  for (let i = 0; i < img.data.length; i += 4) {
+    const v = Math.floor(Math.random() * 255);
+    img.data[i] = v; img.data[i + 1] = v; img.data[i + 2] = v; img.data[i + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+}
+
+function drawSun(x, y, r, t) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(t * 0.6);
+  ctx.strokeStyle = '#facc15';
+  ctx.lineWidth = 3;
+  for (let i = 0; i < 12; i++) {
+    const a = (i * Math.PI) / 6;
+    ctx.beginPath();
+    ctx.moveTo(Math.cos(a) * (r + 4), Math.sin(a) * (r + 4));
+    ctx.lineTo(Math.cos(a) * (r + 12), Math.sin(a) * (r + 12));
+    ctx.stroke();
+  }
+  ctx.fillStyle = '#fde047';
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawChannel(idx, t) {
+  const w = canvas.width, h = canvas.height;
+  const now = new Date();
+
+  if (idx === 0) {
+    // CH 1: Hora, Clima y Mini Calendario actual con un solcito
+    ctx.fillStyle = '#0c4a6e';
+    ctx.fillRect(0, 0, w, h);
+    drawSun(540, 105, 34, t);
+
+    const timeStr = now.toLocaleTimeString('es-VE', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = 'bold 46px monospace';
+    ctx.fillText(timeStr, 42, 105);
+
+    ctx.fillStyle = '#bae6fd';
+    ctx.font = 'bold 22px sans-serif';
+    ctx.fillText('CLIMA HOY: 29°C • Soleado con brisa suave', 42, 150);
+
+    // Mini calendario del mes actual abajo
+    const year = now.getFullYear();
+    const month = now.getMonth();
+    const today = now.getDate();
+    const firstDay = new Date(year, month, 1).getDay();
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const monthName = now.toLocaleDateString('es-ES', { month: 'long', year: 'numeric' }).toUpperCase();
+
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+    ctx.beginPath();
+    ctx.roundRect(42, 182, w - 84, 275, 14);
+    ctx.fill();
+
+    ctx.fillStyle = '#38bdf8';
+    ctx.font = 'bold 18px sans-serif';
+    ctx.fillText(monthName, 64, 214);
+
+    const dias = ['D', 'L', 'M', 'X', 'J', 'V', 'S'];
+    const colW = (w - 130) / 7;
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = 'bold 14px sans-serif';
+    dias.forEach((d, i) => ctx.fillText(d, 68 + i * colW, 244));
+
+    let row = 0;
+    for (let day = 1; day <= daysInMonth; day++) {
+      const slot = firstDay + day - 1;
+      const col = slot % 7;
+      row = Math.floor(slot / 7);
+      const dx = 64 + col * colW;
+      const dy = 260 + row * 30;
+      if (day === today) {
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(dx - 6, dy - 16, 30, 22);
+        ctx.fillStyle = '#0f172a';
+      } else {
+        ctx.fillStyle = '#f8fafc';
+      }
+      ctx.font = 'bold 14px monospace';
+      ctx.fillText(String(day), dx, dy);
+    }
+  } else if (idx === 1) {
+    // CH 2: Noticias con un señor hablando de terremoto y mañana lloverá
+    ctx.fillStyle = '#111827';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#1d4ed8';
+    ctx.fillRect(0, 0, w, 54);
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 20px sans-serif';
+    ctx.fillText('NOTICIERO NACIONAL • ÚLTIMA HORA', 24, 34);
+
+    // Señor presentador animado
+    const talk = Math.sin(t * 14) * 3;
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(75, 225, 110, 140);
+    ctx.fillStyle = '#fcd34d';
+    ctx.beginPath();
+    ctx.arc(130, 165, 42, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillRect(92, 118, 76, 14); // Cabello canoso
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(114, 155, 6, 6);
+    ctx.fillRect(140, 155, 6, 6);
+    ctx.fillRect(120, 182 + talk, 20, 4); // Boca hablando
+
+    // Panel de noticia
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(225, 95, 395, 270);
+    ctx.fillStyle = '#f87171';
+    ctx.font = 'bold 22px sans-serif';
+    ctx.fillText('TERREMOTO REPORTADO', 245, 138);
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '18px sans-serif';
+    ctx.fillText('Sismo moderado sacudió la región costera.', 245, 175);
+    ctx.fillText('Autoridades monitorean sin daños graves.', 245, 205);
+
+    ctx.fillStyle = '#60a5fa';
+    ctx.font = 'bold 22px sans-serif';
+    ctx.fillText('PRONÓSTICO DEL CLIMA', 245, 265);
+    ctx.fillStyle = '#e0f2fe';
+    ctx.font = '19px sans-serif';
+    ctx.fillText('¡Atención! Mañana lloverá en gran parte', 245, 300);
+    ctx.fillText('del país. Lleve paraguas.', 245, 328);
+
+    // Cintillo inferior
+    ctx.fillStyle = '#dc2626';
+    ctx.fillRect(0, h - 46, w, 46);
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 16px sans-serif';
+    const newsScroll = w - ((t * 140) % (w + 520));
+    ctx.fillText('EN VIVO: Reportan terremoto en el país • Pronóstico: Mañana lloverá con fuerza', newsScroll, h - 17);
+  } else if (idx === 2) {
+    // CH 3: Fútbol
+    ctx.fillStyle = '#15803d';
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = '#dcfce7';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(40, 55, w - 80, h - 95);
+    ctx.beginPath();
+    ctx.moveTo(w / 2, 55); ctx.lineTo(w / 2, h - 40);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(w / 2, h / 2 + 8, 60, 0, Math.PI * 2);
+    ctx.stroke();
+
+    const p1x = 210 + Math.cos(t * 2.5) * 80;
+    const p1y = 240 + Math.sin(t * 3.2) * 50;
+    const p2x = 450 + Math.sin(t * 2.2) * 80;
+    const p2y = 250 + Math.cos(t * 2.8) * 50;
+
+    ctx.fillStyle = '#ef4444';
+    ctx.beginPath(); ctx.arc(p1x, p1y, 16, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#3b82f6';
+    ctx.beginPath(); ctx.arc(p2x, p2y, 16, 0, Math.PI * 2); ctx.fill();
+
+    const bx = (p1x + p2x) / 2 + Math.cos(t * 6) * 40;
+    const by = (p1y + p2y) / 2 + Math.sin(t * 6) * 30;
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.arc(bx, by, 9, 0, Math.PI * 2); ctx.fill();
+
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+    ctx.fillRect(24, 16, 210, 34);
+    ctx.fillStyle = '#facc15';
+    ctx.font = 'bold 18px sans-serif';
+    ctx.fillText('FÚTBOL • LOCAL 2 - 1 VISIT', 34, 39);
+  } else if (idx === 3) {
+    // CH 4: Serie animada unos niños jugando
+    ctx.fillStyle = '#7dd3fc';
+    ctx.fillRect(0, 0, w, h - 110);
+    drawSun(580, 75, 28, t);
+    ctx.fillStyle = '#4ade80';
+    ctx.fillRect(0, h - 110, w, 110);
+
+    const jump1 = Math.abs(Math.sin(t * 6)) * 34;
+    const jump2 = Math.abs(Math.cos(t * 6)) * 34;
+
+    // Niño 1
+    ctx.fillStyle = '#f97316';
+    ctx.fillRect(210 - 15, h - 145 - jump1, 30, 36);
+    ctx.fillStyle = '#fde68a';
+    ctx.beginPath(); ctx.arc(210, h - 162 - jump1, 15, 0, Math.PI * 2); ctx.fill();
+
+    // Niño 2
+    ctx.fillStyle = '#a855f7';
+    ctx.fillRect(390 - 15, h - 145 - jump2, 30, 36);
+    ctx.fillStyle = '#fde68a';
+    ctx.beginPath(); ctx.arc(390, h - 162 - jump2, 15, 0, Math.PI * 2); ctx.fill();
+
+    // Pelota saltando entre ellos
+    const ballX = 300 + Math.sin(t * 4) * 75;
+    const ballY = h - 135 - Math.abs(Math.sin(t * 8)) * 55;
+    ctx.fillStyle = '#f43f5e';
+    ctx.beginPath(); ctx.arc(ballX, ballY, 12, 0, Math.PI * 2); ctx.fill();
+
+    ctx.fillStyle = '#0f172a';
+    ctx.font = 'bold 22px sans-serif';
+    ctx.fillText('TOONS: ¡A JUGAR EN EL PARQUE!', 26, 38);
+  } else if (idx === 4) {
+    // CH 5: Música
+    ctx.fillStyle = '#1e1b4b';
+    ctx.fillRect(0, 0, w, h);
+    const bars = 26;
+    const bw = (w - 80) / bars;
+    for (let i = 0; i < bars; i++) {
+      const bh = 30 + Math.abs(Math.sin(t * 4 + i * 0.45)) * 190;
+      ctx.fillStyle = `hsl(${(i * 14 + t * 80) % 360}, 85%, 60%)`;
+      ctx.fillRect(40 + i * bw, h - 75 - bh, bw - 5, bh);
+    }
+    ctx.fillStyle = '#f5d0fe';
+    ctx.font = 'bold 26px sans-serif';
+    ctx.fillText('♪ CANAL MÚSICA • RITMO TOTAL ♪', 40, 56);
+  } else if (idx === 5) {
+    // CH 6: Canal vacío de puro nada (SHHHHH)
+    drawStatic();
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+    ctx.fillRect(170, 200, 320, 95);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 34px monospace';
+    ctx.fillText('SHHHHH...', 230, 246);
+    ctx.font = '16px sans-serif';
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillText('Canal vacío — Sin señal', 236, 276);
+  } else if (idx === 6) {
+    // CH 7: Película de terror
+    ctx.fillStyle = '#09050d';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#991b1b';
+    ctx.beginPath();
+    ctx.arc(w / 2, 235, 115 + Math.sin(t * 4) * 8, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Silueta fantasmal / rostro de terror
+    ctx.fillStyle = '#18181b';
+    ctx.beginPath();
+    ctx.arc(w / 2, 230, 72, 0, Math.PI * 2);
+    ctx.fill();
+
+    const eyeGlow = 0.6 + Math.abs(Math.sin(t * 7)) * 0.4;
+    ctx.fillStyle = `rgba(248, 113, 113, ${eyeGlow})`;
+    ctx.beginPath();
+    ctx.arc(w / 2 - 24, 215, 11, 0, Math.PI * 2);
+    ctx.arc(w / 2 + 24, 215, 11, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#fca5a5';
+    ctx.font = 'bold 24px serif';
+    ctx.fillText('PELÍCULA DE TERROR • LA SOMBRA', 145, 52);
+  } else if (idx === 7) {
+    // CH 8: Anuncio de pasta fideo espagueti
+    ctx.fillStyle = '#fef3c7';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#dc2626';
+    ctx.fillRect(0, 0, w, 62);
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 24px sans-serif';
+    ctx.fillText('¡ANUNCIO! PASTA ESPAGUETI DORADA', 95, 40);
+
+    // Plato con fideos espagueti y salsa roja
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.ellipse(w / 2, 285, 155, 68, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#d97706';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+
+    // Hebras de espagueti animadas
+    ctx.strokeStyle = '#facc15';
+    ctx.lineWidth = 4;
+    for (let s = -4; s <= 4; s++) {
+      ctx.beginPath();
+      ctx.moveTo(w / 2 + s * 18, 275);
+      ctx.quadraticCurveTo(w / 2 + s * 26 + Math.sin(t * 5 + s) * 12, 210, w / 2 + s * 14, 155);
+      ctx.stroke();
+    }
+
+    // Salsa de tomate en el centro
+    ctx.fillStyle = '#ef4444';
+    ctx.beginPath();
+    ctx.ellipse(w / 2, 278, 70, 26, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#991b1b';
+    ctx.font = 'bold 22px sans-serif';
+    ctx.fillText('¡Listos en 7 minutos — Sabrosos fideos!', 130, 425);
+  } else if (idx === 8) {
+    // CH 9: Dos muñequitos besándose
+    ctx.fillStyle = '#3b0764';
+    ctx.fillRect(0, 0, w, h);
+
+    const lean = Math.sin(t * 2.5) * 14;
+    const lx = w / 2 - 42 + lean;
+    const rx = w / 2 + 42 - lean;
+    const cy = 285;
+
+    // Muñequito izquierdo
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(lx - 18, cy, 36, 75);
+    ctx.fillStyle = '#fde68a';
+    ctx.beginPath(); ctx.arc(lx, cy - 24, 24, 0, Math.PI * 2); ctx.fill();
+
+    // Muñequito derecho
+    ctx.fillStyle = '#f472b6';
+    ctx.fillRect(rx - 18, cy, 36, 75);
+    ctx.fillStyle = '#fde68a';
+    ctx.beginPath(); ctx.arc(rx, cy - 24, 24, 0, Math.PI * 2); ctx.fill();
+
+    // Corazón flotante arriba
+    const hy = 155 - Math.abs(Math.sin(t * 3)) * 18;
+    ctx.fillStyle = '#fb7185';
+    ctx.beginPath();
+    ctx.arc(w / 2 - 10, hy, 12, 0, Math.PI * 2);
+    ctx.arc(w / 2 + 10, hy, 12, 0, Math.PI * 2);
+    ctx.lineTo(w / 2, hy + 24);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = '#fbcfe8';
+    ctx.font = 'bold 22px sans-serif';
+    ctx.fillText('ROMANCE ANIMADO', 220, 56);
+  } else if (idx === 9) {
+    // CH 10: Canal de cocina
+    ctx.fillStyle = '#78350f';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#fef3c7';
+    ctx.fillRect(50, 75, w - 100, h - 135);
+
+    // Olla en el fuego con vapor
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(245, 255, 170, 95);
+    ctx.fillStyle = '#ef4444';
+    ctx.fillRect(235, 345, 190, 12); // Llama / hornilla
+
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.7)';
+    ctx.lineWidth = 3;
+    for (let v = 0; v < 3; v++) {
+      const vx = 280 + v * 50;
+      const vy = 225 - ((t * 35 + v * 20) % 65);
+      ctx.beginPath();
+      ctx.moveTo(vx, vy + 20);
+      ctx.quadraticCurveTo(vx + 10, vy + 10, vx, vy);
+      ctx.stroke();
+    }
+
+    ctx.fillStyle = '#fffbeb';
+    ctx.font = 'bold 24px sans-serif';
+    ctx.fillText('CANAL COCINA • RECETA DEL DÍA', 145, 46);
+    ctx.fillStyle = '#451a03';
+    ctx.font = 'bold 18px sans-serif';
+    ctx.fillText('Cocinando a fuego lento...', 222, 395);
+  }
+}
+
+function drawCartridgeSelector() {
+  ctx.fillStyle = '#070b14';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = '#34d399';
+  ctx.font = 'bold 28px sans-serif';
+  ctx.fillText('JOYSTICK • 5 CARTUCHOS', 165, 74);
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '15px sans-serif';
+  ctx.fillText('Usa flechas del control o teclado y pulsa OK / Espacio', 135, 104);
+
+  CARTRIDGES.forEach((name, i) => {
+    const y = 142 + i * 62;
+    const active = i === menuCursor;
+    ctx.fillStyle = active ? '#0284c7' : '#1e293b';
+    ctx.beginPath();
+    ctx.roundRect(140, y, 380, 48, 10);
+    ctx.fill();
+    ctx.strokeStyle = active ? '#7dd3fc' : '#475569';
+    ctx.lineWidth = active ? 3 : 1;
+    ctx.stroke();
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = 'bold 18px sans-serif';
+    ctx.fillText(`${active ? '▶ ' : '   '}CARTUCHO ${i + 1}: ${name}`, 165, y + 30);
+  });
+}
+
+function drawActiveCartridge() {
+  const w = canvas.width, h = canvas.height;
+  ctx.fillStyle = '#050811';
+  ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = '#38bdf8';
+  ctx.font = 'bold 16px sans-serif';
+  ctx.fillText(`CARTUCHO: ${selectedCartridge}  |  Botón VOLVER / ESC para salir`, 24, 30);
+
+  if (selectedCartridge === 'PONG') {
+    if (keysDown['ArrowUp'] || keysDown['KeyW']) pongState.py = Math.max(50, pongState.py - 6);
+    if (keysDown['ArrowDown'] || keysDown['KeyS']) pongState.py = Math.min(h - 110, pongState.py + 6);
+    pongState.ballX += pongState.vx;
+    pongState.ballY += pongState.vy;
+    if (pongState.ballY < 50 || pongState.ballY > h - 25) pongState.vy *= -1;
+    pongState.ey += (pongState.ballY - 35 - pongState.ey) * 0.07;
+    if (pongState.ballX < 56 && pongState.ballY >= pongState.py && pongState.ballY <= pongState.py + 75) {
+      pongState.vx = Math.abs(pongState.vx); pongState.ps++;
+    }
+    if (pongState.ballX > w - 56 && pongState.ballY >= pongState.ey && pongState.ballY <= pongState.ey + 75) {
+      pongState.vx = -Math.abs(pongState.vx); pongState.es++;
+    }
+    if (pongState.ballX < 0 || pongState.ballX > w) { pongState.ballX = w / 2; pongState.ballY = h / 2; }
+    ctx.fillStyle = '#34d399'; ctx.fillRect(40, pongState.py, 12, 75);
+    ctx.fillStyle = '#f87171'; ctx.fillRect(w - 52, pongState.ey, 12, 75);
+    ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.arc(pongState.ballX, pongState.ballY, 9, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 20px monospace'; ctx.fillText(`${pongState.ps} : ${pongState.es}`, w / 2 - 36, 65);
+  } else if (selectedCartridge === 'TETRIS') {
+    tetrisState.tick++;
+    if (tetrisState.tick % 24 === 0) {
+      if (!tetrisCollides(tetrisState.px, tetrisState.py + 1, tetrisState.piece.matrix)) tetrisState.py++;
+      else lockTetrisPiece();
+    }
+    const cell = 24, ox = 200, oy = 55;
+    ctx.strokeStyle = '#475569'; ctx.strokeRect(ox, oy, tetrisState.cols * cell, tetrisState.rows * cell);
+    const pal = ['#000', '#38bdf8', '#facc15', '#c084fc', '#fb923c', '#60a5fa', '#4ade80', '#f87171'];
+    for (let r = 0; r < tetrisState.rows; r++) {
+      for (let c = 0; c < tetrisState.cols; c++) {
+        const v = tetrisState.board[r][c];
+        if (v) { ctx.fillStyle = pal[v]; ctx.fillRect(ox + c * cell + 1, oy + r * cell + 1, cell - 2, cell - 2); }
+      }
+    }
+    const { matrix, color } = tetrisState.piece;
+    ctx.fillStyle = pal[color];
+    for (let r = 0; r < matrix.length; r++) {
+      for (let c = 0; c < matrix[r].length; c++) {
+        if (matrix[r][c]) ctx.fillRect(ox + (tetrisState.px + c) * cell + 1, oy + (tetrisState.py + r) * cell + 1, cell - 2, cell - 2);
+      }
+    }
+    ctx.fillStyle = '#f8fafc'; ctx.fillText(`PUNTOS: ${tetrisState.score}`, 465, 90);
+  } else if (selectedCartridge === 'CARRITOS') {
+    const roadX = 180, roadW = 300;
+    ctx.fillStyle = '#1e293b'; ctx.fillRect(roadX, 45, roadW, h - 60);
+    ctx.strokeStyle = '#facc15'; ctx.setLineDash([16, 16]);
+    ctx.beginPath();
+    ctx.moveTo(roadX + 100, 45); ctx.lineTo(roadX + 100, h - 15);
+    ctx.moveTo(roadX + 200, 45); ctx.lineTo(roadX + 200, h - 15);
+    ctx.stroke(); ctx.setLineDash([]);
+    carState.timer++;
+    if (carState.timer % 55 === 0) carState.cars.push({ lane: Math.floor(Math.random() * 3), y: 50 });
+    for (let i = carState.cars.length - 1; i >= 0; i--) {
+      const c = carState.cars[i]; c.y += 5.2;
+      ctx.fillStyle = '#ef4444'; ctx.fillRect(roadX + 25 + c.lane * 100, c.y, 48, 72);
+      if (c.lane === carState.lane && c.y + 72 > h - 115 && c.y < h - 45) { carState.cars = []; carState.score = 0; break; }
+      if (c.y > h) { carState.cars.splice(i, 1); carState.score += 10; }
+    }
+    ctx.fillStyle = '#38bdf8'; ctx.fillRect(roadX + 25 + carState.lane * 100, h - 110, 48, 72);
+    ctx.fillStyle = '#fff'; ctx.fillText(`PUNTOS: ${carState.score}`, 495, 75);
+  } else if (selectedCartridge === 'FROGGER') {
+    ctx.fillStyle = '#14532d'; ctx.fillRect(40, 55, w - 80, h - 75);
+    ctx.fillStyle = '#0f172a'; ctx.fillRect(40, 145, w - 80, 210);
+    for (const tr of froggerState.traffic) {
+      tr.x += tr.vx;
+      if (tr.x > w - 40) tr.x = 40; if (tr.x < 40) tr.x = w - 40;
+      ctx.fillStyle = '#f97316'; ctx.fillRect(tr.x, tr.y, 64, 30);
+      if (Math.abs(froggerState.fx - (tr.x + 32)) < 42 && Math.abs(froggerState.fy - (tr.y + 15)) < 24) {
+        froggerState.fy = 430; froggerState.score = 0;
+      }
+    }
+    ctx.fillStyle = '#4ade80'; ctx.beginPath(); ctx.arc(froggerState.fx, froggerState.fy, 14, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.fillText(`PUNTOS: ${froggerState.score}`, 510, 82);
+  } else if (selectedCartridge === 'TANKS') {
+    ctx.fillStyle = '#1e293b'; ctx.fillRect(40, 50, w - 80, h - 70);
+    for (let i = tankState.bullets.length - 1; i >= 0; i--) {
+      const b = tankState.bullets[i]; b.x += b.vx; b.y += b.vy;
+      ctx.fillStyle = '#facc15'; ctx.fillRect(b.x - 4, b.y - 4, 8, 8);
+      for (let j = tankState.enemies.length - 1; j >= 0; j--) {
+        const en = tankState.enemies[j];
+        if (Math.hypot(b.x - en.x, b.y - en.y) < 24) {
+          tankState.enemies.splice(j, 1); tankState.bullets.splice(i, 1); tankState.score += 100; break;
+        }
+      }
+    }
+    if (tankState.enemies.length === 0) {
+      for (let i = 0; i < 4; i++) tankState.enemies.push({ x: 110 + i * 145, y: 110, dir: 1 });
+    }
+    for (const en of tankState.enemies) {
+      en.x += en.dir * 1.6;
+      if (en.x < 80 || en.x > w - 80) en.dir *= -1;
+      ctx.fillStyle = '#ef4444'; ctx.fillRect(en.x - 16, en.y - 16, 32, 32);
+    }
+    ctx.save(); ctx.translate(tankState.tx, tankState.ty); ctx.rotate(tankState.angle);
+    ctx.fillStyle = '#34d399'; ctx.fillRect(-16, -16, 32, 32);
+    ctx.fillStyle = '#a7f3d0'; ctx.fillRect(0, -4, 24, 8);
+    ctx.restore();
+    ctx.fillStyle = '#fff'; ctx.fillText(`PUNTOS: ${tankState.score}`, 510, 82);
+  }
+}
+
+window.addEventListener('keydown', e => {
+  keysDown[e.code] = true;
+  if (e.code === 'ArrowUp') {
+    e.preventDefault();
+    if (consoleMode) gameInput('UP'); else stepChannel(1);
+  } else if (e.code === 'ArrowDown') {
+    e.preventDefault();
+    if (consoleMode) gameInput('DOWN'); else stepChannel(-1);
+  } else if (e.code === 'ArrowLeft') {
+    e.preventDefault();
+    if (consoleMode) gameInput('LEFT'); else stepVolume(-10);
+  } else if (e.code === 'ArrowRight') {
+    e.preventDefault();
+    if (consoleMode) gameInput('RIGHT'); else stepVolume(10);
+  } else if (e.code === 'Space' || e.code === 'Enter') {
+    if (consoleMode) { e.preventDefault(); gameInput('ACTION'); }
+  } else if (e.code === 'KeyJ') {
+    toggleConsoleMode();
+  } else if (e.code === 'Escape') {
+    backAction();
+  }
+});
+window.addEventListener('keyup', e => { keysDown[e.code] = false; });
+
+const t0 = performance.now();
+function loop(now) {
+  const elapsed = (now - t0) / 1000;
+  if (!powerOn) {
+    ctx.fillStyle = '#030508';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+  } else if (staticFrames > 0) {
+    drawStatic();
+    staticFrames--;
+  } else if (consoleMode) {
+    if (selectedCartridge) drawActiveCartridge();
+    else drawCartridgeSelector();
+  } else {
+    drawChannel(chIndex, elapsed);
+  }
+
+  if (powerOn && showInfo) {
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+    ctx.fillRect(24, canvas.height - 96, 390, 44);
+    ctx.fillStyle = '#38bdf8';
+    ctx.font = '13px monospace';
+    const estado = consoleMode ? `CONSOLA (${selectedCartridge || 'MENU'})` : `TV CH ${chIndex + 1}/10`;
+    ctx.fillText(`${estado} | VOL ${muted ? 'MUTE' : volume + '%'}`, 36, canvas.height - 69);
+  }
+
+  requestAnimationFrame(loop);
+}
+
+highlightChannelKey();
+flashOSD();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

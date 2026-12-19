@@ -1,0 +1,824 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cut the Rope — 5 Niveles</title>
+  <style>
+    :root {
+      --bg: #141923;
+      --panel: #1e2636;
+      --border: #313e57;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #4ade80;
+      --star: #facc15;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      user-select: none;
+    }
+
+    body {
+      background: radial-gradient(circle at top, #233047 0%, var(--bg) 72%);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 14px;
+      gap: 12px;
+    }
+
+    header {
+      width: 100%;
+      max-width: 960px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    header h1 {
+      font-size: 1.35rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .level-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .lvl-btn {
+      background: var(--panel);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 5px 12px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .lvl-btn.active {
+      background: rgba(74, 222, 128, 0.2);
+      border-color: var(--accent);
+      color: var(--text);
+    }
+
+    .lvl-btn.cleared {
+      border-color: var(--star);
+      color: #fef08a;
+    }
+
+    .game-shell {
+      width: 100%;
+      max-width: 960px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 12px;
+      box-shadow: 0 22px 50px rgba(0, 0, 0, 0.48);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .top-hud {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 4px 6px;
+    }
+
+    .hud-info {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      font-size: 0.9rem;
+      font-weight: 700;
+    }
+
+    .stars-hud {
+      color: var(--star);
+      letter-spacing: 2px;
+      font-size: 1.05rem;
+    }
+
+    .hud-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    button.ctrl {
+      background: #28344b;
+      color: var(--text);
+      border: 1px solid #3c4d6e;
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    button.ctrl:hover {
+      background: #354463;
+      border-color: var(--accent);
+    }
+
+    button.ctrl.next {
+      background: #16a34a;
+      border-color: var(--accent);
+    }
+
+    .canvas-wrap {
+      position: relative;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 2px solid #2b3852;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      background: #e9dcc9;
+      cursor: crosshair;
+      touch-action: none;
+    }
+
+    .banner {
+      position: absolute;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.92);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      padding: 8px 16px;
+      border-radius: 10px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      white-space: nowrap;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>🍬 Cut the Rope</h1>
+    <div id="levelBar" class="level-bar"></div>
+  </header>
+
+  <main class="game-shell">
+    <div class="top-hud">
+      <div class="hud-info">
+        <span id="lvlTitle">Nivel 1: Primer corte</span>
+        <span id="starsHud" class="stars-hud">☆ ☆ ☆</span>
+      </div>
+      <div class="hud-actions">
+        <button id="restartBtn" class="ctrl">↩️ Reiniciar (R)</button>
+        <button id="nextBtn" class="ctrl next" style="display:none;">➡️ Siguiente nivel</button>
+      </div>
+    </div>
+
+    <div class="canvas-wrap">
+      <canvas id="gameCanvas" width="820" height="500"></canvas>
+      <div id="banner" class="banner">Desliza el ratón o dedo sobre una cuerda para cortarla.</div>
+    </div>
+  </main>
+
+  <script>
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+
+    const levelBarEl = document.getElementById("levelBar");
+    const lvlTitleEl = document.getElementById("lvlTitle");
+    const starsHudEl = document.getElementById("starsHud");
+    const bannerEl = document.getElementById("banner");
+    const restartBtn = document.getElementById("restartBtn");
+    const nextBtn = document.getElementById("nextBtn");
+
+    // Definición de los 5 niveles
+    const LEVELS = [
+      {
+        name: "Primer corte",
+        hint: "Desliza sobre la cuerda para que el caramelo caiga en Om Nom.",
+        candy: { x: 410, y: 175 },
+        omNom: { x: 410, y: 430 },
+        anchors: [
+          { x: 410, y: 65, length: 115 }
+        ],
+        stars: [
+          { x: 410, y: 245 },
+          { x: 410, y: 305 },
+          { x: 410, y: 365 }
+        ],
+        bubbles: [],
+        spikes: []
+      },
+      {
+        name: "El péndulo",
+        hint: "Corta la cuerda derecha para balancear el caramelo hacia las estrellas.",
+        candy: { x: 430, y: 190 },
+        omNom: { x: 310, y: 430 },
+        anchors: [
+          { x: 270, y: 75, length: 195 },
+          { x: 545, y: 85, length: 165 }
+        ],
+        stars: [
+          { x: 365, y: 235 },
+          { x: 315, y: 295 },
+          { x: 310, y: 360 }
+        ],
+        bubbles: [],
+        spikes: []
+      },
+      {
+        name: "Burbuja elevadora",
+        hint: "El caramelo flotará en la burbuja. Haz clic en la burbuja para reventarla sobre Om Nom.",
+        candy: { x: 230, y: 240 },
+        omNom: { x: 560, y: 430 },
+        anchors: [
+          { x: 230, y: 110, length: 135 },
+          { x: 560, y: 85, length: 175 }
+        ],
+        stars: [
+          { x: 230, y: 155 },
+          { x: 415, y: 150 },
+          { x: 560, y: 335 }
+        ],
+        bubbles: [
+          { x: 230, y: 240, radius: 34 }
+        ],
+        spikes: []
+      },
+      {
+        name: "Cuidado con los pinchos",
+        hint: "Usa la burbuja para esquivar los pinchos rojos y engánchate arriba.",
+        candy: { x: 210, y: 310 },
+        omNom: { x: 610, y: 430 },
+        anchors: [
+          { x: 210, y: 190, length: 125 },
+          { x: 610, y: 80, length: 165 }
+        ],
+        stars: [
+          { x: 210, y: 135 },
+          { x: 430, y: 145 },
+          { x: 610, y: 335 }
+        ],
+        bubbles: [
+          { x: 210, y: 310, radius: 34 }
+        ],
+        spikes: [
+          { x: 395, y: 345, w: 120 }
+        ]
+      },
+      {
+        name: "Triple cuerda final",
+        hint: "Corta en orden para recoger las 3 estrellas y llevar el caramelo a la meta.",
+        candy: { x: 240, y: 170 },
+        omNom: { x: 585, y: 430 },
+        anchors: [
+          { x: 175, y: 65, length: 125 },
+          { x: 410, y: 65, length: 195 },
+          { x: 635, y: 80, length: 185 }
+        ],
+        stars: [
+          { x: 315, y: 235 },
+          { x: 465, y: 245 },
+          { x: 585, y: 340 }
+        ],
+        bubbles: [],
+        spikes: [
+          { x: 315, y: 455, w: 150 }
+        ]
+      }
+    ];
+
+    let currentLvl = 0;
+    let bestStars = [0, 0, 0, 0, 0];
+
+    let candy = null;
+    let ropes = [];
+    let stars = [];
+    let bubbles = [];
+    let spikes = [];
+    let omNom = null;
+    let gameState = "playing"; // "playing" | "won" | "lost"
+    let collectedStars = 0;
+    let omNomMouthOpen = 0;
+
+    // Trazo de corte con ratón / toque
+    let isSlashing = false;
+    let slashTrail = [];
+
+    function renderLevelBar() {
+      levelBarEl.innerHTML = "";
+      LEVELS.forEach((lvl, idx) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "lvl-btn";
+        if (idx === currentLvl) btn.classList.add("active");
+        if (bestStars[idx] > 0) btn.classList.add("cleared");
+        const starLabel = bestStars[idx] > 0 ? ` (${bestStars[idx]}★)` : "";
+        btn.textContent = `Nivel ${idx + 1}${starLabel}`;
+        btn.addEventListener("click", () => loadLevel(idx));
+        levelBarEl.appendChild(btn);
+      });
+    }
+
+    function updateStarsHud() {
+      let str = "";
+      for (let i = 0; i < 3; i++) {
+        str += i < collectedStars ? "★ " : "☆ ";
+      }
+      starsHudEl.textContent = str.trim();
+    }
+
+    function loadLevel(idx) {
+      currentLvl = idx;
+      const def = LEVELS[idx];
+      gameState = "playing";
+      collectedStars = 0;
+      omNomMouthOpen = 0;
+      nextBtn.style.display = "none";
+
+      candy = {
+        x: def.candy.x,
+        y: def.candy.y,
+        vx: 0,
+        vy: 0,
+        radius: 16,
+        inBubble: false
+      };
+
+      ropes = def.anchors.map((a, i) => ({
+        id: i,
+        ax: a.x,
+        ay: a.y,
+        length: a.length,
+        cut: false,
+        cutFade: 0
+      }));
+
+      stars = def.stars.map((s) => ({
+        x: s.x,
+        y: s.y,
+        radius: 15,
+        collected: false,
+        pulse: Math.random() * Math.PI * 2
+      }));
+
+      bubbles = def.bubbles.map((b) => ({
+        x: b.x,
+        y: b.y,
+        radius: b.radius,
+        active: true,
+        captured: false
+      }));
+
+      spikes = def.spikes.map((sp) => ({ ...sp }));
+      omNom = { x: def.omNom.x, y: def.omNom.y, radius: 28 };
+
+      lvlTitleEl.textContent = `Nivel ${idx + 1}: ${def.name}`;
+      bannerEl.textContent = def.hint;
+      updateStarsHud();
+      renderLevelBar();
+    }
+
+    // Intersección de segmentos (para detectar corte de cuerda)
+    function segmentsIntersect(x1, y1, x2, y2, x3, y3, x4, y4) {
+      function ccw(ax, ay, bx, by, cx, cy) {
+        return (cy - ay) * (bx - ax) > (by - ay) * (cx - ax);
+      }
+      return (
+        ccw(x1, y1, x3, y3, x4, y4) !== ccw(x2, y2, x3, y3, x4, y4) &&
+        ccw(x1, y1, x2, y2, x3, y3) !== ccw(x1, y1, x2, y2, x4, y4)
+      );
+    }
+
+    function checkSlashCut(p1, p2) {
+      if (gameState !== "playing") return;
+      for (const rope of ropes) {
+        if (rope.cut) continue;
+        if (segmentsIntersect(p1.x, p1.y, p2.x, p2.y, rope.ax, rope.ay, candy.x, candy.y)) {
+          rope.cut = true;
+          rope.cutFade = 1.0;
+        }
+      }
+    }
+
+    function getCanvasCoords(e) {
+      const rect = canvas.getBoundingClientRect();
+      return {
+        x: ((e.clientX - rect.left) / rect.width) * canvas.width,
+        y: ((e.clientY - rect.top) / rect.height) * canvas.height
+      };
+    }
+
+    canvas.addEventListener("pointerdown", (e) => {
+      const pt = getCanvasCoords(e);
+
+      // Clic sobre burbuja activa para reventarla
+      if (gameState === "playing") {
+        for (const b of bubbles) {
+          if (b.active && Math.hypot(pt.x - b.x, pt.y - b.y) <= b.radius + 10) {
+            b.active = false;
+            if (b.captured) {
+              candy.inBubble = false;
+              candy.vy = Math.max(candy.vy, -30);
+            }
+            return;
+          }
+        }
+      }
+
+      isSlashing = true;
+      slashTrail = [{ x: pt.x, y: pt.y, life: 1 }];
+    });
+
+    canvas.addEventListener("pointermove", (e) => {
+      if (!isSlashing) return;
+      const pt = getCanvasCoords(e);
+      const last = slashTrail[slashTrail.length - 1];
+      if (last) {
+        checkSlashCut(last, pt);
+      }
+      slashTrail.push({ x: pt.x, y: pt.y, life: 1 });
+      if (slashTrail.length > 14) slashTrail.shift();
+    });
+
+    window.addEventListener("pointerup", () => {
+      isSlashing = false;
+    });
+
+    function stepPhysics(dt) {
+      // Desvanece estela de corte
+      for (const pt of slashTrail) pt.life -= dt * 5;
+      slashTrail = slashTrail.filter((pt) => pt.life > 0);
+
+      for (const rope of ropes) {
+        if (rope.cut && rope.cutFade > 0) {
+          rope.cutFade = Math.max(0, rope.cutFade - dt * 2.5);
+        }
+      }
+
+      if (gameState !== "playing") return;
+
+      // Gravedad o flotación por burbuja
+      const gravity = candy.inBubble ? -260 : 520;
+      candy.vy += gravity * dt;
+
+      // Amortiguación suave
+      candy.vx *= candy.inBubble ? 0.985 : 0.996;
+      candy.vy *= candy.inBubble ? 0.985 : 0.996;
+
+      candy.x += candy.vx * dt;
+      candy.y += candy.vy * dt;
+
+      // Restricciones de cuerdas activas (resorte rígido)
+      for (let iter = 0; iter < 4; iter++) {
+        for (const rope of ropes) {
+          if (rope.cut) continue;
+          const dx = candy.x - rope.ax;
+          const dy = candy.y - rope.ay;
+          const dist = Math.hypot(dx, dy);
+          if (dist > rope.length && dist > 0.001) {
+            const diff = (dist - rope.length) / dist;
+            const corrX = dx * diff;
+            const corrY = dy * diff;
+            candy.x -= corrX;
+            candy.y -= corrY;
+
+            // Ajusta velocidad tangencial al péndulo
+            const nx = dx / dist;
+            const ny = dy / dist;
+            const radialVel = candy.vx * nx + candy.vy * ny;
+            if (radialVel > 0) {
+              candy.vx -= radialVel * nx;
+              candy.vy -= radialVel * ny;
+            }
+          }
+        }
+      }
+
+      // Auto-enganche a cuerdas cercanas si el caramelo pasa flotando junto al ancla
+      for (const rope of ropes) {
+        if (!rope.cut) continue;
+      }
+
+      // Burbujas
+      for (const b of bubbles) {
+        if (!b.active) continue;
+        if (!b.captured) {
+          if (Math.hypot(candy.x - b.x, candy.y - b.y) <= b.radius + candy.radius * 0.6) {
+            b.captured = true;
+            candy.inBubble = true;
+          }
+        }
+        if (b.captured) {
+          b.x = candy.x;
+          b.y = candy.y;
+        }
+      }
+
+      // Estrellas coleccionables
+      for (const s of stars) {
+        s.pulse += dt * 4;
+        if (!s.collected && Math.hypot(candy.x - s.x, candy.y - s.y) <= candy.radius + s.radius) {
+          s.collected = true;
+          collectedStars++;
+          updateStarsHud();
+        }
+      }
+
+      // Pinchos
+      for (const sp of spikes) {
+        if (
+          candy.x + candy.radius > sp.x - sp.w / 2 &&
+          candy.x - candy.radius < sp.x + sp.w / 2 &&
+          Math.abs(candy.y - sp.y) < candy.radius + 10
+        ) {
+          gameState = "lost";
+          bannerEl.textContent = "💥 ¡El caramelo tocó los pinchos! Pulsa R para reintentar.";
+          return;
+        }
+      }
+
+      // Boca de Om Nom
+      const distToOmNom = Math.hypot(candy.x - omNom.x, candy.y - omNom.y);
+      omNomMouthOpen = distToOmNom < 125 ? 1 : 0;
+
+      if (distToOmNom <= omNom.radius + candy.radius * 0.5) {
+        gameState = "won";
+        bestStars[currentLvl] = Math.max(bestStars[currentLvl], collectedStars);
+        renderLevelBar();
+        if (currentLvl < LEVELS.length - 1) {
+          bannerEl.textContent = `🎉 ¡Nivel ${currentLvl + 1} completado con ${collectedStars}★!`;
+          nextBtn.style.display = "inline-block";
+        } else {
+          bannerEl.textContent = `🏆 ¡Completaste los 5 niveles de Cut the Rope!`;
+        }
+        return;
+      }
+
+      // Si sale fuera de pantalla
+      if (candy.y > canvas.height + 50 || candy.y < -60 || candy.x < -50 || candy.x > canvas.width + 50) {
+        gameState = "lost";
+        bannerEl.textContent = "😢 El caramelo se escapó. Pulsa R para reintentar.";
+      }
+    }
+
+    function drawBackground() {
+      // Fondo estilo caja de cartón cálido
+      ctx.fillStyle = "#e8d8c0";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Franjas sutiles de cartón
+      ctx.fillStyle = "rgba(180, 145, 102, 0.14)";
+      for (let x = 0; x < canvas.width; x += 48) {
+        ctx.fillRect(x, 0, 24, canvas.height);
+      }
+
+      // Suelo inferior
+      ctx.fillStyle = "#c4a77d";
+      ctx.fillRect(0, canvas.height - 34, canvas.width, 34);
+    }
+
+    function drawRopes() {
+      for (const rope of ropes) {
+        // Ancla metálica
+        ctx.fillStyle = "#475569";
+        ctx.beginPath();
+        ctx.arc(rope.ax, rope.ay, 8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#1e293b";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        if (!rope.cut) {
+          ctx.strokeStyle = "#7c4a21";
+          ctx.lineWidth = 4.5;
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.moveTo(rope.ax, rope.ay);
+          ctx.lineTo(candy.x, candy.y);
+          ctx.stroke();
+        } else if (rope.cutFade > 0) {
+          ctx.save();
+          ctx.globalAlpha = rope.cutFade;
+          ctx.strokeStyle = "#7c4a21";
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.moveTo(rope.ax, rope.ay);
+          ctx.lineTo(rope.ax + (candy.x - rope.ax) * 0.4, rope.ay + (candy.y - rope.ay) * 0.4);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+    }
+
+    function drawStar(cx, cy, r, filled) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.beginPath();
+      for (let i = 0; i < 5; i++) {
+        const outerA = (i * 2 * Math.PI) / 5 - Math.PI / 2;
+        const innerA = outerA + Math.PI / 5;
+        if (i === 0) ctx.moveTo(Math.cos(outerA) * r, Math.sin(outerA) * r);
+        else ctx.lineTo(Math.cos(outerA) * r, Math.sin(outerA) * r);
+        ctx.lineTo(Math.cos(innerA) * (r * 0.46), Math.sin(innerA) * (r * 0.46));
+      }
+      ctx.closePath();
+      ctx.fillStyle = filled ? "#facc15" : "rgba(148, 163, 184, 0.35)";
+      ctx.fill();
+      ctx.strokeStyle = filled ? "#ca8a04" : "#94a3b8";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawOmNom() {
+      const { x, y, radius } = omNom;
+
+      // Cuerpo verde redondeado
+      ctx.fillStyle = "#22c55e";
+      ctx.beginPath();
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#15803d";
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      // Antenita superior
+      ctx.strokeStyle = "#16a34a";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(x, y - radius);
+      ctx.quadraticCurveTo(x + 8, y - radius - 14, x + 14, y - radius - 8);
+      ctx.stroke();
+
+      // Ojos blancos
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(x - 9, y - 9, 7, 0, Math.PI * 2);
+      ctx.arc(x + 9, y - 9, 7, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Pupilas mirando al caramelo
+      const ang = Math.atan2(candy.y - (y - 9), candy.x - x);
+      ctx.fillStyle = "#0f172a";
+      ctx.beginPath();
+      ctx.arc(x - 9 + Math.cos(ang) * 2.5, y - 9 + Math.sin(ang) * 2.5, 3, 0, Math.PI * 2);
+      ctx.arc(x + 9 + Math.cos(ang) * 2.5, y - 9 + Math.sin(ang) * 2.5, 3, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Boca (se abre cuando se acerca el caramelo)
+      ctx.fillStyle = "#7f1d1d";
+      ctx.beginPath();
+      if (omNomMouthOpen || gameState === "won") {
+        ctx.arc(x, y + 7, 13, 0, Math.PI * 2);
+      } else {
+        ctx.arc(x, y + 5, 11, 0.1 * Math.PI, 0.9 * Math.PI);
+      }
+      ctx.fill();
+    }
+
+    function drawCandy() {
+      if (gameState === "won") return;
+
+      // Caramelo rayado rojo y blanco
+      ctx.save();
+      ctx.translate(candy.x, candy.y);
+      ctx.beginPath();
+      ctx.arc(0, 0, candy.radius, 0, Math.PI * 2);
+      ctx.fillStyle = "#ef4444";
+      ctx.fill();
+
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(0, 0, candy.radius * 0.55, 0.2, Math.PI + 0.2);
+      ctx.stroke();
+
+      ctx.strokeStyle = "#991b1b";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, candy.radius, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawBubbles() {
+      for (const b of bubbles) {
+        if (!b.active) continue;
+        ctx.save();
+        ctx.fillStyle = "rgba(56, 189, 248, 0.28)";
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Brillo de burbuja
+        ctx.fillStyle = "rgba(255, 255, 255, 0.65)";
+        ctx.beginPath();
+        ctx.arc(b.x - b.radius * 0.35, b.y - b.radius * 0.35, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    function drawSpikes() {
+      for (const sp of spikes) {
+        const left = sp.x - sp.w / 2;
+        ctx.fillStyle = "#334155";
+        ctx.fillRect(left, sp.y, sp.w, 8);
+
+        ctx.fillStyle = "#ef4444";
+        const count = Math.floor(sp.w / 15);
+        for (let i = 0; i < count; i++) {
+          const sx = left + i * 15;
+          ctx.beginPath();
+          ctx.moveTo(sx, sp.y);
+          ctx.lineTo(sx + 7.5, sp.y - 12);
+          ctx.lineTo(sx + 15, sp.y);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+    }
+
+    function drawSlash() {
+      if (slashTrail.length < 2) return;
+      ctx.save();
+      for (let i = 1; i < slashTrail.length; i++) {
+        const a = slashTrail[i - 1];
+        const b = slashTrail[i];
+        ctx.strokeStyle = `rgba(255, 255, 255, ${b.life})`;
+        ctx.lineWidth = 5 * b.life;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function render() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      drawBackground();
+      drawSpikes();
+      drawRopes();
+
+      for (const s of stars) {
+        if (!s.collected) {
+          const r = s.radius + Math.sin(s.pulse) * 1.5;
+          drawStar(s.x, s.y, r, true);
+        }
+      }
+
+      drawOmNom();
+      drawCandy();
+      drawBubbles();
+      drawSlash();
+    }
+
+    restartBtn.addEventListener("click", () => loadLevel(currentLvl));
+    nextBtn.addEventListener("click", () => {
+      if (currentLvl < LEVELS.length - 1) loadLevel(currentLvl + 1);
+    });
+
+    window.addEventListener("keydown", (e) => {
+      if (e.key.toLowerCase() === "r") {
+        loadLevel(currentLvl);
+      }
+    });
+
+    loadLevel(0);
+
+    let lastTime = performance.now();
+    function loop(now) {
+      const dt = Math.min(0.033, (now - lastTime) / 1000);
+      lastTime = now;
+      stepPhysics(dt);
+      render();
+      requestAnimationFrame(loop);
+    }
+
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>

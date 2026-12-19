@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Brick Game 999999999 IN 1 — Parodia LCD</title>
+  <style>
+    :root {
+      --shell: #2563eb;
+      --shell-dark: #1d4ed8;
+      --shell-light: #60a5fa;
+      --lcd-bg: #8ea874;
+      --lcd-pixel-on: #1f2b16;
+      --lcd-pixel-off: rgba(31, 43, 22, 0.09);
+      --btn-yellow: #facc15;
+      --btn-yellow-dark: #ca8a04;
+      --btn-small: #eab308;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      font-family: "Courier New", Courier, monospace;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(circle at top, #1e293b, #090d16 75%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      color: #f8fafc;
+    }
+
+    /* Carcasa icónica tipo Brick Game */
+    .brick-console {
+      width: 340px;
+      background: linear-gradient(165deg, var(--shell-light) 0%, var(--shell) 22%, var(--shell-dark) 100%);
+      border-radius: 30px 30px 44px 44px;
+      padding: 18px 18px 26px;
+      box-shadow:
+        0 18px 45px rgba(0, 0, 0, 0.7),
+        inset 0 3px 6px rgba(255, 255, 255, 0.35),
+        inset 0 -6px 12px rgba(15, 23, 42, 0.5);
+      border: 3px solid #1e3a8a;
+      position: relative;
+    }
+
+    /* Bisel superior de pantalla */
+    .lcd-bezel {
+      background: #cbd5e1;
+      border-radius: 16px 16px 26px 26px;
+      padding: 12px 12px 14px;
+      border: 3px solid #64748b;
+      box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.35);
+      position: relative;
+    }
+
+    .bezel-top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 9px;
+      font-weight: 900;
+      color: #1e293b;
+      margin-bottom: 6px;
+      letter-spacing: 0.5px;
+    }
+
+    .lcd-screen {
+      background: var(--lcd-bg);
+      border: 3px solid #3f4d32;
+      border-radius: 6px;
+      padding: 8px;
+      box-shadow: inset 0 3px 10px rgba(0, 0, 0, 0.35);
+      color: var(--lcd-pixel-on);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .lcd-screen.off {
+      background: #788869;
+      color: rgba(31, 43, 22, 0.25);
+    }
+
+    .lcd-layout {
+      display: grid;
+      grid-template-columns: 1fr 78px;
+      gap: 8px;
+      align-items: start;
+    }
+
+    /* Matriz 10x20 estilo LCD */
+    .matrix {
+      display: grid;
+      grid-template-columns: repeat(10, 1fr);
+      gap: 2px;
+      background: rgba(31, 43, 22, 0.14);
+      padding: 4px;
+      border: 2px solid #2b3a1e;
+      border-radius: 3px;
+    }
+
+    .cell {
+      aspect-ratio: 1;
+      background: var(--lcd-pixel-off);
+      border: 1px solid rgba(31, 43, 22, 0.16);
+      position: relative;
+    }
+    .cell.on {
+      background: var(--lcd-pixel-on);
+      box-shadow: inset 0 0 0 2px var(--lcd-bg), inset 0 0 0 3px var(--lcd-pixel-on);
+    }
+
+    .lcd-sidebar {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 9px;
+      font-weight: 900;
+      text-transform: uppercase;
+    }
+
+    .lcd-box {
+      border: 1.5px solid #2b3a1e;
+      padding: 3px 4px;
+      border-radius: 2px;
+      background: rgba(31, 43, 22, 0.06);
+    }
+    .lcd-val {
+      font-size: 11px;
+      margin-top: 1px;
+      word-break: break-all;
+    }
+
+    .parody-ticker {
+      margin-top: 6px;
+      padding-top: 4px;
+      border-top: 1.5px dashed #2b3a1e;
+      font-size: 9px;
+      font-weight: 900;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Cintura de la consola */
+    .waist-curve {
+      height: 16px;
+      margin: 8px -18px 10px;
+      background: rgba(15, 23, 42, 0.22);
+      border-top: 2px solid rgba(255, 255, 255, 0.2);
+      border-bottom: 2px solid rgba(15, 23, 42, 0.35);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 9px;
+      font-weight: 900;
+      letter-spacing: 1px;
+      color: #e0f2fe;
+    }
+
+    /* Botones superiores pequeños */
+    .mini-btns-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      margin-bottom: 14px;
+      text-align: center;
+    }
+    .mini-control {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+    }
+    .btn-mini {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: linear-gradient(180deg, #fde047, var(--btn-small));
+      border: 2px solid #854d0e;
+      box-shadow: 0 3px 0 var(--btn-yellow-dark);
+      cursor: pointer;
+    }
+    .btn-mini:active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 var(--btn-yellow-dark);
+    }
+    .mini-lbl {
+      font-size: 8px;
+      font-weight: 900;
+      color: #f8fafc;
+    }
+
+    /* Cruceta + Botón grande */
+    .main-controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 4px 6px;
+    }
+
+    .dpad {
+      display: grid;
+      grid-template-columns: repeat(3, 40px);
+      grid-template-rows: repeat(3, 40px);
+      gap: 4px;
+      align-items: center;
+      justify-items: center;
+    }
+
+    .dpad-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      background: linear-gradient(180deg, #fde047, var(--btn-yellow));
+      border: 2px solid #854d0e;
+      box-shadow: 0 4px 0 var(--btn-yellow-dark);
+      color: #422006;
+      font-weight: 900;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .dpad-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 2px 0 var(--btn-yellow-dark);
+    }
+
+    .action-area {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+    .big-btn {
+      width: 72px;
+      height: 72px;
+      border-radius: 50%;
+      background: linear-gradient(180deg, #fef08a, var(--btn-yellow));
+      border: 3px solid #854d0e;
+      box-shadow: 0 6px 0 var(--btn-yellow-dark);
+      color: #422006;
+      font-weight: 900;
+      font-size: 11px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+    }
+    .big-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 3px 0 var(--btn-yellow-dark);
+    }
+
+    .brand-footer {
+      margin-top: 12px;
+      text-align: center;
+      font-size: 11px;
+      font-weight: 900;
+      letter-spacing: 1px;
+      color: #fde047;
+      text-shadow: 0 2px 0 #1e3a8a;
+    }
+
+    .mode-switcher {
+      margin-top: 14px;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .chip-btn {
+      background: #1e293b;
+      color: #f8fafc;
+      border: 1px solid #475569;
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .chip-btn:hover {
+      background: #334155;
+    }
+  </style>
+</head>
+<body>
+  <div class="brick-console">
+    <div class="lcd-bezel">
+      <div class="bezel-top-bar">
+        <span>SUPER PARODIA</span>
+        <span>999999999 IN 1</span>
+      </div>
+
+      <div class="lcd-screen" id="lcdScreen">
+        <div class="lcd-layout">
+          <div class="matrix" id="matrix"></div>
+
+          <div class="lcd-sidebar">
+            <div class="lcd-box">
+              <div>SCORE</div>
+              <div class="lcd-val" id="lcdScore">0000</div>
+            </div>
+            <div class="lcd-box">
+              <div>HI-SCORE</div>
+              <div class="lcd-val" id="lcdHi">0000</div>
+            </div>
+            <div class="lcd-box">
+              <div>JUEGO</div>
+              <div class="lcd-val" id="lcdGameNum">01/999M</div>
+            </div>
+            <div class="lcd-box">
+              <div>MODO</div>
+              <div class="lcd-val" id="lcdModeName">LADRILLOS</div>
+            </div>
+            <div class="lcd-box">
+              <div>BATERIA</div>
+              <div class="lcd-val" id="lcdBat">2 PILAS AA</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="parody-ticker" id="lcdTicker">
+          ▶ MISMO JUEGO CON OTRO NOMBRE #1 DE 999,999,999
+        </div>
+      </div>
+    </div>
+
+    <div class="waist-curve">★ 999999999 IN 1 PARODIA EDITION ★</div>
+
+    <!-- Botones superiores -->
+    <div class="mini-btns-row">
+      <div class="mini-control">
+        <button class="btn-mini" title="Encender / Apagar" onclick="togglePower()"></button>
+        <span class="mini-lbl">ON/OFF</span>
+      </div>
+      <div class="mini-control">
+        <button class="btn-mini" title="Pausar / Continuar" onclick="togglePause()"></button>
+        <span class="mini-lbl">S/P</span>
+      </div>
+      <div class="mini-control">
+        <button class="btn-mini" title="Sonido" onclick="toggleSound()"></button>
+        <span class="mini-lbl">SOUND</span>
+      </div>
+      <div class="mini-control">
+        <button class="btn-mini" title="Reiniciar" onclick="resetGame()"></button>
+        <span class="mini-lbl">RESET</span>
+      </div>
+    </div>
+
+    <!-- Cruceta y Botón grande -->
+    <div class="main-controls">
+      <div class="dpad">
+        <div></div>
+        <button class="dpad-btn" onclick="pressDir('up')">▲</button>
+        <div></div>
+        <button class="dpad-btn" onclick="pressDir('left')">◀</button>
+        <div style="font-size:9px;font-weight:900;color:#fde047;">DIR</div>
+        <button class="dpad-btn" onclick="pressDir('right')">▶</button>
+        <div></div>
+        <button class="dpad-btn" onclick="pressDir('down')">▼</button>
+        <div></div>
+      </div>
+
+      <div class="action-area">
+        <button class="big-btn" onclick="pressAction()">ROTATE<br/>/ HIT</button>
+        <span class="mini-lbl">ACCIÓN</span>
+      </div>
+    </div>
+
+    <div class="brand-footer">BRICK GAME • 999999999 IN 1</div>
+  </div>
+
+  <!-- Selector rápido de minijuegos de la parodia -->
+  <div class="mode-switcher">
+    <button class="chip-btn" onclick="switchGame('tetris')">🧱 01: Ladrillos Tontos</button>
+    <button class="chip-btn" onclick="switchGame('racing')">🏎️ 02: Esquiva el Bache</button>
+    <button class="chip-btn" onclick="switchGame('snake')">🐍 03: Víbora Hambrienta</button>
+    <button class="chip-btn" onclick="cycleJoke()">😂 Chiste LCD</button>
+  </div>
+
+  <script>
+    const COLS = 10;
+    const ROWS = 20;
+    const matrixEl = document.getElementById("matrix");
+    const cells = [];
+
+    for (let i = 0; i < COLS * ROWS; i++) {
+      const div = document.createElement("div");
+      div.className = "cell";
+      matrixEl.appendChild(div);
+      cells.push(div);
+    }
+
+    let powerOn = true;
+    let paused = false;
+    let soundOn = true;
+    let currentGame = "tetris"; // tetris | racing | snake
+    let score = 0;
+    let hiScore = Number(localStorage.getItem("brick_parody_hi") || 0);
+    let fakeIndex = 1;
+    let loopTimer = null;
+
+    const jokes = [
+      "▶ MISMO JUEGO CON OTRO NOMBRE #1 DE 999,999,999",
+      "▶ NO NECESITA WIFI, SOLO GOLPEARLO SI FALLA",
+      "▶ PILAS ALCALINAS AL 99% POR SIEMPRE",
+      "▶ JUEGO #48,291,004: AHORA CON UN PÍXEL MÁS",
+      "▶ ADVERTENCIA: EL PITIDO SE ESCUCHA EN OTRA CASA"
+    ];
+    let jokeIdx = 0;
+
+    // Sonido piezoeléctrico clásico de Brick Game
+    let audioCtx = null;
+    function piezoBeep(freq = 520, dur = 0.055, type = "square") {
+      if (!powerOn || !soundOn) return;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.value = freq;
+        gain.gain.value = 0.06;
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + dur);
+      } catch (_) {}
+    }
+
+    function updateHUD() {
+      document.getElementById("lcdScore").textContent = String(score).padStart(4, "0");
+      document.getElementById("lcdHi").textContent = String(hiScore).padStart(4, "0");
+      document.getElementById("lcdGameNum").textContent = `${String(fakeIndex).padStart(2, "0")}/999M`;
+      const names = { tetris: "LADRILLOS", racing: "BACHES", snake: "VÍBORA" };
+      document.getElementById("lcdModeName").textContent = names[currentGame];
+    }
+
+    function addPts(n) {
+      score += n;
+      if (score > hiScore) {
+        hiScore = score;
+        localStorage.setItem("brick_parody_hi", hiScore);
+      }
+      updateHUD();
+    }
+
+    function drawGrid(grid) {
+      if (!powerOn) {
+        cells.forEach(c => c.classList.remove("on"));
+        return;
+      }
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          const idx = r * COLS + c;
+          cells[idx].classList.toggle("on", Boolean(grid[r][c]));
+        }
+      }
+    }
+
+    function emptyGrid() {
+      return Array.from({ length: ROWS }, () => Array(COLS).fill(0));
+    }
+
+    /* --- JUEGO 1: LADRILLOS TONTOS (TETRIS) --- */
+    const SHAPES = [
+      [[1, 1, 1, 1]],
+      [[1, 1], [1, 1]],
+      [[0, 1, 0], [1, 1, 1]],
+      [[1, 0, 0], [1, 1, 1]],
+      [[0, 0, 1], [1, 1, 1]],
+      [[1, 1, 0], [0, 1, 1]],
+      [[0, 1, 1], [1, 1, 0]]
+    ];
+
+    let board = emptyGrid();
+    let piece = null;
+
+    function spawnPiece() {
+      const shape = SHAPES[Math.floor(Math.random() * SHAPES.length)].map(row => [...row]);
+      piece = {
+        shape,
+        r: 0,
+        c: Math.floor((COLS - shape[0].length) / 2)
+      };
+      if (collides(piece.shape, piece.r, piece.c)) {
+        piezoBeep(180, 0.25, "sawtooth");
+        board = emptyGrid();
+        score = 0;
+        updateHUD();
+      }
+    }
+
+    function collides(sh, pr, pc) {
+      for (let r = 0; r < sh.length; r++) {
+        for (let c = 0; c < sh[r].length; c++) {
+          if (!sh[r][c]) continue;
+          const nr = pr + r;
+          const nc = pc + c;
+          if (nc < 0 || nc >= COLS || nr >= ROWS) return true;
+          if (nr >= 0 && board[nr][nc]) return true;
+        }
+      }
+      return false;
+    }
+
+    function rotateMatrix(mat) {
+      return mat[0].map((_, idx) => mat.map(row => row[idx]).reverse());
+    }
+
+    function mergePiece() {
+      piece.shape.forEach((row, r) => {
+        row.forEach((val, c) => {
+          if (val && piece.r + r >= 0) {
+            board[piece.r + r][piece.c + c] = 1;
+          }
+        });
+      });
+      let cleared = 0;
+      for (let r = ROWS - 1; r >= 0; r--) {
+        if (board[r].every(Boolean)) {
+          board.splice(r, 1);
+          board.unshift(Array(COLS).fill(0));
+          cleared++;
+          r++;
+        }
+      }
+      if (cleared > 0) {
+        piezoBeep(920, 0.12);
+        addPts(cleared * 100);
+      } else {
+        piezoBeep(360, 0.04);
+      }
+      spawnPiece();
+    }
+
+    function stepTetris() {
+      if (!piece) spawnPiece();
+      if (!collides(piece.shape, piece.r + 1, piece.c)) {
+        piece.r++;
+      } else {
+        mergePiece();
+      }
+      const view = board.map(row => [...row]);
+      piece.shape.forEach((row, r) => {
+        row.forEach((val, c) => {
+          if (val && piece.r + r >= 0 && piece.r + r < ROWS) {
+            view[piece.r + r][piece.c + c] = 1;
+          }
+        });
+      });
+      drawGrid(view);
+    }
+
+    /* --- JUEGO 2: ESQUIVA EL BACHE (CARRERAS) --- */
+    let carLane = 1; // 0, 1, 2 -> columnas 2, 4, 6
+    const laneCols = [2, 4, 6];
+    let obstacles = [];
+    let roadTick = 0;
+
+    function resetRacing() {
+      carLane = 1;
+      obstacles = [];
+      roadTick = 0;
+    }
+
+    function stepRacing() {
+      roadTick++;
+      if (roadTick % 3 === 0) {
+        obstacles.push({ lane: Math.floor(Math.random() * 3), r: 0 });
+      }
+      obstacles.forEach(o => o.r++);
+
+      // Colisión en fila 16-18
+      const hit = obstacles.find(o => o.lane === carLane && o.r >= 16 && o.r <= 18);
+      if (hit) {
+        piezoBeep(160, 0.25, "sawtooth");
+        score = 0;
+        updateHUD();
+        resetRacing();
+        return;
+      }
+
+      obstacles.forEach(o => {
+        if (o.r === ROWS) addPts(10);
+      });
+      obstacles = obstacles.filter(o => o.r < ROWS);
+
+      const g = emptyGrid();
+      // Bordes de carretera
+      for (let r = 0; r < ROWS; r++) {
+        g[r][0] = 1;
+        g[r][9] = 1;
+        if (r % 3 === roadTick % 3) {
+          g[r][3] = 1;
+          g[r][6] = 1;
+        }
+      }
+      // Obstáculos
+      obstacles.forEach(o => {
+        const col = laneCols[o.lane];
+        for (let dr = 0; dr < 2; dr++) {
+          if (o.r + dr < ROWS) g[o.r + dr][col] = 1;
+        }
+      });
+      // Auto jugador (filas 16-18)
+      const pCol = laneCols[carLane];
+      g[16][pCol] = 1;
+      g[17][pCol - 1] = 1;
+      g[17][pCol] = 1;
+      g[17][pCol + 1] = 1;
+      g[18][pCol] = 1;
+      drawGrid(g);
+    }
+
+    /* --- JUEGO 3: VÍBORA HAMBRIENTA (SNAKE) --- */
+    let snake = [{ r: 10, c: 5 }, { r: 10, c: 4 }, { r: 10, c: 3 }];
+    let snakeDir = { r: 0, c: 1 };
+    let food = { r: 6, c: 7 };
+
+    function resetSnake() {
+      snake = [{ r: 10, c: 5 }, { r: 10, c: 4 }, { r: 10, c: 3 }];
+      snakeDir = { r: 0, c: 1 };
+      placeFood();
+    }
+
+    function placeFood() {
+      food = {
+        r: Math.floor(Math.random() * ROWS),
+        c: Math.floor(Math.random() * COLS)
+      };
+    }
+
+    function stepSnake() {
+      const head = { r: snake[0].r + snakeDir.r, c: snake[0].c + snakeDir.c };
+      const hitWall = head.r < 0 || head.r >= ROWS || head.c < 0 || head.c >= COLS;
+      const hitSelf = snake.some(seg => seg.r === head.r && seg.c === head.c);
+      if (hitWall || hitSelf) {
+        piezoBeep(170, 0.25, "sawtooth");
+        score = 0;
+        updateHUD();
+        resetSnake();
+        return;
+      }
+      snake.unshift(head);
+      if (head.r === food.r && head.c === food.c) {
+        piezoBeep(880, 0.08);
+        addPts(25);
+        placeFood();
+      } else {
+        snake.pop();
+      }
+      const g = emptyGrid();
+      g[food.r][food.c] = 1;
+      snake.forEach(seg => {
+        g[seg.r][seg.c] = 1;
+      });
+      drawGrid(g);
+    }
+
+    function tickLoop() {
+      if (!powerOn || paused) return;
+      if (currentGame === "tetris") stepTetris();
+      else if (currentGame === "racing") stepRacing();
+      else if (currentGame === "snake") stepSnake();
+    }
+
+    function startLoop() {
+      clearInterval(loopTimer);
+      loopTimer = setInterval(tickLoop, 240);
+    }
+
+    // Controles físicos
+    function pressDir(dir) {
+      if (!powerOn || paused) return;
+      piezoBeep(500, 0.035);
+      if (currentGame === "tetris" && piece) {
+        if (dir === "left" && !collides(piece.shape, piece.r, piece.c - 1)) piece.c--;
+        if (dir === "right" && !collides(piece.shape, piece.r, piece.c + 1)) piece.c++;
+        if (dir === "down") stepTetris();
+      } else if (currentGame === "racing") {
+        if (dir === "left" && carLane > 0) carLane--;
+        if (dir === "right" && carLane < 2) carLane++;
+      } else if (currentGame === "snake") {
+        if (dir === "up" && snakeDir.r !== 1) snakeDir = { r: -1, c: 0 };
+        if (dir === "down" && snakeDir.r !== -1) snakeDir = { r: 1, c: 0 };
+        if (dir === "left" && snakeDir.c !== 1) snakeDir = { r: 0, c: -1 };
+        if (dir === "right" && snakeDir.c !== -1) snakeDir = { r: 0, c: 1 };
+      }
+    }
+
+    function pressAction() {
+      if (!powerOn || paused) return;
+      piezoBeep(700, 0.05);
+      if (currentGame === "tetris" && piece) {
+        const rot = rotateMatrix(piece.shape);
+        if (!collides(rot, piece.r, piece.c)) piece.shape = rot;
+      } else if (currentGame === "racing") {
+        // Turbo / salto corto de puntaje
+        addPts(5);
+      } else if (currentGame === "snake") {
+        stepSnake();
+      }
+    }
+
+    function togglePower() {
+      powerOn = !powerOn;
+      document.getElementById("lcdScreen").classList.toggle("off", !powerOn);
+      if (powerOn) {
+        piezoBeep(660, 0.12);
+        startLoop();
+      } else {
+        drawGrid(emptyGrid());
+      }
+    }
+
+    function togglePause() {
+      if (!powerOn) return;
+      paused = !paused;
+      piezoBeep(paused ? 400 : 600, 0.07);
+      document.getElementById("lcdTicker").textContent = paused
+        ? "❚❚ PAUSADO — PRESIONA S/P PARA SEGUIR"
+        : jokes[jokeIdx];
+    }
+
+    function toggleSound() {
+      soundOn = !soundOn;
+      document.getElementById("lcdTicker").textContent = soundOn
+        ? "🔊 SONIDO PIEZOELÉCTRICO ACTIVADO"
+        : "🔇 MODO SILENCIO (SIN PITIDOS)";
+      if (soundOn) piezoBeep(740, 0.08);
+    }
+
+    function resetGame() {
+      piezoBeep(480, 0.1);
+      score = 0;
+      board = emptyGrid();
+      piece = null;
+      resetRacing();
+      resetSnake();
+      updateHUD();
+    }
+
+    function switchGame(mode) {
+      currentGame = mode;
+      fakeIndex = (fakeIndex % 99) + 1;
+      board = emptyGrid();
+      piece = null;
+      resetRacing();
+      resetSnake();
+      piezoBeep(620, 0.09);
+      updateHUD();
+    }
+
+    function cycleJoke() {
+      jokeIdx = (jokeIdx + 1) % jokes.length;
+      document.getElementById("lcdTicker").textContent = jokes[jokeIdx];
+      piezoBeep(800, 0.06);
+    }
+
+    document.addEventListener("keydown", e => {
+      const map = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" };
+      if (map[e.key]) {
+        e.preventDefault();
+        pressDir(map[e.key]);
+      } else if (e.code === "Space") {
+        e.preventDefault();
+        pressAction();
+      } else if (e.key.toLowerCase() === "p") {
+        togglePause();
+      }
+    });
+
+    updateHUD();
+    startLoop();
+  </script>
+</body>
+</html>

@@ -1,0 +1,994 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cocina Mágica de Botellas y Caldero</title>
+  <style>
+    :root {
+      --bg: #0d0b14;
+      --panel: #171324;
+      --panel-2: #211b33;
+      --border: rgba(255, 255, 255, 0.11);
+      --text: #f5f3ff;
+      --muted: #a79ec2;
+      --accent: #c084fc;
+      --accent-2: #38bdf8;
+      --gold: #fbbf24;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at 50% 15%, rgba(168, 85, 247, 0.18), transparent 45%),
+        radial-gradient(circle at 15% 85%, rgba(56, 189, 248, 0.12), transparent 40%),
+        var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 1rem;
+      gap: 1rem;
+    }
+
+    header {
+      text-align: center;
+      max-width: 820px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(1.35rem, 2.8vw, 1.9rem);
+      letter-spacing: 0.3px;
+      background: linear-gradient(90deg, #f0abfc, #c084fc, #67e8f9);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    header p {
+      margin: 0.3rem 0 0;
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+
+    .studio {
+      width: 100%;
+      max-width: 1120px;
+      display: grid;
+      grid-template-columns: 1.15fr 1fr;
+      gap: 1rem;
+      align-items: start;
+    }
+
+    @media (max-width: 900px) {
+      .studio {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 1rem;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+    }
+
+    .card-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      margin: 0 0 0.8rem;
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: #ede9fe;
+    }
+
+    .badge {
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 0.2rem 0.55rem;
+      border-radius: 999px;
+      background: rgba(192, 132, 252, 0.16);
+      color: #e9d5ff;
+      border: 1px solid rgba(192, 132, 252, 0.3);
+    }
+
+    /* Caldero y controles de vertido */
+    .cauldron-stage {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.85rem;
+    }
+
+    .cauldron-wrap {
+      position: relative;
+      width: 100%;
+      max-width: 420px;
+      height: 255px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 14px;
+      background: radial-gradient(circle at 50% 65%, rgba(192, 132, 252, 0.12), rgba(10, 8, 18, 0.75));
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      overflow: hidden;
+    }
+
+    .cauldron-wrap.drag-over {
+      border-color: var(--gold);
+      box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.25), inset 0 0 30px rgba(251, 191, 36, 0.12);
+    }
+
+    .pour-stream {
+      position: absolute;
+      top: 12px;
+      left: 50%;
+      width: 10px;
+      height: 125px;
+      transform: translateX(-50%);
+      border-radius: 999px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.12s ease;
+      filter: drop-shadow(0 0 8px currentColor);
+      z-index: 4;
+    }
+
+    .pour-stream.active {
+      opacity: 0.95;
+    }
+
+    .cauldron-svg {
+      width: 220px;
+      height: 195px;
+      margin-top: 26px;
+      filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.65));
+    }
+
+    .cauldron-info {
+      width: 100%;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.6rem;
+      background: var(--panel-2);
+      padding: 0.7rem 0.85rem;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+
+    .mix-preview {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+    }
+
+    .color-orb {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.45);
+      box-shadow: 0 0 16px rgba(192, 132, 252, 0.35);
+      flex-shrink: 0;
+    }
+
+    .mix-text strong {
+      display: block;
+      font-size: 0.9rem;
+    }
+
+    .mix-text span {
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .pour-mode-bar {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.5rem;
+    }
+
+    .mode-btn {
+      padding: 0.55rem 0.7rem;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4rem;
+      transition: all 0.12s ease;
+    }
+
+    .mode-btn.active {
+      background: rgba(192, 132, 252, 0.2);
+      border-color: var(--accent);
+      color: #faf5ff;
+    }
+
+    .name-form {
+      width: 100%;
+      display: flex;
+      gap: 0.5rem;
+    }
+
+    input[type="text"] {
+      flex: 1;
+      min-width: 0;
+      padding: 0.6rem 0.75rem;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: #100d1a;
+      color: var(--text);
+      font-size: 0.88rem;
+      outline: none;
+    }
+
+    input[type="text"]:focus {
+      border-color: var(--accent);
+    }
+
+    .btn {
+      padding: 0.58rem 0.85rem;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      font-size: 0.84rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.06s ease, opacity 0.15s ease, background 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.35rem;
+    }
+
+    .btn:active:not(:disabled) {
+      transform: scale(0.97);
+    }
+
+    .btn:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #a855f7, #6366f1);
+      color: white;
+    }
+
+    .btn-gold {
+      background: linear-gradient(135deg, #f59e0b, #ea580c);
+      color: white;
+    }
+
+    .btn-ghost {
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text);
+      border-color: var(--border);
+    }
+
+    .btn-ghost:hover:not(:disabled) {
+      background: rgba(255, 255, 255, 0.12);
+    }
+
+    .cauldron-actions {
+      width: 100%;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      justify-content: space-between;
+    }
+
+    /* Estante de botellitas */
+    .bottles-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+      gap: 0.7rem;
+      max-height: 465px;
+      overflow-y: auto;
+      padding-right: 0.2rem;
+    }
+
+    .bottle-card {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 0.65rem 0.55rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.4rem;
+      cursor: pointer;
+      position: relative;
+      transition: transform 0.1s ease, border-color 0.12s ease, background 0.12s ease;
+    }
+
+    .bottle-card:hover {
+      transform: translateY(-2px);
+      border-color: rgba(255, 255, 255, 0.28);
+      background: #28213f;
+    }
+
+    .bottle-card.selected {
+      border-color: var(--accent-2);
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.25);
+    }
+
+    .bottle-card.empty-bottle {
+      opacity: 0.52;
+    }
+
+    .bottle-visual {
+      width: 42px;
+      height: 54px;
+      position: relative;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+    }
+
+    .bottle-glass {
+      width: 36px;
+      height: 44px;
+      border: 2px solid rgba(255, 255, 255, 0.55);
+      border-radius: 7px 7px 11px 11px;
+      position: relative;
+      overflow: hidden;
+      background: rgba(255, 255, 255, 0.04);
+    }
+
+    .bottle-neck {
+      position: absolute;
+      top: 0;
+      width: 16px;
+      height: 9px;
+      border: 2px solid rgba(255, 255, 255, 0.55);
+      border-bottom: none;
+      border-radius: 4px 4px 0 0;
+      background: rgba(255, 255, 255, 0.06);
+    }
+
+    .bottle-liquid {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 75%;
+      transition: height 0.14s ease, background-color 0.2s ease;
+    }
+
+    .bottle-name {
+      font-size: 0.8rem;
+      font-weight: 700;
+      text-align: center;
+      line-height: 1.2;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .bottle-meta {
+      font-size: 0.72rem;
+      color: var(--muted);
+    }
+
+    .bottle-mini-actions {
+      display: flex;
+      gap: 0.3rem;
+      width: 100%;
+      margin-top: 0.1rem;
+    }
+
+    .mini-btn {
+      flex: 1;
+      padding: 0.26rem 0.3rem;
+      font-size: 0.7rem;
+      font-weight: 700;
+      border-radius: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text);
+      cursor: pointer;
+    }
+
+    .mini-btn:hover {
+      background: rgba(255, 255, 255, 0.15);
+    }
+
+    .log-box {
+      margin-top: 0.75rem;
+      padding: 0.6rem 0.75rem;
+      border-radius: 10px;
+      background: #100d1a;
+      border: 1px solid var(--border);
+      font-size: 0.8rem;
+      color: var(--muted);
+      min-height: 2.3rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: #271e42;
+      color: #fff;
+      border: 1px solid rgba(192, 132, 252, 0.5);
+      padding: 0.55rem 1rem;
+      border-radius: 999px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 50;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Cocina Mágica de Pociones</h1>
+    <p>
+      Echa tus botellitas al caldero (<strong>un poco</strong> o <strong>vaciar</strong>), crea colores infinitos y ponles nombre a tus nuevas botellas.
+    </p>
+  </header>
+
+  <main class="studio">
+    <!-- Panel izquierdo: Caldero -->
+    <section class="card">
+      <div class="card-title">
+        <span>Caldero de Mezclas</span>
+        <span class="badge" id="cauldronLevelBadge">Vacío (0 ml)</span>
+      </div>
+
+      <div class="cauldron-stage">
+        <div class="cauldron-wrap" id="cauldronDropZone">
+          <div class="pour-stream" id="pourStream"></div>
+
+          <svg class="cauldron-svg" viewBox="0 0 220 190" aria-label="Caldero mágico">
+            <defs>
+              <clipPath id="liquidClip">
+                <path d="M44,86 Q110,72 176,86 Q186,142 142,162 L78,162 Q34,142 44,86 Z" />
+              </clipPath>
+            </defs>
+
+            <!-- Patas del caldero -->
+            <path d="M58,154 L46,180 L66,180 L76,158 Z" fill="#1e1b2e" stroke="#3b335c" stroke-width="2" />
+            <path d="M162,154 L174,180 L154,180 L144,158 Z" fill="#1e1b2e" stroke="#3b335c" stroke-width="2" />
+
+            <!-- Asas -->
+            <path d="M36,92 C14,92 14,126 38,128" fill="none" stroke="#4c4273" stroke-width="7" stroke-linecap="round" />
+            <path d="M184,92 C206,92 206,126 182,128" fill="none" stroke="#4c4273" stroke-width="7" stroke-linecap="round" />
+
+            <!-- Cuerpo del caldero -->
+            <path d="M36,78 Q110,62 184,78 Q196,144 146,166 L74,166 Q24,144 36,78 Z" fill="#231e36" stroke="#52467a" stroke-width="3" />
+
+            <!-- Líquido dentro del caldero -->
+            <g clip-path="url(#liquidClip)">
+              <rect id="cauldronLiquidRect" x="30" y="165" width="160" height="0" fill="#7c3aed" />
+              <ellipse id="cauldronSurface" cx="110" cy="165" rx="70" ry="8" fill="#a855f7" opacity="0.85" />
+              <!-- Burbujas mágicas -->
+              <circle cx="82" cy="128" r="5" fill="rgba(255,255,255,0.35)">
+                <animate attributeName="cy" values="150;92" dur="2.2s" repeatCount="indefinite" />
+                <animate attributeName="opacity" values="0.6;0" dur="2.2s" repeatCount="indefinite" />
+              </circle>
+              <circle cx="115" cy="136" r="7" fill="rgba(255,255,255,0.28)">
+                <animate attributeName="cy" values="154;90" dur="2.8s" repeatCount="indefinite" />
+                <animate attributeName="opacity" values="0.5;0" dur="2.8s" repeatCount="indefinite" />
+              </circle>
+              <circle cx="138" cy="120" r="4" fill="rgba(255,255,255,0.4)">
+                <animate attributeName="cy" values="148;94" dur="1.9s" repeatCount="indefinite" />
+                <animate attributeName="opacity" values="0.6;0" dur="1.9s" repeatCount="indefinite" />
+              </circle>
+            </g>
+
+            <!-- Borde superior del caldero -->
+            <ellipse cx="110" cy="78" rx="74" ry="13" fill="#171324" stroke="#6d5da6" stroke-width="3" />
+          </svg>
+        </div>
+
+        <div class="cauldron-info">
+          <div class="mix-preview">
+            <div class="color-orb" id="mixOrb" style="background: #2a243d;"></div>
+            <div class="mix-text">
+              <strong id="mixColorName">Caldero vacío</strong>
+              <span id="mixRecipeText">Selecciona o arrastra una botella para echar</span>
+            </div>
+          </div>
+          <span class="badge" id="mixHexBadge">#-----</span>
+        </div>
+
+        <div class="pour-mode-bar">
+          <button class="mode-btn active" id="modeLittleBtn" type="button">
+            💧 Echar un poco (~20 ml)
+          </button>
+          <button class="mode-btn" id="modeAllBtn" type="button">
+            🫗 Vaciar botella entera
+          </button>
+        </div>
+
+        <form class="name-form" id="saveBottleForm">
+          <input
+            type="text"
+            id="potionNameInput"
+            maxlength="28"
+            placeholder="Ponle nombre a tu nueva botella (ej. Bruma Lunar)..."
+          />
+          <button class="btn btn-gold" id="saveBottleBtn" type="submit" disabled>
+            🧪 Embotellar
+          </button>
+        </form>
+
+        <div class="cauldron-actions">
+          <button class="btn btn-ghost" id="pourSelectedBtn" type="button" disabled>
+            ✨ Echar botella seleccionada
+          </button>
+          <button class="btn btn-ghost" id="emptyCauldronBtn" type="button" disabled>
+            🗑️ Vaciar caldero
+          </button>
+        </div>
+
+        <div class="log-box">
+          <span id="statusLog">Tip: Haz clic en una botella para echar, o mantén pulsado para echar poco a poco.</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Panel derecho: Estante infinito de botellas -->
+    <section class="card">
+      <div class="card-title">
+        <span>Tus Botellitas (<span id="bottleCount">0</span>)</span>
+        <button class="btn btn-ghost" id="newEmptyBottleBtn" type="button" style="padding:0.35rem 0.65rem; font-size:0.78rem;">
+          + Botella vacía
+        </button>
+      </div>
+
+      <div class="bottles-grid" id="bottlesGrid"></div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const INITIAL_BOTTLES = [
+      { id: "b1", name: "Rojo Rubí", hex: "#ef4444", ml: 100, maxMl: 100 },
+      { id: "b2", name: "Azul Zafiro", hex: "#3b82f6", ml: 100, maxMl: 100 },
+      { id: "b3", name: "Amarillo Sol", hex: "#eab308", ml: 100, maxMl: 100 },
+      { id: "b4", name: "Esmeralda", hex: "#10b981", ml: 100, maxMl: 100 },
+      { id: "b5", name: "Luz Estelar", hex: "#f8fafc", ml: 100, maxMl: 100 },
+      { id: "b6", name: "Sombra", hex: "#1e1b2e", ml: 100, maxMl: 100 }
+    ];
+
+    let bottles = structuredClone(INITIAL_BOTTLES);
+    let selectedBottleId = bottles[0].id;
+    let pourMode = "little"; // "little" | "all"
+    let customCounter = 1;
+
+    // Estado del caldero
+    let cauldron = {
+      ml: 0,
+      maxMl: 200,
+      rgb: { r: 42, g: 36, b: 61 },
+      ingredients: []
+    };
+
+    let pourInterval = null;
+    let audioCtx = null;
+
+    const bottlesGrid = document.getElementById("bottlesGrid");
+    const bottleCountEl = document.getElementById("bottleCount");
+    const cauldronLevelBadge = document.getElementById("cauldronLevelBadge");
+    const cauldronLiquidRect = document.getElementById("cauldronLiquidRect");
+    const cauldronSurface = document.getElementById("cauldronSurface");
+    const cauldronDropZone = document.getElementById("cauldronDropZone");
+    const pourStream = document.getElementById("pourStream");
+    const mixOrb = document.getElementById("mixOrb");
+    const mixColorName = document.getElementById("mixColorName");
+    const mixRecipeText = document.getElementById("mixRecipeText");
+    const mixHexBadge = document.getElementById("mixHexBadge");
+    const saveBottleBtn = document.getElementById("saveBottleBtn");
+    const potionNameInput = document.getElementById("potionNameInput");
+    const pourSelectedBtn = document.getElementById("pourSelectedBtn");
+    const emptyCauldronBtn = document.getElementById("emptyCauldronBtn");
+    const statusLog = document.getElementById("statusLog");
+    const modeLittleBtn = document.getElementById("modeLittleBtn");
+    const modeAllBtn = document.getElementById("modeAllBtn");
+    const toastEl = document.getElementById("toast");
+
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add("show");
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => toastEl.classList.remove("show"), 2200);
+    }
+
+    function playPourSound(pitch = 440) {
+      try {
+        if (!audioCtx) {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(pitch, now);
+        osc.frequency.exponentialRampToValueAtTime(pitch * 1.25, now + 0.09);
+        gain.gain.setValueAtTime(0.06, now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.1);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.11);
+      } catch (_) {}
+    }
+
+    function hexToRgb(hex) {
+      const clean = hex.replace("#", "");
+      const num = parseInt(clean, 16);
+      return {
+        r: (num >> 16) & 255,
+        g: (num >> 8) & 255,
+        b: num & 255
+      };
+    }
+
+    function rgbToHex({ r, g, b }) {
+      const clamp = (v) => Math.max(0, Math.min(255, Math.round(v)));
+      return (
+        "#" +
+        [clamp(r), clamp(g), clamp(b)]
+          .map((x) => x.toString(16).padStart(2, "0"))
+          .join("")
+      );
+    }
+
+    function suggestColorName(hex) {
+      const { r, g, b } = hexToRgb(hex);
+      const max = Math.max(r, g, b);
+      const min = Math.min(r, g, b);
+      const sat = max === 0 ? 0 : (max - min) / max;
+
+      if (max < 55) return "Abismo Mágico";
+      if (max > 225 && sat < 0.15) return "Brillo de Perla";
+      if (sat < 0.18) return "Niebla Arcana";
+      if (r >= g && g >= b && r - b > 60) return g > 140 ? "Ámbar Encantado" : "Carmesí";
+      if (r > b + 50 && g < 110) return "Rosa Fénix";
+      if (r > 130 && b > 130 && g < 120) return "Violeta Místico";
+      if (b > r + 40 && b > g + 20) return g > 140 ? "Cian Astral" : "Índigo Profundo";
+      if (g > r + 35 && g > b + 20) return r > 120 ? "Lima Selvática" : "Jade Mágico";
+      return "Elixir Cromático";
+    }
+
+    function triggerPourVisual(hex) {
+      pourStream.style.background = `linear-gradient(to bottom, ${hex}, transparent)`;
+      pourStream.style.color = hex;
+      pourStream.classList.add("active");
+      clearTimeout(triggerPourVisual._t);
+      triggerPourVisual._t = setTimeout(() => {
+        pourStream.classList.remove("active");
+      }, 220);
+    }
+
+    function pourFromBottle(bottleId, amountOverride = null) {
+      const bottle = bottles.find((b) => b.id === bottleId);
+      if (!bottle) return;
+
+      if (bottle.ml <= 0) {
+        showToast(`"${bottle.name}" está vacía. Rellénala o crea otra.`);
+        return;
+      }
+
+      const requested =
+        amountOverride !== null
+          ? amountOverride
+          : pourMode === "all"
+          ? bottle.ml
+          : Math.min(20, bottle.ml);
+
+      const amount = Math.min(requested, bottle.ml);
+      if (amount <= 0) return;
+
+      bottle.ml = Math.max(0, bottle.ml - amount);
+
+      const addedRgb = hexToRgb(bottle.hex);
+      const prevMl = cauldron.ml;
+      const newMl = prevMl + amount;
+
+      if (prevMl === 0) {
+        cauldron.rgb = { ...addedRgb };
+      } else {
+        // Mezcla ponderada con ligero realce vibrante
+        cauldron.rgb = {
+          r: (cauldron.rgb.r * prevMl + addedRgb.r * amount) / newMl,
+          g: (cauldron.rgb.g * prevMl + addedRgb.g * amount) / newMl,
+          b: (cauldron.rgb.b * prevMl + addedRgb.b * amount) / newMl
+        };
+      }
+
+      cauldron.ml = newMl;
+      if (cauldron.ml > cauldron.maxMl) {
+        cauldron.maxMl = Math.ceil(cauldron.ml / 50) * 50;
+      }
+
+      if (!cauldron.ingredients.includes(bottle.name)) {
+        cauldron.ingredients.push(bottle.name);
+      }
+
+      triggerPourVisual(bottle.hex);
+      playPourSound(320 + (cauldron.ml % 300));
+
+      statusLog.textContent = `Echaste ${amount} ml de "${bottle.name}" al caldero.`;
+      renderAll();
+    }
+
+    function emptyCauldron() {
+      cauldron = {
+        ml: 0,
+        maxMl: 200,
+        rgb: { r: 42, g: 36, b: 61 },
+        ingredients: []
+      };
+      potionNameInput.value = "";
+      statusLog.textContent = "Caldero vaciado y listo para una nueva mezcla.";
+      renderAll();
+    }
+
+    function createBottleFromCauldron(customName) {
+      if (cauldron.ml <= 0) return;
+      const hex = rgbToHex(cauldron.rgb);
+      const finalName =
+        (customName || "").trim() || `${suggestColorName(hex)} #${customCounter}`;
+      customCounter++;
+
+      const newBottle = {
+        id: "b_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+        name: finalName,
+        hex,
+        ml: 100,
+        maxMl: 100
+      };
+
+      bottles.unshift(newBottle);
+      selectedBottleId = newBottle.id;
+      potionNameInput.value = "";
+      statusLog.textContent = `¡Creaste la botella "${finalName}" (${hex.toUpperCase()})! Ya puedes seguir mezclándola.`;
+      showToast(`Nueva botella creada: ${finalName}`);
+
+      // Vaciar caldero tras embotellar para empezar otra mezcla limpia
+      cauldron = {
+        ml: 0,
+        maxMl: 200,
+        rgb: { r: 42, g: 36, b: 61 },
+        ingredients: []
+      };
+      renderAll();
+    }
+
+    function renderCauldron() {
+      const hex = cauldron.ml > 0 ? rgbToHex(cauldron.rgb) : "#2a243d";
+      const ratio = Math.min(1, cauldron.ml / cauldron.maxMl);
+
+      // Altura del líquido dentro del clip del caldero (y entre 82 y 164)
+      const bottomY = 164;
+      const topY = 82;
+      const liquidHeight = cauldron.ml > 0 ? Math.max(12, ratio * (bottomY - topY)) : 0;
+      const yPos = bottomY - liquidHeight;
+
+      cauldronLiquidRect.setAttribute("y", yPos);
+      cauldronLiquidRect.setAttribute("height", liquidHeight);
+      cauldronLiquidRect.setAttribute("fill", hex);
+      cauldronSurface.setAttribute("cy", yPos);
+      cauldronSurface.setAttribute("fill", hex);
+
+      cauldronLevelBadge.textContent =
+        cauldron.ml > 0 ? `${cauldron.ml} ml en el caldero` : "Vacío (0 ml)";
+
+      mixOrb.style.background = hex;
+      mixHexBadge.textContent = cauldron.ml > 0 ? hex.toUpperCase() : "#-----";
+
+      if (cauldron.ml <= 0) {
+        mixColorName.textContent = "Caldero vacío";
+        mixRecipeText.textContent = "Selecciona o arrastra una botella para echar";
+        saveBottleBtn.disabled = true;
+        emptyCauldronBtn.disabled = true;
+      } else {
+        mixColorName.textContent = suggestColorName(hex);
+        mixRecipeText.textContent = `Mezcla de: ${cauldron.ingredients.join(" + ")}`;
+        saveBottleBtn.disabled = false;
+        emptyCauldronBtn.disabled = false;
+      }
+
+      const selected = bottles.find((b) => b.id === selectedBottleId);
+      pourSelectedBtn.disabled = !selected || selected.ml <= 0;
+      pourSelectedBtn.textContent = selected
+        ? pourMode === "all"
+          ? `🫗 Vaciar "${selected.name}" (${selected.ml} ml)`
+          : `💧 Echar un poco de "${selected.name}"`
+        : "✨ Echar botella seleccionada";
+    }
+
+    function renderBottles() {
+      bottleCountEl.textContent = bottles.length;
+      bottlesGrid.innerHTML = "";
+
+      bottles.forEach((b) => {
+        const card = document.createElement("div");
+        card.className =
+          "bottle-card" +
+          (b.id === selectedBottleId ? " selected" : "") +
+          (b.ml <= 0 ? " empty-bottle" : "");
+        card.draggable = true;
+
+        const pct = Math.max(0, Math.min(100, (b.ml / b.maxMl) * 100));
+
+        card.innerHTML = `
+          <div class="bottle-visual">
+            <div class="bottle-neck"></div>
+            <div class="bottle-glass">
+              <div class="bottle-liquid" style="height:${pct}%; background:${b.hex};"></div>
+            </div>
+          </div>
+          <div class="bottle-name" title="${b.name}">${b.name}</div>
+          <div class="bottle-meta">${b.ml} ml · ${b.hex.toUpperCase()}</div>
+          <div class="bottle-mini-actions">
+            <button class="mini-btn" type="button" data-action="little">Poco</button>
+            <button class="mini-btn" type="button" data-action="all">Vaciar</button>
+            <button class="mini-btn" type="button" data-action="rename" title="Renombrar">✏️</button>
+          </div>
+        `;
+
+        card.addEventListener("click", (e) => {
+          if (e.target.closest(".mini-btn")) return;
+          selectedBottleId = b.id;
+          pourFromBottle(b.id);
+        });
+
+        // Mantener pulsado en modo "poco" para ir echando gotas/chorro continuo
+        card.addEventListener("pointerdown", (e) => {
+          if (e.target.closest(".mini-btn")) return;
+          selectedBottleId = b.id;
+          clearInterval(pourInterval);
+          pourInterval = setInterval(() => {
+            if (pourMode === "little") {
+              pourFromBottle(b.id, 10);
+            } else {
+              clearInterval(pourInterval);
+            }
+          }, 260);
+        });
+
+        window.addEventListener("pointerup", () => clearInterval(pourInterval));
+
+        card.addEventListener("dragstart", (e) => {
+          e.dataTransfer.setData("text/plain", b.id);
+          selectedBottleId = b.id;
+          renderBottles();
+          renderCauldron();
+        });
+
+        card.querySelector('[data-action="little"]').addEventListener("click", (e) => {
+          e.stopPropagation();
+          selectedBottleId = b.id;
+          pourFromBottle(b.id, 20);
+        });
+
+        card.querySelector('[data-action="all"]').addEventListener("click", (e) => {
+          e.stopPropagation();
+          selectedBottleId = b.id;
+          pourFromBottle(b.id, b.ml);
+        });
+
+        card.querySelector('[data-action="rename"]').addEventListener("click", (e) => {
+          e.stopPropagation();
+          const nextName = prompt("Nuevo nombre para esta botella:", b.name);
+          if (nextName && nextName.trim()) {
+            b.name = nextName.trim().slice(0, 28);
+            renderAll();
+            showToast(`Renombrada a "${b.name}"`);
+          }
+        });
+
+        bottlesGrid.appendChild(card);
+      });
+    }
+
+    function renderAll() {
+      renderCauldron();
+      renderBottles();
+    }
+
+    // Drag & drop directo sobre el caldero
+    cauldronDropZone.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      cauldronDropZone.classList.add("drag-over");
+    });
+
+    cauldronDropZone.addEventListener("dragleave", () => {
+      cauldronDropZone.classList.remove("drag-over");
+    });
+
+    cauldronDropZone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      cauldronDropZone.classList.remove("drag-over");
+      const id = e.dataTransfer.getData("text/plain");
+      if (id) {
+        selectedBottleId = id;
+        pourFromBottle(id);
+      }
+    });
+
+    modeLittleBtn.addEventListener("click", () => {
+      pourMode = "little";
+      modeLittleBtn.classList.add("active");
+      modeAllBtn.classList.remove("active");
+      renderCauldron();
+    });
+
+    modeAllBtn.addEventListener("click", () => {
+      pourMode = "all";
+      modeAllBtn.classList.add("active");
+      modeLittleBtn.classList.remove("active");
+      renderCauldron();
+    });
+
+    saveBottleForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      createBottleFromCauldron(potionNameInput.value);
+    });
+
+    pourSelectedBtn.addEventListener("click", () => {
+      if (selectedBottleId) pourFromBottle(selectedBottleId);
+    });
+
+    emptyCauldronBtn.addEventListener("click", emptyCauldron);
+
+    document.getElementById("newEmptyBottleBtn").addEventListener("click", () => {
+      const name = prompt("Nombre para tu nueva botella:", `Frasco Mágico #${customCounter}`);
+      if (!name || !name.trim()) return;
+      customCounter++;
+      const nb = {
+        id: "b_" + Date.now(),
+        name: name.trim().slice(0, 28),
+        hex: "#a855f7",
+        ml: 0,
+        maxMl: 100
+      };
+      bottles.unshift(nb);
+      selectedBottleId = nb.id;
+      renderAll();
+      showToast(`Añadida botella vacía "${nb.name}"`);
+    });
+
+    renderAll();
+  </script>
+</body>
+</html>

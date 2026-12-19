@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Wordle</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --panel: #131b2b;
+      --border: #25334d;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --absent: #334155;
+      --present: #ca8a04;
+      --correct: #16a34a;
+      --key-bg: #27354f;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      user-select: none;
+    }
+
+    body {
+      background: radial-gradient(circle at top, #182540 0%, var(--bg) 72%);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 14px;
+      gap: 12px;
+    }
+
+    header {
+      width: 100%;
+      max-width: 540px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+    }
+
+    header h1 {
+      font-size: 1.45rem;
+      letter-spacing: 0.08em;
+    }
+
+    .stats {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.82rem;
+      font-weight: 800;
+      color: var(--muted);
+    }
+
+    .stats strong {
+      color: #fef08a;
+    }
+
+    button.new-btn {
+      background: #1d4ed8;
+      color: #ffffff;
+      border: 1px solid #60a5fa;
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    button.new-btn:hover {
+      background: #2563eb;
+    }
+
+    .toast {
+      min-height: 24px;
+      font-size: 0.88rem;
+      font-weight: 800;
+      color: #fde047;
+      text-align: center;
+    }
+
+    .board-box {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 12px;
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.45);
+    }
+
+    canvas {
+      display: block;
+      width: 330px;
+      max-width: 100%;
+      height: auto;
+    }
+
+    .keyboard {
+      width: 100%;
+      max-width: 540px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      margin-top: 2px;
+    }
+
+    .kb-row {
+      display: flex;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .key {
+      background: var(--key-bg);
+      color: var(--text);
+      border: none;
+      border-radius: 7px;
+      min-width: 36px;
+      height: 46px;
+      padding: 0 10px;
+      font-size: 0.9rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .key.wide {
+      min-width: 58px;
+      font-size: 0.78rem;
+    }
+
+    .key:hover {
+      filter: brightness(1.15);
+    }
+
+    .key.absent {
+      background: var(--absent);
+      color: #cbd5e1;
+    }
+
+    .key.present {
+      background: var(--present);
+      color: #ffffff;
+    }
+
+    .key.correct {
+      background: var(--correct);
+      color: #ffffff;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>WORDLE</h1>
+    <div class="stats">
+      <span>Streak: <strong id="streakVal">0</strong></span>
+      <button id="newWordBtn" class="new-btn">New Word</button>
+    </div>
+  </header>
+
+  <div id="toast" class="toast"></div>
+
+  <div class="board-box">
+    <canvas id="wordleCanvas" width="330" height="396"></canvas>
+  </div>
+
+  <div id="keyboard" class="keyboard"></div>
+
+  <script>
+    const canvas = document.getElementById("wordleCanvas");
+    const ctx = canvas.getContext("2d");
+    const toastEl = document.getElementById("toast");
+    const streakValEl = document.getElementById("streakVal");
+    const newWordBtn = document.getElementById("newWordBtn");
+    const keyboardEl = document.getElementById("keyboard");
+
+    const WORDS = [
+      "PLANT", "CRANE", "FLAME", "STONE", "BRAVE", "GHOST", "LIGHT", "SMILE",
+      "TRAIN", "WATER", "EARTH", "HEART", "DREAM", "SWORD", "CLOUD", "TIGER",
+      "SPACE", "QUICK", "HONEY", "LEMON", "BEACH", "FROST", "MAGIC", "PIANO",
+      "RIVER", "SHARK", "STORM", "TOWER", "WHALE", "ZEBRA", "CHARM", "GLOBE"
+    ];
+
+    const ROWS = 6;
+    const COLS = 5;
+    const TILE = 56;
+    const GAP = 8;
+    const PAD_X = (canvas.width - (COLS * TILE + (COLS - 1) * GAP)) / 2;
+    const PAD_Y = (canvas.height - (ROWS * TILE + (ROWS - 1) * GAP)) / 2;
+
+    const KB_ROWS = [
+      ["Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P"],
+      ["A", "S", "D", "F", "G", "H", "J", "K", "L"],
+      ["ENTER", "Z", "X", "C", "V", "B", "N", "M", "BACK"]
+    ];
+
+    let secret = "";
+    let guesses = Array.from({ length: ROWS }, () => Array(COLS).fill(""));
+    let evaluations = Array.from({ length: ROWS }, () => Array(COLS).fill("")); // "correct" | "present" | "absent"
+    let currentRow = 0;
+    let currentCol = 0;
+    let gameOver = false;
+    let streak = Number(localStorage.getItem("wordle_streak_v1") || "0");
+
+    // Flip animation state per row
+    let rowFlip = { active: false, row: -1, timer: 0, results: [] };
+    let shakeTimer = 0;
+
+    function showToast(msg, duration = 1500) {
+      toastEl.textContent = msg;
+      if (duration > 0) {
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(() => {
+          if (toastEl.textContent === msg) toastEl.textContent = "";
+        }, duration);
+      }
+    }
+
+    function updateStreakUi() {
+      streakValEl.textContent = streak;
+    }
+
+    function pickWord() {
+      let next = WORDS[Math.floor(Math.random() * WORDS.length)];
+      if (next === secret && WORDS.length > 1) {
+        next = WORDS[(WORDS.indexOf(next) + 1) % WORDS.length];
+      }
+      return next;
+    }
+
+    function buildKeyboard() {
+      keyboardEl.innerHTML = "";
+      for (const row of KB_ROWS) {
+        const rowDiv = document.createElement("div");
+        rowDiv.className = "kb-row";
+        for (const k of row) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "key";
+          if (k === "ENTER" || k === "BACK") btn.classList.add("wide");
+          btn.dataset.key = k;
+          btn.textContent = k === "BACK" ? "⌫" : k;
+          btn.addEventListener("click", () => handleKey(k));
+          rowDiv.appendChild(btn);
+        }
+        keyboardEl.appendChild(rowDiv);
+      }
+    }
+
+    function refreshKeyboardColors() {
+      const priority = { "": 0, absent: 1, present: 2, correct: 3 };
+      const bestState = {};
+
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          const ch = guesses[r][c];
+          const st = evaluations[r][c];
+          if (!ch || !st) continue;
+          const prev = bestState[ch] || "";
+          if (priority[st] > priority[prev]) {
+            bestState[ch] = st;
+          }
+        }
+      }
+
+      document.querySelectorAll(".key").forEach((btn) => {
+        const k = btn.dataset.key;
+        btn.classList.remove("absent", "present", "correct");
+        if (bestState[k]) btn.classList.add(bestState[k]);
+      });
+    }
+
+    function startNewGame() {
+      secret = pickWord();
+      guesses = Array.from({ length: ROWS }, () => Array(COLS).fill(""));
+      evaluations = Array.from({ length: ROWS }, () => Array(COLS).fill(""));
+      currentRow = 0;
+      currentCol = 0;
+      gameOver = false;
+      rowFlip = { active: false, row: -1, timer: 0, results: [] };
+      shakeTimer = 0;
+      toastEl.textContent = "";
+      updateStreakUi();
+      buildKeyboard();
+    }
+
+    function evaluateGuess(guessStr, targetStr) {
+      const res = Array(COLS).fill("absent");
+      const remainingCounts = {};
+
+      for (let i = 0; i < COLS; i++) {
+        if (guessStr[i] === targetStr[i]) {
+          res[i] = "correct";
+        } else {
+          const tChar = targetStr[i];
+          remainingCounts[tChar] = (remainingCounts[tChar] || 0) + 1;
+        }
+      }
+
+      for (let i = 0; i < COLS; i++) {
+        if (res[i] === "correct") continue;
+        const gChar = guessStr[i];
+        if (remainingCounts[gChar] > 0) {
+          res[i] = "present";
+          remainingCounts[gChar]--;
+        }
+      }
+
+      return res;
+    }
+
+    function submitGuess() {
+      if (currentCol < COLS) {
+        shakeTimer = 0.35;
+        showToast("Not enough letters");
+        return;
+      }
+
+      const guessWord = guesses[currentRow].join("");
+      const res = evaluateGuess(guessWord, secret);
+      rowFlip = {
+        active: true,
+        row: currentRow,
+        timer: 0,
+        results: res,
+        applied: false
+      };
+    }
+
+    function handleKey(key) {
+      if (gameOver || rowFlip.active) return;
+
+      if (key === "BACK") {
+        if (currentCol > 0) {
+          currentCol--;
+          guesses[currentRow][currentCol] = "";
+        }
+        return;
+      }
+
+      if (key === "ENTER") {
+        submitGuess();
+        return;
+      }
+
+      if (/^[A-Z]$/.test(key) && currentCol < COLS) {
+        guesses[currentRow][currentCol] = key;
+        currentCol++;
+      }
+    }
+
+    function update(dt) {
+      if (shakeTimer > 0) shakeTimer = Math.max(0, shakeTimer - dt);
+
+      if (rowFlip.active) {
+        rowFlip.timer += dt;
+        const totalDuration = 0.75;
+        if (!rowFlip.applied && rowFlip.timer >= totalDuration * 0.5) {
+          rowFlip.applied = true;
+          evaluations[rowFlip.row] = rowFlip.results.slice();
+          refreshKeyboardColors();
+        }
+
+        if (rowFlip.timer >= totalDuration) {
+          const finishedRow = rowFlip.row;
+          const won = rowFlip.results.every((s) => s === "correct");
+          rowFlip.active = false;
+
+          if (won) {
+            gameOver = true;
+            streak++;
+            localStorage.setItem("wordle_streak_v1", String(streak));
+            updateStreakUi();
+            const msgs = ["Genius!", "Magnificent!", "Impressive!", "Splendid!", "Great!", "Phew!"];
+            showToast(msgs[Math.min(finishedRow, msgs.length - 1)], 0);
+          } else if (finishedRow + 1 >= ROWS) {
+            gameOver = true;
+            streak = 0;
+            localStorage.setItem("wordle_streak_v1", "0");
+            updateStreakUi();
+            showToast(`Word was ${secret}`, 0);
+          } else {
+            currentRow++;
+            currentCol = 0;
+          }
+        }
+      }
+    }
+
+    function getTileFill(state) {
+      if (state === "correct") return "#16a34a";
+      if (state === "present") return "#ca8a04";
+      if (state === "absent") return "#334155";
+      return "#182236";
+    }
+
+    function render() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      for (let r = 0; r < ROWS; r++) {
+        let rowOffsetX = 0;
+        if (r === currentRow && shakeTimer > 0) {
+          rowOffsetX = Math.sin(shakeTimer * 65) * 6;
+        }
+
+        for (let c = 0; c < COLS; c++) {
+          const letter = guesses[r][c];
+          const evalState = evaluations[r][c];
+          const x = PAD_X + c * (TILE + GAP) + rowOffsetX;
+          const y = PAD_Y + r * (TILE + GAP);
+
+          let scaleY = 1;
+          let fill = getTileFill(evalState);
+          let border = evalState ? fill : (letter ? "#64748b" : "#334155");
+
+          if (rowFlip.active && rowFlip.row === r) {
+            const tileStart = c * 0.08;
+            const tileProg = Math.max(0, Math.min(1, (rowFlip.timer - tileStart) / 0.32));
+            scaleY = Math.max(0.08, Math.abs(Math.cos(tileProg * Math.PI)));
+            if (tileProg >= 0.5) {
+              const targetState = rowFlip.results[c];
+              fill = getTileFill(targetState);
+              border = fill;
+            }
+          }
+
+          ctx.save();
+          ctx.translate(x + TILE / 2, y + TILE / 2);
+          ctx.scale(1, scaleY);
+
+          ctx.fillStyle = fill;
+          ctx.strokeStyle = border;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.roundRect(-TILE / 2, -TILE / 2, TILE, TILE, 8);
+          ctx.fill();
+          ctx.stroke();
+
+          if (letter) {
+            ctx.fillStyle = "#ffffff";
+            ctx.font = "900 26px system-ui, sans-serif";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText(letter, 0, 1);
+          }
+
+          ctx.restore();
+        }
+      }
+    }
+
+    window.addEventListener("keydown", (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === "Backspace") {
+        e.preventDefault();
+        handleKey("BACK");
+      } else if (e.key === "Enter") {
+        e.preventDefault();
+        handleKey("ENTER");
+      } else if (/^[a-zA-Z]$/.test(e.key)) {
+        handleKey(e.key.toUpperCase());
+      }
+    });
+
+    newWordBtn.addEventListener("click", startNewGame);
+
+    startNewGame();
+
+    let lastTime = performance.now();
+    function loop(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      update(dt);
+      render();
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>

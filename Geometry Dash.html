@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Geometry Dash</title>
+  <style>
+    :root {
+      --bg: #070b19;
+      --panel: #11182e;
+      --border: #24335c;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --neon: #38bdf8;
+      --accent: #a855f7;
+      --danger: #f43f5e;
+      --pad: #facc15;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      user-select: none;
+    }
+
+    body {
+      background: radial-gradient(circle at top, #1b1742 0%, var(--bg) 72%);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 14px;
+      gap: 12px;
+    }
+
+    header {
+      width: 100%;
+      max-width: 980px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    header h1 {
+      font-size: 1.4rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .hud-stats {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      font-size: 0.88rem;
+      font-weight: 800;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      padding: 7px 14px;
+      border-radius: 10px;
+    }
+
+    .hud-stats strong {
+      color: var(--neon);
+    }
+
+    .game-shell {
+      width: 100%;
+      max-width: 980px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 12px;
+      box-shadow: 0 22px 50px rgba(0, 0, 0, 0.55);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .progress-wrap {
+      width: 100%;
+      height: 10px;
+      background: #090e1f;
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--neon), var(--accent));
+      transition: width 0.08s linear;
+    }
+
+    .canvas-box {
+      position: relative;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 2px solid #22325c;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      background: #0b132b;
+      cursor: pointer;
+      touch-action: none;
+    }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(7, 11, 25, 0.72);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      text-align: center;
+      padding: 20px;
+    }
+
+    .overlay.hidden {
+      display: none;
+    }
+
+    .overlay h2 {
+      font-size: 1.65rem;
+      color: #e0f2fe;
+    }
+
+    .overlay p {
+      color: var(--muted);
+      font-size: 0.92rem;
+      max-width: 430px;
+    }
+
+    button.btn {
+      background: #0284c7;
+      color: #ffffff;
+      border: 1px solid var(--neon);
+      border-radius: 9px;
+      padding: 9px 18px;
+      font-size: 0.88rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    button.btn:hover {
+      background: #0ea5e9;
+    }
+
+    .footer-note {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.8rem;
+      color: var(--muted);
+      padding: 0 4px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>💠 Geometry Dash</h1>
+    <div class="hud-stats">
+      <span>Progreso: <strong id="progVal">0%</strong></span>
+      <span>Mejor: <strong id="bestVal">0%</strong></span>
+      <span>Intentos: <strong id="attemptsVal">1</strong></span>
+    </div>
+  </header>
+
+  <main class="game-shell">
+    <div class="progress-wrap">
+      <div id="progressFill" class="progress-fill"></div>
+    </div>
+
+    <div class="canvas-box">
+      <canvas id="gameCanvas" width="900" height="460"></canvas>
+      <div id="overlay" class="overlay">
+        <h2 id="overlayTitle">Stereo Dash</h2>
+        <p id="overlayDesc">Salta sobre pinchos, apóyate en bloques y usa los resortes amarillos para llegar al final.</p>
+        <button id="startBtn" class="btn">▶ Jugar</button>
+      </div>
+    </div>
+
+    <div class="footer-note">
+      <span>Espacio / Flecha Arriba / Clic: saltar · R: reiniciar</span>
+      <button id="restartQuickBtn" class="btn" style="padding:5px 12px;font-size:0.78rem;">Reiniciar (R)</button>
+    </div>
+  </main>
+
+  <script>
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+
+    const progValEl = document.getElementById("progVal");
+    const bestValEl = document.getElementById("bestVal");
+    const attemptsValEl = document.getElementById("attemptsVal");
+    const progressFillEl = document.getElementById("progressFill");
+    const overlayEl = document.getElementById("overlay");
+    const overlayTitleEl = document.getElementById("overlayTitle");
+    const overlayDescEl = document.getElementById("overlayDesc");
+    const startBtn = document.getElementById("startBtn");
+    const restartQuickBtn = document.getElementById("restartQuickBtn");
+
+    const GROUND_Y = 385;
+    const TILE = 44;
+    const LEVEL_END_X = 6400;
+    const SCROLL_SPEED = 410;
+    const GRAVITY = 2550;
+    const JUMP_VELOCITY = -760;
+    const PAD_VELOCITY = -1040;
+
+    // Obstáculos en coordenadas de mundo (x desde el inicio, y medido desde GROUND_Y hacia arriba)
+    // kind: "spike" (triángulo mortal), "block" (bloque sólido), "pad" (resorte de salto alto)
+    function buildLevelObjects() {
+      const objs = [];
+      const addSpike = (x, count = 1, hOffset = 0) => {
+        for (let i = 0; i < count; i++) {
+          objs.push({ kind: "spike", x: x + i * 38, y: GROUND_Y - hOffset, w: 36, h: 38 });
+        }
+      };
+      const addBlock = (x, cols = 1, rows = 1) => {
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            objs.push({
+              kind: "block",
+              x: x + c * TILE,
+              y: GROUND_Y - (r + 1) * TILE,
+              w: TILE,
+              h: TILE
+            });
+          }
+        }
+      };
+      const addPad = (x, hOffset = 0) => {
+        objs.push({ kind: "pad", x, y: GROUND_Y - hOffset - 10, w: 36, h: 10 });
+      };
+
+      // Sección 1: pinchos iniciales y bloques
+      addSpike(760, 1);
+      addSpike(1180, 2);
+
+      // Escaleras de bloques y pincho intermedio
+      addBlock(1560, 2, 1);
+      addBlock(1648, 2, 2);
+      addSpike(1736, 1);
+
+      // Sección 2: resortes y plataformas elevadas
+      addPad(2120);
+      addBlock(2360, 3, 2);
+      addSpike(2404, 1, TILE * 2);
+
+      // Salto rítmico de pinchos dobles
+      addSpike(2820, 2);
+      addSpike(3260, 2);
+
+      // Sección 3: secuencia de bloques y pinchos
+      addBlock(3660, 2, 1);
+      addSpike(3748, 1);
+      addBlock(3836, 2, 2);
+      addSpike(3924, 1, TILE * 2);
+
+      // Resorte largo sobre hueco de pinchos
+      addPad(4320);
+      addSpike(4420, 4);
+      addBlock(4640, 2, 1);
+
+      // Sección 4: recta final exigente
+      addSpike(5040, 2);
+      addBlock(5360, 2, 1);
+      addBlock(5448, 2, 2);
+      addSpike(5660, 2);
+      addPad(5940);
+      addSpike(6040, 3);
+
+      return objs;
+    }
+
+    const LEVEL_OBJECTS = buildLevelObjects();
+
+    let mode = "menu"; // "menu" | "playing" | "won"
+    let attempts = 1;
+    let bestPercent = Number(localStorage.getItem("gd_best_percent") || "0");
+    let holdJump = false;
+
+    const player = {
+      x: 150,
+      y: GROUND_Y - 38,
+      size: 38,
+      vy: 0,
+      onGround: true,
+      angle: 0
+    };
+
+    let worldX = 0;
+    let particles = [];
+
+    function updateHud() {
+      const pct = Math.min(100, Math.floor((worldX / LEVEL_END_X) * 100));
+      progValEl.textContent = `${pct}%`;
+      progressFillEl.style.width = `${pct}%`;
+      if (pct > bestPercent) {
+        bestPercent = pct;
+        localStorage.setItem("gd_best_percent", String(bestPercent));
+      }
+      bestValEl.textContent = `${bestPercent}%`;
+      attemptsValEl.textContent = attempts;
+    }
+
+    function spawnCrashParticles(cx, cy) {
+      for (let i = 0; i < 24; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 90 + Math.random() * 290;
+        particles.push({
+          x: cx,
+          y: cy,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 60,
+          size: 4 + Math.random() * 5,
+          color: i % 2 === 0 ? "#38bdf8" : "#f43f5e",
+          life: 0.65
+        });
+      }
+    }
+
+    function resetAttempt(incrementAttempt = false) {
+      if (incrementAttempt) attempts++;
+      worldX = 0;
+      player.y = GROUND_Y - player.size;
+      player.vy = 0;
+      player.onGround = true;
+      player.angle = 0;
+      updateHud();
+    }
+
+    function startPlay() {
+      mode = "playing";
+      overlayEl.classList.add("hidden");
+      resetAttempt(false);
+    }
+
+    function die() {
+      const screenX = player.x + player.size / 2;
+      const screenY = player.y + player.size / 2;
+      spawnCrashParticles(screenX, screenY);
+      resetAttempt(true);
+    }
+
+    function winLevel() {
+      mode = "won";
+      worldX = LEVEL_END_X;
+      bestPercent = 100;
+      localStorage.setItem("gd_best_percent", "100");
+      updateHud();
+      overlayTitleEl.textContent = "¡Nivel completado! 🎉";
+      overlayDescEl.textContent = `Superaste el recorrido en ${attempts} intento${attempts === 1 ? "" : "s"}.`;
+      startBtn.textContent = "Jugar de nuevo";
+      overlayEl.classList.remove("hidden");
+    }
+
+    function tryJump() {
+      if (mode !== "playing") return;
+      if (player.onGround) {
+        player.vy = JUMP_VELOCITY;
+        player.onGround = false;
+      }
+    }
+
+    function update(dt) {
+      for (const p of particles) {
+        p.vy += 1200 * dt;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.life -= dt;
+      }
+      particles = particles.filter((p) => p.life > 0);
+
+      if (mode !== "playing") return;
+
+      if (holdJump && player.onGround) {
+        tryJump();
+      }
+
+      const prevY = player.y;
+      worldX += SCROLL_SPEED * dt;
+      player.vy += GRAVITY * dt;
+      player.y += player.vy * dt;
+      player.onGround = false;
+
+      // Suelo base
+      if (player.y >= GROUND_Y - player.size) {
+        player.y = GROUND_Y - player.size;
+        player.vy = 0;
+        player.onGround = true;
+        // Alinea rotación a múltiplo de 90° al apoyar en suelo
+        const snap = Math.round(player.angle / (Math.PI / 2)) * (Math.PI / 2);
+        player.angle += (snap - player.angle) * 0.45;
+      } else {
+        player.angle += 6.2 * dt;
+      }
+
+      // Colisiones con objetos del nivel (en coordenadas de mundo)
+      const pLeft = worldX + player.x;
+      const pRight = pLeft + player.size;
+      const pTop = player.y;
+      const pBottom = player.y + player.size;
+      const prevBottom = prevY + player.size;
+
+      for (const obj of LEVEL_OBJECTS) {
+        if (obj.x + obj.w < pLeft - 20 || obj.x > pRight + 20) continue;
+
+        if (obj.kind === "pad") {
+          const hitX = pRight - 4 > obj.x && pLeft + 4 < obj.x + obj.w;
+          const hitY = pBottom >= obj.y && pTop <= obj.y + obj.h + 6;
+          if (hitX && hitY) {
+            player.vy = PAD_VELOCITY;
+            player.onGround = false;
+            player.y = obj.y - player.size - 1;
+          }
+        } else if (obj.kind === "block") {
+          const overlapX = pRight - 3 > obj.x && pLeft + 3 < obj.x + obj.w;
+          const overlapY = pBottom > obj.y && pTop < obj.y + obj.h;
+          if (overlapX && overlapY) {
+            // Aterrizaje desde arriba
+            if (prevBottom <= obj.y + 14 && player.vy >= 0) {
+              player.y = obj.y - player.size;
+              player.vy = 0;
+              player.onGround = true;
+              const snap = Math.round(player.angle / (Math.PI / 2)) * (Math.PI / 2);
+              player.angle += (snap - player.angle) * 0.45;
+            } else {
+              // Golpe frontal o lateral contra bloque
+              die();
+              return;
+            }
+          }
+        } else if (obj.kind === "spike") {
+          // Caja de colisión ligeramente reducida para sensación justa
+          const sLeft = obj.x + 8;
+          const sRight = obj.x + obj.w - 8;
+          const sTop = obj.y - obj.h + 9;
+          const sBottom = obj.y;
+
+          if (pRight - 5 > sLeft && pLeft + 5 < sRight && pBottom - 4 > sTop && pTop + 4 < sBottom) {
+            die();
+            return;
+          }
+        }
+      }
+
+      updateHud();
+
+      if (worldX >= LEVEL_END_X) {
+        winLevel();
+      }
+    }
+
+    function drawBackground() {
+      const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+      grad.addColorStop(0, "#091026");
+      grad.addColorStop(1, "#18143d");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Líneas decorativas en movimiento
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.08)";
+      ctx.lineWidth = 1;
+      const offset = -(worldX * 0.25) % 60;
+      for (let x = offset; x < canvas.width; x += 60) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, GROUND_Y);
+        ctx.stroke();
+      }
+
+      // Suelo
+      ctx.fillStyle = "#060a17";
+      ctx.fillRect(0, GROUND_Y, canvas.width, canvas.height - GROUND_Y);
+
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(0, GROUND_Y);
+      ctx.lineTo(canvas.width, GROUND_Y);
+      ctx.stroke();
+    }
+
+    function drawObjects() {
+      for (const obj of LEVEL_OBJECTS) {
+        const sx = obj.x - worldX;
+        if (sx + obj.w < -40 || sx > canvas.width + 40) continue;
+
+        if (obj.kind === "block") {
+          ctx.fillStyle = "#172554";
+          ctx.fillRect(sx, obj.y, obj.w, obj.h);
+          ctx.strokeStyle = "#38bdf8";
+          ctx.lineWidth = 2.5;
+          ctx.strokeRect(sx + 1, obj.y + 1, obj.w - 2, obj.h - 2);
+        } else if (obj.kind === "spike") {
+          ctx.beginPath();
+          ctx.moveTo(sx, obj.y);
+          ctx.lineTo(sx + obj.w / 2, obj.y - obj.h);
+          ctx.lineTo(sx + obj.w, obj.y);
+          ctx.closePath();
+          ctx.fillStyle = "#f43f5e";
+          ctx.fill();
+          ctx.strokeStyle = "#fda4af";
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        } else if (obj.kind === "pad") {
+          ctx.fillStyle = "#facc15";
+          ctx.fillRect(sx, obj.y, obj.w, obj.h);
+          ctx.strokeStyle = "#fef08a";
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(sx, obj.y, obj.w, obj.h);
+        }
+      }
+
+      // Portal final de meta
+      const goalX = LEVEL_END_X + player.x - worldX;
+      if (goalX > -60 && goalX < canvas.width + 80) {
+        ctx.save();
+        ctx.fillStyle = "rgba(168, 85, 247, 0.28)";
+        ctx.strokeStyle = "#e879f9";
+        ctx.lineWidth = 4;
+        ctx.fillRect(goalX, GROUND_Y - 130, 24, 130);
+        ctx.strokeRect(goalX, GROUND_Y - 130, 24, 130);
+        ctx.restore();
+      }
+    }
+
+    function drawPlayer() {
+      ctx.save();
+      const cx = player.x + player.size / 2;
+      const cy = player.y + player.size / 2;
+      ctx.translate(cx, cy);
+      ctx.rotate(player.angle);
+
+      const half = player.size / 2;
+      ctx.fillStyle = "#0284c7";
+      ctx.fillRect(-half, -half, player.size, player.size);
+
+      ctx.strokeStyle = "#7dd3fc";
+      ctx.lineWidth = 3;
+      ctx.strokeRect(-half + 1.5, -half + 1.5, player.size - 3, player.size - 3);
+
+      // Núcleo interior
+      ctx.fillStyle = "#e0f2fe";
+      ctx.fillRect(-half * 0.45, -half * 0.45, player.size * 0.45, player.size * 0.45);
+
+      ctx.restore();
+    }
+
+    function render() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      drawBackground();
+      drawObjects();
+      drawPlayer();
+
+      for (const p of particles) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, p.life * 1.4);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(p.x, p.y, p.size, p.size);
+        ctx.restore();
+      }
+    }
+
+    startBtn.addEventListener("click", startPlay);
+    restartQuickBtn.addEventListener("click", () => {
+      if (mode !== "menu") {
+        mode = "playing";
+        overlayEl.classList.add("hidden");
+        resetAttempt(true);
+      }
+    });
+
+    canvas.addEventListener("pointerdown", () => {
+      holdJump = true;
+      tryJump();
+    });
+
+    window.addEventListener("pointerup", () => {
+      holdJump = false;
+    });
+
+    window.addEventListener("keydown", (e) => {
+      const k = e.key.toLowerCase();
+      if (k === " " || e.code === "Space" || k === "arrowup" || k === "w") {
+        e.preventDefault();
+        if (mode === "menu" || mode === "won") {
+          startPlay();
+          return;
+        }
+        holdJump = true;
+        tryJump();
+      } else if (k === "r") {
+        if (mode !== "menu") {
+          mode = "playing";
+          overlayEl.classList.add("hidden");
+          resetAttempt(true);
+        }
+      }
+    });
+
+    window.addEventListener("keyup", (e) => {
+      const k = e.key.toLowerCase();
+      if (k === " " || e.code === "Space" || k === "arrowup" || k === "w") {
+        holdJump = false;
+      }
+    });
+
+    updateHud();
+
+    let lastTime = performance.now();
+    function loop(now) {
+      const dt = Math.min(0.033, (now - lastTime) / 1000);
+      lastTime = now;
+      update(dt);
+      render();
+      requestAnimationFrame(loop);
+    }
+
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>

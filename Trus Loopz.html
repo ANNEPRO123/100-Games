@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Trus Loopz - Arcade HTML5</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  body {
+    background: radial-gradient(circle at center, #1b2735 0%, #090a0f 100%);
+    color: #fff;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100vh;
+    overflow: hidden;
+  }
+  #hud {
+    width: 800px;
+    display: flex;
+    justify-content: space-between;
+    padding: 12px 20px;
+    background: rgba(255, 255, 255, 0.08);
+    border-radius: 12px 12px 0 0;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-bottom: none;
+    font-size: 18px;
+    font-weight: bold;
+  }
+  canvas {
+    background: #111622;
+    border: 2px solid rgba(255, 255, 255, 0.2);
+    border-radius: 0 0 12px 12px;
+    box-shadow: 0 15px 40px rgba(0, 0, 0, 0.7);
+    cursor: crosshair;
+  }
+  #overlay {
+    position: absolute;
+    background: rgba(9, 10, 15, 0.88);
+    padding: 35px 50px;
+    border-radius: 16px;
+    text-align: center;
+    border: 1px solid #00f2fe;
+    box-shadow: 0 0 30px rgba(0, 242, 254, 0.3);
+  }
+  h1 { font-size: 42px; color: #00f2fe; margin-bottom: 10px; letter-spacing: 2px; }
+  p { margin-bottom: 22px; color: #cbd5e1; line-height: 1.5; }
+  button {
+    background: linear-gradient(45deg, #00f2fe, #4facfe);
+    border: none;
+    padding: 12px 32px;
+    font-size: 18px;
+    font-weight: bold;
+    color: #090a0f;
+    border-radius: 30px;
+    cursor: pointer;
+    transition: transform 0.15s;
+  }
+  button:hover { transform: scale(1.06); }
+</style>
+</head>
+<body>
+
+<div id="hud">
+  <div>TRUS LOOPZ</div>
+  <div>PUNTOS: <span id="score">0</span></div>
+  <div>RESTANTES: <span id="remaining">0</span></div>
+</div>
+<canvas id="game" width="800" height="600"></canvas>
+
+<div id="overlay">
+  <h1 id="title">TRUS LOOPZ</h1>
+  <p id="desc">Une 3 o más esferas del mismo color antes de que lleguen al vórtice.<br><b>Clic Izquierdo:</b> Disparar | <b>Espacio / Clic Derecho:</b> Cambiar esfera</p>
+  <button onclick="startGame()">JUGAR</button>
+</div>
+
+<script>
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const scoreEl = document.getElementById('score');
+const remEl = document.getElementById('remaining');
+const overlay = document.getElementById('overlay');
+
+const COLORS = ['#ff4757', '#2ed573', '#1e90ff', '#ffa502', '#a55eea'];
+const BALL_R = 16;
+const BALL_DIAM = BALL_R * 2;
+
+// Generar camino en espiral suave
+const path = [];
+function buildPath() {
+  path.length = 0;
+  const cx = 400, cy = 300;
+  const totalSteps = 1800;
+  let prevX = null, prevY = null;
+  for (let i = 0; i < totalSteps; i++) {
+    const t = i / totalSteps;
+    const angle = t * Math.PI * 5.2;
+    const radius = 275 - t * 215;
+    const x = cx + Math.cos(angle) * radius;
+    const y = cy + Math.sin(angle) * radius;
+    if (prevX === null || Math.hypot(x - prevX, y - prevY) >= 2) {
+      path.push({ x, y });
+      prevX = x;
+      prevY = y;
+    }
+  }
+}
+
+function getPosAtDist(dist) {
+  const idx = Math.floor(dist / 2);
+  if (idx < 0) return path[0];
+  if (idx >= path.length) return path[path.length - 1];
+  return path[idx];
+}
+
+let chain = [];
+let bullets = [];
+let particles = [];
+let shooter = { x: 400, y: 300, angle: 0, curr: COLORS[0], next: COLORS[1] };
+let score = 0;
+let toSpawn = 0;
+let gameState = 'MENU';
+
+function randomColor() {
+  if (chain.length > 0 && Math.random() < 0.75) {
+    const active = [...new Set(chain.map(b => b.color))];
+    return active[Math.floor(Math.random() * active.length)];
+  }
+  return COLORS[Math.floor(Math.random() * COLORS.length)];
+}
+
+function startGame() {
+  buildPath();
+  chain = [];
+  bullets = [];
+  particles = [];
+  score = 0;
+  toSpawn = 45;
+  for (let i = 0; i < 16; i++) {
+    chain.push({ dist: (15 - i) * BALL_DIAM, color: COLORS[Math.floor(Math.random() * COLORS.length)] });
+  }
+  shooter.curr = randomColor();
+  shooter.next = randomColor();
+  gameState = 'PLAYING';
+  overlay.style.display = 'none';
+}
+
+function createExplosion(x, y, color) {
+  for (let i = 0; i < 12; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const sp = 1 + Math.random() * 4;
+    particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 25, color });
+  }
+}
+
+function checkMatches(index) {
+  const targetColor = chain[index].color;
+  let left = index;
+  let right = index;
+  while (left > 0 && chain[left - 1].color === targetColor && Math.abs(chain[left - 1].dist - chain[left].dist) <= BALL_DIAM + 4) {
+    left--;
+  }
+  while (right < chain.length - 1 && chain[right + 1].color === targetColor && Math.abs(chain[right + 1].dist - chain[right].dist) <= BALL_DIAM + 4) {
+    right++;
+  }
+  const count = right - left + 1;
+  if (count >= 3) {
+    for (let i = left; i <= right; i++) {
+      const pos = getPosAtDist(chain[i].dist);
+      createExplosion(pos.x, pos.y, chain[i].color);
+    }
+    chain.splice(left, count);
+    score += count * 100;
+    // Retroceso magnético si los extremos coinciden
+    if (left > 0 && left < chain.length && chain[left - 1].color === chain[left].color) {
+      setTimeout(() => { if (chain[left]) checkMatches(left); }, 180);
+    }
+  }
+}
+
+function update() {
+  if (gameState !== 'PLAYING') return;
+
+  // Generar nuevas bolas desde el inicio
+  if (toSpawn > 0) {
+    const last = chain[chain.length - 1];
+    if (!last || last.dist >= BALL_DIAM) {
+      chain.push({ dist: 0, color: COLORS[Math.floor(Math.random() * COLORS.length)] });
+      toSpawn--;
+    }
+  }
+
+  // Avanzar cadena
+  const speed = 0.75;
+  if (chain.length > 0) {
+    chain[chain.length - 1].dist += speed;
+    for (let i = chain.length - 2; i >= 0; i--) {
+      const minDist = chain[i + 1].dist + BALL_DIAM;
+      if (chain[i].dist < minDist) {
+        chain[i].dist = minDist;
+      } else if (chain[i].dist > minDist + 2) {
+        // Atracción hacia atrás si hay hueco
+        chain[i].dist -= 2.2;
+      }
+    }
+  }
+
+  // Actualizar disparos
+  for (let i = bullets.length - 1; i >= 0; i--) {
+    const b = bullets[i];
+    b.x += b.vx;
+    b.y += b.vy;
+
+    if (b.x < 0 || b.x > canvas.width || b.y < 0 || b.y > canvas.height) {
+      bullets.splice(i, 1);
+      continue;
+    }
+
+    // Colisión con la cadena
+    for (let j = 0; j < chain.length; j++) {
+      const pos = getPosAtDist(chain[j].dist);
+      if (Math.hypot(b.x - pos.x, b.y - pos.y) < BALL_DIAM - 2) {
+        const insertDist = chain[j].dist;
+        chain.splice(j, 0, { dist: insertDist, color: b.color });
+        for (let k = j; k >= 0; k--) {
+          if (k < chain.length - 1 && chain[k].dist < chain[k + 1].dist + BALL_DIAM) {
+            chain[k].dist = chain[k + 1].dist + BALL_DIAM;
+          }
+        }
+        bullets.splice(i, 1);
+        checkMatches(j);
+        break;
+      }
+    }
+  }
+
+  // Partículas
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.x += p.vx;
+    p.y += p.vy;
+    p.life--;
+    if (p.life <= 0) particles.splice(i, 1);
+  }
+
+  scoreEl.textContent = score;
+  remEl.textContent = chain.length + toSpawn;
+
+  // Condición de derrota o victoria
+  if (chain.length > 0 && chain[0].dist >= (path.length - 1) * 2) {
+    endGame('¡FIN DEL JUEGO!', `Las esferas llegaron al vórtice. Puntuación final: ${score}`);
+  } else if (chain.length === 0 && toSpawn === 0) {
+    endGame('¡NIVEL COMPLETADO!', `¡Despejaste todo el bucle! Puntuación final: ${score}`);
+  }
+}
+
+function endGame(title, desc) {
+  gameState = 'OVER';
+  document.getElementById('title').textContent = title;
+  document.getElementById('desc').innerHTML = desc;
+  overlay.style.display = 'block';
+}
+
+function drawBall(x, y, r, color) {
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  const grad = ctx.createRadialGradient(x - r * 0.3, y - r * 0.3, r * 0.1, x, y, r);
+  grad.addColorStop(0, '#ffffff');
+  grad.addColorStop(0.3, color);
+  grad.addColorStop(1, '#000000');
+  ctx.fillStyle = grad;
+  ctx.fill();
+}
+
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  // Dibujar riel
+  if (path.length > 0) {
+    ctx.beginPath();
+    ctx.moveTo(path[0].x, path[0].y);
+    for (let i = 1; i < path.length; i += 4) ctx.lineTo(path[i].x, path[i].y);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+    ctx.lineWidth = 24;
+    ctx.lineCap = 'round';
+    ctx.stroke();
+
+    // Vórtice final
+    const end = path[path.length - 1];
+    ctx.beginPath();
+    ctx.arc(end.x, end.y, 24, 0, Math.PI * 2);
+    ctx.fillStyle = '#ff4757';
+    ctx.fill();
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+  }
+
+  // Dibujar cadena
+  for (let i = chain.length - 1; i >= 0; i--) {
+    const pos = getPosAtDist(chain[i].dist);
+    drawBall(pos.x, pos.y, BALL_R, chain[i].color);
+  }
+
+  // Dibujar disparos
+  for (const b of bullets) drawBall(b.x, b.y, BALL_R, b.color);
+
+  // Dibujar cañón central
+  ctx.save();
+  ctx.translate(shooter.x, shooter.y);
+  ctx.rotate(shooter.angle);
+  ctx.fillStyle = '#2f3542';
+  ctx.beginPath();
+  ctx.roundRect(-24, -24, 54, 48, 12);
+  ctx.fill();
+  ctx.strokeStyle = '#00f2fe';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  drawBall(18, 0, BALL_R, shooter.curr);
+  drawBall(-12, 0, BALL_R * 0.55, shooter.next);
+  ctx.restore();
+
+  // Dibujar partículas
+  for (const p of particles) {
+    ctx.globalAlpha = p.life / 25;
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+function loop() {
+  update();
+  draw();
+  requestAnimationFrame(loop);
+}
+
+canvas.addEventListener('mousemove', e => {
+  const rect = canvas.getBoundingClientRect();
+  shooter.angle = Math.atan2(e.clientY - rect.top - shooter.y, e.clientX - rect.left - shooter.x);
+});
+
+canvas.addEventListener('mousedown', e => {
+  if (gameState !== 'PLAYING') return;
+  if (e.button === 0) {
+    const speed = 13;
+    bullets.push({
+      x: shooter.x + Math.cos(shooter.angle) * 24,
+      y: shooter.y + Math.sin(shooter.angle) * 24,
+      vx: Math.cos(shooter.angle) * speed,
+      vy: Math.sin(shooter.angle) * speed,
+      color: shooter.curr
+    });
+    shooter.curr = shooter.next;
+    shooter.next = randomColor();
+  } else if (e.button === 2) {
+    [shooter.curr, shooter.next] = [shooter.next, shooter.curr];
+  }
+});
+
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+window.addEventListener('keydown', e => {
+  if (e.code === 'Space' && gameState === 'PLAYING') {
+    [shooter.curr, shooter.next] = [shooter.next, shooter.curr];
+  }
+});
+
+buildPath();
+loop();
+</script>
+</body>
+</html>

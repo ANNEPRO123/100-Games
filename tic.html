@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3 en Raya Retro</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: #0d1218;
+      color: #f3f4f6;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      padding: 16px;
+      gap: 12px;
+    }
+
+    .top-bar {
+      width: 440px;
+      max-width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      background: #161d27;
+      border: 1px solid #2b3749;
+      border-radius: 10px;
+      padding: 10px 14px;
+    }
+
+    .selectors {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    select, button {
+      background: #212b3a;
+      color: #f3f4f6;
+      border: 1px solid #374760;
+      border-radius: 8px;
+      padding: 7px 11px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    select:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    button.primary {
+      background: #38bdf8;
+      color: #082f49;
+      border-color: #38bdf8;
+    }
+
+    button.primary:hover {
+      background: #7dd3fc;
+    }
+
+    .scoreboard {
+      width: 440px;
+      max-width: 100%;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .score-box {
+      background: #161d27;
+      border: 1px solid #2b3749;
+      border-radius: 10px;
+      padding: 8px 12px;
+      text-align: center;
+      font-size: 12.5px;
+      color: #cbd5e1;
+    }
+
+    .score-box strong {
+      display: block;
+      font-size: 18px;
+      margin-top: 2px;
+    }
+
+    .score-x strong {
+      color: #38bdf8;
+    }
+
+    .score-draw strong {
+      color: #facc15;
+    }
+
+    .score-o strong {
+      color: #f43f5e;
+    }
+
+    .status-banner {
+      width: 440px;
+      max-width: 100%;
+      text-align: center;
+      font-size: 15px;
+      font-weight: 700;
+      padding: 8px 12px;
+      border-radius: 10px;
+      background: #121822;
+      border: 1px solid #243042;
+      color: #e2e8f0;
+    }
+
+    .board-wrapper {
+      width: 440px;
+      max-width: 100%;
+      aspect-ratio: 1 / 1;
+      background: #161d27;
+      border: 2px solid #2b3749;
+      border-radius: 14px;
+      padding: 14px;
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.55);
+    }
+
+    .grid {
+      width: 100%;
+      height: 100%;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(3, 1fr);
+      gap: 12px;
+    }
+
+    .cell {
+      position: relative;
+      background: #0b0f15;
+      border: 2px solid #253142;
+      border-radius: 12px;
+      font-size: clamp(36px, 9vw, 62px);
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      user-select: none;
+      transition: transform 0.08s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .cell:hover:not(:disabled) {
+      border-color: #38bdf8;
+      background: #101722;
+    }
+
+    .cell:active:not(:disabled) {
+      transform: scale(0.96);
+    }
+
+    .cell:disabled {
+      cursor: default;
+    }
+
+    .cell.x {
+      color: #38bdf8;
+    }
+
+    .cell.o {
+      color: #f43f5e;
+    }
+
+    .cell.winning {
+      background: #152b22;
+      border-color: #4ade80;
+      box-shadow: inset 0 0 14px rgba(74, 222, 128, 0.25);
+    }
+
+    .cell-hint {
+      position: absolute;
+      top: 6px;
+      left: 8px;
+      font-size: 11px;
+      font-weight: 700;
+      color: rgba(148, 163, 184, 0.35);
+      pointer-events: none;
+    }
+
+    .controls-hint {
+      font-size: 12.5px;
+      color: #9ca3af;
+      text-align: center;
+      line-height: 1.45;
+    }
+  </style>
+</head>
+<body>
+  <div class="top-bar">
+    <div class="selectors">
+      <select id="modeSelect" aria-label="Modo de juego">
+        <option value="ai">1 Jugador (vs. IA)</option>
+        <option value="pvp">2 Jugadores (X / O)</option>
+      </select>
+      <select id="aiDifficulty" aria-label="Dificultad de la IA">
+        <option value="hard">IA Difícil</option>
+        <option value="easy">IA Casual</option>
+      </select>
+    </div>
+    <button id="newRoundBtn" class="primary" type="button">Nueva ronda</button>
+  </div>
+
+  <div class="scoreboard">
+    <div class="score-box score-x">
+      <span id="labelX">Jugador X</span>
+      <strong id="scoreX">0</strong>
+    </div>
+    <div class="score-box score-draw">
+      <span>Empates</span>
+      <strong id="scoreDraw">0</strong>
+    </div>
+    <div class="score-box score-o">
+      <span id="labelO">IA (O)</span>
+      <strong id="scoreO">0</strong>
+    </div>
+  </div>
+
+  <div id="statusBanner" class="status-banner">Turno de X</div>
+
+  <div class="board-wrapper">
+    <div id="grid" class="grid"></div>
+  </div>
+
+  <p class="controls-hint">
+    Jugar: <strong>Clic o teclas 1–9</strong> · Nueva ronda: <strong>R o Enter</strong>
+  </p>
+
+  <script>
+    const WIN_LINES = [
+      [0, 1, 2],
+      [3, 4, 5],
+      [6, 7, 8],
+      [0, 3, 6],
+      [1, 4, 7],
+      [2, 5, 8],
+      [0, 4, 8],
+      [2, 4, 6]
+    ];
+
+    const gridEl = document.getElementById("grid");
+    const modeSelect = document.getElementById("modeSelect");
+    const aiDifficulty = document.getElementById("aiDifficulty");
+    const newRoundBtn = document.getElementById("newRoundBtn");
+    const statusBanner = document.getElementById("statusBanner");
+    const labelX = document.getElementById("labelX");
+    const labelO = document.getElementById("labelO");
+    const scoreXEl = document.getElementById("scoreX");
+    const scoreDrawEl = document.getElementById("scoreDraw");
+    const scoreOEl = document.getElementById("scoreO");
+
+    const cellButtons = [];
+    let board = Array(9).fill(null);
+    let currentTurn = "X";
+    let roundOver = false;
+    let aiThinking = false;
+    let starter = "X";
+
+    let stats = loadStats();
+
+    function getStatsKey() {
+      const mode = modeSelect.value;
+      const diff = mode === "ai" ? `_${aiDifficulty.value}` : "";
+      return `ttt_stats_${mode}${diff}`;
+    }
+
+    function loadStats() {
+      try {
+        const raw = localStorage.getItem(getStatsKey());
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          return {
+            X: Number(parsed.X) || 0,
+            O: Number(parsed.O) || 0,
+            draw: Number(parsed.draw) || 0
+          };
+        }
+      } catch {}
+      return { X: 0, O: 0, draw: 0 };
+    }
+
+    function saveStats() {
+      localStorage.setItem(getStatsKey(), JSON.stringify(stats));
+    }
+
+    function updateLabelsAndScores() {
+      const isAI = modeSelect.value === "ai";
+      aiDifficulty.disabled = !isAI;
+      labelX.textContent = isAI ? "Tú (X)" : "Jugador X";
+      labelO.textContent = isAI ? "IA (O)" : "Jugador O";
+      scoreXEl.textContent = String(stats.X);
+      scoreDrawEl.textContent = String(stats.draw);
+      scoreOEl.textContent = String(stats.O);
+    }
+
+    function evaluateWinner(grid) {
+      for (const line of WIN_LINES) {
+        const [a, b, c] = line;
+        if (grid[a] && grid[a] === grid[b] && grid[a] === grid[c]) {
+          return { winner: grid[a], line };
+        }
+      }
+      if (grid.every((cell) => cell !== null)) {
+        return { winner: "draw", line: [] };
+      }
+      return null;
+    }
+
+    function buildGrid() {
+      gridEl.innerHTML = "";
+      cellButtons.length = 0;
+
+      for (let i = 0; i < 9; i++) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "cell";
+        btn.setAttribute("aria-label", `Casilla ${i + 1}`);
+
+        const hint = document.createElement("span");
+        hint.className = "cell-hint";
+        hint.textContent = String(i + 1);
+        btn.appendChild(hint);
+
+        btn.addEventListener("click", () => handleMove(i));
+        gridEl.appendChild(btn);
+        cellButtons.push(btn);
+      }
+    }
+
+    function renderBoard(winLine = []) {
+      for (let i = 0; i < 9; i++) {
+        const btn = cellButtons[i];
+        const val = board[i];
+        btn.className = "cell";
+        if (val === "X") btn.classList.add("x");
+        if (val === "O") btn.classList.add("o");
+        if (winLine.includes(i)) btn.classList.add("winning");
+
+        // Actualiza el texto sin borrar la pista numérica
+        const hint = btn.querySelector(".cell-hint");
+        btn.textContent = val || "";
+        if (hint) btn.appendChild(hint);
+
+        btn.disabled = Boolean(val) || roundOver || aiThinking;
+      }
+    }
+
+    function setStatus(text) {
+      statusBanner.textContent = text;
+    }
+
+    function startNewRound(alternateStarter = false) {
+      if (alternateStarter) {
+        starter = starter === "X" ? "O" : "X";
+      }
+      board = Array(9).fill(null);
+      currentTurn = starter;
+      roundOver = false;
+      aiThinking = false;
+      renderBoard();
+
+      if (modeSelect.value === "ai" && currentTurn === "O") {
+        setStatus("Turno de la IA (O)...");
+        aiThinking = true;
+        renderBoard();
+        setTimeout(playAITurn, 340);
+      } else {
+        setStatus(
+          modeSelect.value === "ai"
+            ? "Tu turno (X)"
+            : `Turno de ${currentTurn}`
+        );
+      }
+    }
+
+    function handleMove(index) {
+      if (roundOver || aiThinking || board[index] !== null) return;
+
+      board[index] = currentTurn;
+      const result = evaluateWinner(board);
+
+      if (result) {
+        roundOver = true;
+        renderBoard(result.line);
+        if (result.winner === "draw") {
+          stats.draw += 1;
+          setStatus("¡Empate! Pulsa R o Nueva ronda para jugar otra vez.");
+        } else {
+          stats[result.winner] += 1;
+          if (modeSelect.value === "ai") {
+            setStatus(
+              result.winner === "X"
+                ? "¡Ganaste esta ronda!"
+                : "¡La IA (O) ganó esta ronda!"
+            );
+          } else {
+            setStatus(`¡Ganó ${result.winner}!`);
+          }
+        }
+        saveStats();
+        updateLabelsAndScores();
+        return;
+      }
+
+      currentTurn = currentTurn === "X" ? "O" : "X";
+
+      if (modeSelect.value === "ai" && currentTurn === "O") {
+        aiThinking = true;
+        setStatus("Turno de la IA (O)...");
+        renderBoard();
+        setTimeout(playAITurn, 320);
+      } else {
+        renderBoard();
+        setStatus(
+          modeSelect.value === "ai"
+            ? "Tu turno (X)"
+            : `Turno de ${currentTurn}`
+        );
+      }
+    }
+
+    function minimax(grid, depth, isMaximizing) {
+      const outcome = evaluateWinner(grid);
+      if (outcome) {
+        if (outcome.winner === "O") return 10 - depth;
+        if (outcome.winner === "X") return depth - 10;
+        return 0;
+      }
+
+      if (isMaximizing) {
+        let best = -Infinity;
+        for (let i = 0; i < 9; i++) {
+          if (grid[i] === null) {
+            grid[i] = "O";
+            const scoreVal = minimax(grid, depth + 1, false);
+            grid[i] = null;
+            if (scoreVal > best) best = scoreVal;
+          }
+        }
+        return best;
+      } else {
+        let best = Infinity;
+        for (let i = 0; i < 9; i++) {
+          if (grid[i] === null) {
+            grid[i] = "X";
+            const scoreVal = minimax(grid, depth + 1, true);
+            grid[i] = null;
+            if (scoreVal < best) best = scoreVal;
+          }
+        }
+        return best;
+      }
+    }
+
+    function chooseAIMove() {
+      const emptyIndices = [];
+      for (let i = 0; i < 9; i++) {
+        if (board[i] === null) emptyIndices.push(i);
+      }
+      if (emptyIndices.length === 0) return null;
+
+      if (aiDifficulty.value === "easy" && Math.random() < 0.55) {
+        return emptyIndices[Math.floor(Math.random() * emptyIndices.length)];
+      }
+
+      let bestScore = -Infinity;
+      let bestMoves = [];
+      const copy = [...board];
+
+      for (const idx of emptyIndices) {
+        copy[idx] = "O";
+        const scoreVal = minimax(copy, 0, false);
+        copy[idx] = null;
+
+        if (scoreVal > bestScore) {
+          bestScore = scoreVal;
+          bestMoves = [idx];
+        } else if (scoreVal === bestScore) {
+          bestMoves.push(idx);
+        }
+      }
+
+      return bestMoves[Math.floor(Math.random() * bestMoves.length)];
+    }
+
+    function playAITurn() {
+      if (roundOver) {
+        aiThinking = false;
+        return;
+      }
+      const moveIdx = chooseAIMove();
+      aiThinking = false;
+      if (moveIdx !== null) {
+        handleMove(moveIdx);
+      }
+    }
+
+    modeSelect.addEventListener("change", () => {
+      stats = loadStats();
+      starter = "X";
+      updateLabelsAndScores();
+      startNewRound(false);
+    });
+
+    aiDifficulty.addEventListener("change", () => {
+      stats = loadStats();
+      starter = "X";
+      updateLabelsAndScores();
+      startNewRound(false);
+    });
+
+    newRoundBtn.addEventListener("click", () => {
+      startNewRound(true);
+    });
+
+    document.addEventListener("keydown", (e) => {
+      const key = e.key.toLowerCase();
+      if (key >= "1" && key <= "9") {
+        handleMove(Number(key) - 1);
+      } else if (key === "r" || key === "enter") {
+        startNewRound(true);
+      }
+    });
+
+    buildGrid();
+    updateLabelsAndScores();
+    startNewRound(false);
+  </script>
+</body>
+</html>

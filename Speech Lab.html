@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Speech Lab — Voces y Efectos</title>
+  <style>
+    :root {
+      --bg: #080b10;
+      --panel: #111724;
+      --panel-2: #0c111b;
+      --border: #233047;
+      --ink: #e5e7eb;
+      --muted: #8b96ad;
+      --accent: #38bdf8;
+      --accent-2: #a855f7;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(circle at 50% 15%, #162238 0%, var(--bg) 75%);
+      color: var(--ink);
+      font-family: "Segoe UI", system-ui, sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 760px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 20px;
+      box-shadow: 0 22px 55px rgba(0, 0, 0, 0.7);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .header h1 {
+      margin: 0;
+      font-size: 1.25rem;
+      letter-spacing: -0.2px;
+    }
+
+    .status-pill {
+      font-size: 0.76rem;
+      font-weight: 700;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      color: #7dd3fc;
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 110px;
+      resize: vertical;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 14px;
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 0.98rem;
+      line-height: 1.45;
+      outline: none;
+    }
+
+    textarea:focus { border-color: var(--accent); }
+
+    .section-label {
+      display: block;
+      font-size: 0.72rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--muted);
+      margin-bottom: 7px;
+    }
+
+    .presets {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .preset-btn {
+      background: var(--panel-2);
+      color: var(--ink);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 7px 12px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: border-color 0.14s, background 0.14s;
+    }
+
+    .preset-btn:hover { border-color: #3d5278; background: #131c2c; }
+    .preset-btn.active {
+      background: rgba(168, 85, 247, 0.22);
+      border-color: var(--accent-2);
+      color: #e9d5ff;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    @media (max-width: 600px) {
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+
+    .box {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 14px;
+    }
+
+    select {
+      width: 100%;
+      background: #101725;
+      color: var(--ink);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 10px;
+      font-size: 0.86rem;
+      outline: none;
+    }
+
+    .slider-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 6px;
+    }
+
+    input[type="range"] {
+      flex: 1;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .val-tag {
+      font-variant-numeric: tabular-nums;
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: #7dd3fc;
+      min-width: 44px;
+      text-align: right;
+    }
+
+    .reverse-opts {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      font-size: 0.84rem;
+    }
+
+    .reverse-opts label {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+
+    .preview-rev {
+      margin-top: 8px;
+      font-size: 0.82rem;
+      color: var(--muted);
+      background: #090d15;
+      border: 1px dashed #24324a;
+      border-radius: 10px;
+      padding: 8px 10px;
+      min-height: 34px;
+      word-break: break-word;
+    }
+
+    .actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .main-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+
+    button.primary {
+      background: linear-gradient(135deg, #38bdf8, #0284c7);
+      color: #041019;
+      border: none;
+      border-radius: 12px;
+      padding: 11px 20px;
+      font-weight: 800;
+      font-size: 0.92rem;
+      cursor: pointer;
+    }
+
+    button.secondary {
+      background: #172236;
+      color: var(--ink);
+      border: 1px solid #2c3f61;
+      border-radius: 12px;
+      padding: 11px 15px;
+      font-weight: 700;
+      font-size: 0.86rem;
+      cursor: pointer;
+    }
+
+    button.stop {
+      background: rgba(239, 68, 68, 0.18);
+      color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.45);
+      border-radius: 12px;
+      padding: 11px 15px;
+      font-weight: 700;
+      font-size: 0.86rem;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="header">
+      <h1>🎙️ Speech Lab — Web Speech API</h1>
+      <span class="status-pill" id="statusPill">Listo</span>
+    </div>
+
+    <div>
+      <span class="section-label">Texto a pronunciar</span>
+      <textarea id="textInput" placeholder="Escribe lo que quieras que diga...">Hola, esto es una prueba de voces y efectos con Web Speech API.</textarea>
+    </div>
+
+    <div>
+      <span class="section-label">Estilos / Personajes</span>
+      <div class="presets" id="presetsBar">
+        <button class="preset-btn active" data-preset="normal">Normal</button>
+        <button class="preset-btn" data-preset="robot">🤖 Robot</button>
+        <button class="preset-btn" data-preset="dino">🦖 Dinosaurio</button>
+        <button class="preset-btn" data-preset="girl">👧 Niña</button>
+        <button class="preset-btn" data-preset="boy">👦 Niño</button>
+        <button class="preset-btn" data-preset="whisper">🤫 Lento / Grave</button>
+        <button class="preset-btn" data-preset="fast">⚡ Rápido</button>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="box">
+        <span class="section-label">Voz del sistema</span>
+        <select id="voiceSelect"></select>
+        <div style="margin-top: 8px; font-size: 0.76rem; color: var(--muted);" id="voiceInfo">
+          Cargando voces...
+        </div>
+      </div>
+
+      <div class="box">
+        <span class="section-label">Modo al revés</span>
+        <div class="reverse-opts">
+          <label><input type="checkbox" id="revToggle" /> Activar al revés</label>
+          <label><input type="radio" name="revMode" value="chars" checked /> Por letras</label>
+          <label><input type="radio" name="revMode" value="words" /> Por palabras</label>
+        </div>
+        <div class="preview-rev" id="revPreview">Desactivado</div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="box">
+        <span class="section-label">Velocidad (Rate)</span>
+        <div class="slider-row">
+          <input type="range" id="rateSlider" min="0.2" max="2.4" step="0.05" value="1" />
+          <span class="val-tag" id="rateVal">1.00x</span>
+        </div>
+      </div>
+
+      <div class="box">
+        <span class="section-label">Tono (Pitch)</span>
+        <div class="slider-row">
+          <input type="range" id="pitchSlider" min="0.1" max="2.0" step="0.05" value="1" />
+          <span class="val-tag" id="pitchVal">1.00</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="actions">
+      <div class="main-btns">
+        <button class="primary" id="speakBtn">▶ Hablar</button>
+        <button class="secondary" id="speakBothBtn">🔁 Normal y Al Revés</button>
+        <button class="stop" id="stopBtn">⏹ Detener</button>
+      </div>
+      <button class="secondary" id="sampleBtn">Texto de prueba</button>
+    </div>
+  </div>
+
+  <script>
+    const PRESETS = {
+      normal:  { rate: 1.0,  pitch: 1.0,  label: "Normal" },
+      robot:   { rate: 0.82, pitch: 0.35, label: "Robot" },
+      dino:    { rate: 0.58, pitch: 0.16, label: "Dinosaurio" },
+      girl:    { rate: 1.22, pitch: 1.78, label: "Niña" },
+      boy:     { rate: 1.15, pitch: 1.52, label: "Niño" },
+      whisper: { rate: 0.68, pitch: 0.55, label: "Lento / Grave" },
+      fast:    { rate: 1.68, pitch: 1.15, label: "Rápido" }
+    };
+
+    const SAMPLES = [
+      "El dinosaurio caminaba entre las sombras del laboratorio.",
+      "Sistema en línea: modo robot activado al cien por ciento.",
+      "¿Puedes adivinar qué dice esta frase cuando va al revés?"
+    ];
+
+    const textInput = document.getElementById("textInput");
+    const voiceSelect = document.getElementById("voiceSelect");
+    const voiceInfo = document.getElementById("voiceInfo");
+    const rateSlider = document.getElementById("rateSlider");
+    const pitchSlider = document.getElementById("pitchSlider");
+    const rateVal = document.getElementById("rateVal");
+    const pitchVal = document.getElementById("pitchVal");
+    const revToggle = document.getElementById("revToggle");
+    const revPreview = document.getElementById("revPreview");
+    const statusPill = document.getElementById("statusPill");
+
+    let voices = [];
+
+    function getReverseMode() {
+      const checked = document.querySelector('input[name="revMode"]:checked');
+      return checked ? checked.value : "chars";
+    }
+
+    function reverseText(str, mode) {
+      const clean = str.trim();
+      if (!clean) return "";
+      if (mode === "words") {
+        return clean.split(/\s+/).reverse().join(" ");
+      }
+      return Array.from(clean).reverse().join("");
+    }
+
+    function updateReversePreview() {
+      const raw = textInput.value;
+      if (!revToggle.checked) {
+        revPreview.textContent = "Desactivado";
+        return;
+      }
+      const mode = getReverseMode();
+      revPreview.textContent = reverseText(raw, mode) || "(escribe texto arriba)";
+    }
+
+    function populateVoices() {
+      if (!("speechSynthesis" in window)) {
+        statusPill.textContent = "Sin soporte Web Speech";
+        voiceInfo.textContent = "Este navegador no soporta speechSynthesis.";
+        return;
+      }
+
+      voices = window.speechSynthesis.getVoices();
+      voiceSelect.innerHTML = "";
+
+      if (!voices.length) {
+        voiceInfo.textContent = "Esperando voces del sistema...";
+        return;
+      }
+
+      // Ordenar poniendo primero español si existe
+      const sorted = [...voices].sort((a, b) => {
+        const aEs = a.lang.toLowerCase().startsWith("es") ? -1 : 0;
+        const bEs = b.lang.toLowerCase().startsWith("es") ? -1 : 0;
+        return aEs - bEs || a.name.localeCompare(b.name);
+      });
+
+      sorted.forEach((v, idx) => {
+        const opt = document.createElement("option");
+        opt.value = String(voices.indexOf(v));
+        opt.textContent = `${v.name} (${v.lang})${v.default ? " • Por defecto" : ""}`;
+        if (idx === 0) opt.selected = true;
+        voiceSelect.appendChild(opt);
+      });
+
+      updateVoiceInfo();
+    }
+
+    function updateVoiceInfo() {
+      const v = voices[Number(voiceSelect.value)];
+      voiceInfo.textContent = v
+        ? `Idioma: ${v.lang} · Local: ${v.localService ? "Sí" : "Remota"}`
+        : "Voz automática del sistema";
+    }
+
+    function syncSliders() {
+      rateVal.textContent = `${Number(rateSlider.value).toFixed(2)}x`;
+      pitchVal.textContent = Number(pitchSlider.value).toFixed(2);
+    }
+
+    function applyPreset(key) {
+      const p = PRESETS[key];
+      if (!p) return;
+      rateSlider.value = String(p.rate);
+      pitchSlider.value = String(p.pitch);
+      syncSliders();
+
+      document.querySelectorAll(".preset-btn").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.preset === key);
+      });
+    }
+
+    function speakUtterance(phrase, onEnd) {
+      if (!("speechSynthesis" in window) || !phrase.trim()) return;
+      const utter = new SpeechSynthesisUtterance(phrase);
+      const selectedVoice = voices[Number(voiceSelect.value)];
+      if (selectedVoice) {
+        utter.voice = selectedVoice;
+        utter.lang = selectedVoice.lang;
+      }
+      utter.rate = Number(rateSlider.value);
+      utter.pitch = Number(pitchSlider.value);
+
+      utter.onstart = () => {
+        statusPill.textContent = "Hablando...";
+      };
+      utter.onend = () => {
+        statusPill.textContent = "Listo";
+        if (onEnd) onEnd();
+      };
+      utter.onerror = () => {
+        statusPill.textContent = "Listo";
+      };
+
+      window.speechSynthesis.speak(utter);
+    }
+
+    function handleSpeak() {
+      const base = textInput.value.trim();
+      if (!base) return;
+      window.speechSynthesis.cancel();
+      const textToSay = revToggle.checked ? reverseText(base, getReverseMode()) : base;
+      speakUtterance(textToSay);
+    }
+
+    function handleSpeakBoth() {
+      const base = textInput.value.trim();
+      if (!base) return;
+      window.speechSynthesis.cancel();
+      const flipped = reverseText(base, getReverseMode());
+      speakUtterance(base, () => {
+        speakUtterance(flipped);
+      });
+    }
+
+    document.getElementById("presetsBar").addEventListener("click", (e) => {
+      const btn = e.target.closest(".preset-btn");
+      if (btn) applyPreset(btn.dataset.preset);
+    });
+
+    rateSlider.addEventListener("input", syncSliders);
+    pitchSlider.addEventListener("input", syncSliders);
+    voiceSelect.addEventListener("change", updateVoiceInfo);
+    textInput.addEventListener("input", updateReversePreview);
+    revToggle.addEventListener("change", updateReversePreview);
+    document.querySelectorAll('input[name="revMode"]').forEach((r) => {
+      r.addEventListener("change", updateReversePreview);
+    });
+
+    document.getElementById("speakBtn").addEventListener("click", handleSpeak);
+    document.getElementById("speakBothBtn").addEventListener("click", handleSpeakBoth);
+    document.getElementById("stopBtn").addEventListener("click", () => {
+      if ("speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+        statusPill.textContent = "Detenido";
+      }
+    });
+
+    document.getElementById("sampleBtn").addEventListener("click", () => {
+      textInput.value = SAMPLES[Math.floor(Math.random() * SAMPLES.length)];
+      updateReversePreview();
+    });
+
+    if ("speechSynthesis" in window) {
+      populateVoices();
+      window.speechSynthesis.onvoiceschanged = populateVoices;
+    }
+
+    syncSliders();
+    updateReversePreview();
+  </script>
+</body>
+</html>

@@ -1,0 +1,1273 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PhoneOS Max — Simulador de Teléfono Juego</title>
+  <style>
+    :root {
+      --bg-desk: #090d16;
+      --phone-frame: #1e293b;
+      --phone-border: #475569;
+      --accent: #38bdf8;
+      --success: #22c55e;
+      --danger: #ef4444;
+      --warning: #f59e0b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(circle at top, #1e293b, var(--bg-desk) 72%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      color: var(--text);
+    }
+
+    /* Escritorio con teléfono + cargador al lado */
+    .desk-stage {
+      display: flex;
+      align-items: center;
+      gap: 36px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .phone-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .phone {
+      width: 375px;
+      height: 760px;
+      background: var(--phone-frame);
+      border-radius: 44px;
+      padding: 14px;
+      box-shadow:
+        0 0 0 3px var(--phone-border),
+        0 25px 65px rgba(0, 0, 0, 0.7),
+        inset 0 0 8px rgba(255, 255, 255, 0.08);
+      position: relative;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Botones físicos laterales */
+    .hw-btn {
+      position: absolute;
+      background: #475569;
+      border-radius: 4px;
+      cursor: pointer;
+      border: none;
+      transition: transform 0.08s, background 0.12s;
+    }
+    .hw-btn:active {
+      transform: scale(0.92);
+      background: #94a3b8;
+    }
+    .btn-vol-up { left: -7px; top: 120px; width: 5px; height: 46px; }
+    .btn-vol-down { left: -7px; top: 176px; width: 5px; height: 46px; }
+    .btn-power { right: -7px; top: 155px; width: 5px; height: 68px; }
+
+    /* Puerto inferior y cargador al lado */
+    .charging-port {
+      position: absolute;
+      bottom: -3px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 44px;
+      height: 8px;
+      border-radius: 4px;
+      background: #020617;
+      border: 1px solid #64748b;
+    }
+
+    .charger-station {
+      width: 150px;
+      background: #111827;
+      border: 1px solid #334155;
+      border-radius: 22px;
+      padding: 16px;
+      text-align: center;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5);
+    }
+
+    .charger-plug {
+      width: 56px;
+      height: 68px;
+      margin: 10px auto 12px;
+      border-radius: 14px;
+      background: linear-gradient(180deg, #f8fafc, #cbd5e1);
+      color: #0f172a;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 11px;
+      box-shadow: 0 8px 18px rgba(0, 0, 0, 0.4);
+      position: relative;
+    }
+    .charger-plug::before {
+      content: "";
+      position: absolute;
+      top: -10px;
+      width: 24px;
+      height: 10px;
+      background: #94a3b8;
+      border-radius: 3px 3px 0 0;
+    }
+
+    .cable-line {
+      height: 28px;
+      width: 4px;
+      background: #e2e8f0;
+      margin: 0 auto 12px;
+      border-radius: 999px;
+      opacity: 0.45;
+    }
+    .cable-line.connected {
+      opacity: 1;
+      background: #22c55e;
+      box-shadow: 0 0 12px #22c55e;
+    }
+
+    /* Pantalla */
+    .screen {
+      flex: 1;
+      background: linear-gradient(160deg, #1d1b4b 0%, #0f172a 48%, #06283d 100%);
+      border-radius: 32px;
+      overflow: hidden;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Notch y barra de estado */
+    .status-bar {
+      height: 36px;
+      padding: 8px 16px 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 700;
+      z-index: 30;
+    }
+
+    .notch {
+      position: absolute;
+      top: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 132px;
+      height: 24px;
+      background: #020617;
+      border-bottom-left-radius: 16px;
+      border-bottom-right-radius: 16px;
+      z-index: 35;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .camera-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #1e3a8a;
+      box-shadow: inset 0 0 2px #60a5fa;
+    }
+
+    .battery-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+    }
+    .bat-bar-wrap {
+      width: 20px;
+      height: 9px;
+      border-radius: 2px;
+      border: 1px solid rgba(255, 255, 255, 0.5);
+      padding: 1px;
+      display: flex;
+      align-items: center;
+    }
+    .bat-fill {
+      height: 100%;
+      width: 100%;
+      border-radius: 1px;
+      background: var(--success);
+      transition: width 0.25s, background 0.25s;
+    }
+
+    /* Indicador de volumen en pantalla */
+    .volume-hud {
+      position: absolute;
+      right: 12px;
+      top: 125px;
+      width: 38px;
+      padding: 10px 6px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      z-index: 45;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s;
+    }
+    .volume-hud.show {
+      opacity: 1;
+    }
+    .vol-track {
+      width: 6px;
+      height: 95px;
+      background: rgba(255, 255, 255, 0.16);
+      border-radius: 999px;
+      overflow: hidden;
+      display: flex;
+      align-items: flex-end;
+    }
+    .vol-level {
+      width: 100%;
+      height: 70%;
+      background: var(--accent);
+      transition: height 0.15s;
+    }
+
+    /* Pantalla de bloqueo con PIN 5934 */
+    .lock-screen {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(155deg, #1e1b4b 0%, #0f172a 60%, #090d16 100%);
+      z-index: 28;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 66px 22px 34px;
+      transition: transform 0.32s ease, opacity 0.32s ease;
+    }
+    .lock-screen.unlocked {
+      transform: translateY(-100%);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .pin-dots {
+      display: flex;
+      gap: 12px;
+      margin: 12px 0;
+    }
+    .pin-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 2px solid #94a3b8;
+      background: transparent;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .pin-dot.filled {
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+
+    .keypad {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      width: 100%;
+      max-width: 245px;
+    }
+    .key-btn {
+      height: 54px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(255, 255, 255, 0.08);
+      color: #fff;
+      font-size: 20px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .key-btn:active {
+      background: rgba(255, 255, 255, 0.25);
+    }
+
+    /* Llamada entrante cada 30s */
+    .incoming-call-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.96);
+      z-index: 50;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 80px 24px 50px;
+      text-align: center;
+    }
+    .incoming-call-overlay.active {
+      display: flex;
+    }
+    .call-avatar {
+      width: 88px;
+      height: 88px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #22c55e, #0ea5e9);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 40px;
+      box-shadow: 0 0 0 12px rgba(34, 197, 94, 0.15);
+    }
+    .call-actions {
+      display: flex;
+      gap: 44px;
+    }
+    .call-circle-btn {
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      border: none;
+      font-size: 26px;
+      color: #fff;
+      cursor: pointer;
+    }
+
+    /* HUD */
+    .game-hud {
+      margin: 6px 12px 2px;
+      padding: 7px 11px;
+      border-radius: 14px;
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+    }
+
+    /* Home Grid */
+    .home-view {
+      flex: 1;
+      padding: 12px 16px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      grid-auto-rows: 94px;
+      gap: 12px;
+      align-content: start;
+    }
+
+    .app-icon {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      cursor: pointer;
+      border-radius: 16px;
+      transition: transform 0.14s ease, background 0.14s ease;
+    }
+    .app-icon:hover {
+      background: rgba(255, 255, 255, 0.07);
+      transform: scale(1.04);
+    }
+    .icon-box {
+      width: 52px;
+      height: 52px;
+      border-radius: 15px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 25px;
+      box-shadow: 0 6px 14px rgba(0, 0, 0, 0.35);
+    }
+    .app-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: #f1f5f9;
+      text-align: center;
+    }
+
+    .dock {
+      margin: 0 12px 8px;
+      padding: 8px;
+      border-radius: 22px;
+      background: rgba(255, 255, 255, 0.09);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+    }
+
+    /* Ventana de App */
+    .app-window {
+      position: absolute;
+      inset: 36px 0 32px;
+      background: #0b1120;
+      z-index: 20;
+      display: none;
+      flex-direction: column;
+      padding: 12px 14px;
+      overflow-y: auto;
+    }
+    .app-window.active {
+      display: flex;
+    }
+
+    .app-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 8px;
+      margin-bottom: 10px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .app-title {
+      font-size: 15px;
+      font-weight: 800;
+    }
+
+    .btn {
+      background: var(--accent);
+      color: #04101d;
+      border: none;
+      border-radius: 10px;
+      padding: 7px 12px;
+      font-weight: 700;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .btn.secondary {
+      background: rgba(255, 255, 255, 0.12);
+      color: var(--text);
+    }
+    .btn.green {
+      background: var(--success);
+      color: #052e16;
+    }
+    .btn.red {
+      background: var(--danger);
+      color: #fff;
+    }
+
+    /* TikTok Fake */
+    .tt-card {
+      flex: 1;
+      border-radius: 18px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+      overflow: hidden;
+      min-height: 410px;
+    }
+    .tt-side-actions {
+      position: absolute;
+      right: 12px;
+      bottom: 85px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      align-items: center;
+    }
+    .tt-circle {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      color: #fff;
+      font-size: 16px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* YouTube Fake */
+    .yt-player {
+      border-radius: 14px;
+      height: 185px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      text-align: center;
+      margin-bottom: 10px;
+      position: relative;
+    }
+    .yt-video-item {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 12px;
+      padding: 10px;
+      margin-bottom: 8px;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+    }
+
+    /* Cámara Fake & Fotos Fake */
+    .cam-viewfinder {
+      flex: 1;
+      min-height: 280px;
+      border-radius: 18px;
+      background: linear-gradient(135deg, #1e293b, #0f172a 60%, #172554);
+      border: 2px solid rgba(255, 255, 255, 0.15);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      margin-bottom: 12px;
+      overflow: hidden;
+    }
+    .cam-flash {
+      position: absolute;
+      inset: 0;
+      background: #fff;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s;
+    }
+    .cam-flash.active {
+      opacity: 0.9;
+    }
+    .photo-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+    .photo-card {
+      border-radius: 12px;
+      padding: 12px;
+      min-height: 118px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 700;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    /* WhatsApp Fake */
+    .wa-chat-box {
+      flex: 1;
+      background: #07131a;
+      border-radius: 14px;
+      padding: 10px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 8px;
+      min-height: 270px;
+    }
+    .wa-msg {
+      max-width: 78%;
+      padding: 8px 11px;
+      border-radius: 12px;
+      font-size: 12px;
+      line-height: 1.35;
+    }
+    .wa-in {
+      background: #1e293b;
+      align-self: flex-start;
+    }
+    .wa-out {
+      background: #14532d;
+      align-self: flex-end;
+    }
+    .wa-input-row {
+      display: flex;
+      gap: 6px;
+    }
+    .wa-input {
+      flex: 1;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: #1e293b;
+      color: #fff;
+      padding: 8px 10px;
+      font-size: 12px;
+      user-select: text;
+    }
+
+    .home-bar-wrap {
+      height: 32px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 30;
+    }
+    .home-bar {
+      width: 120px;
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.45);
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="desk-stage">
+    <div class="phone-wrap">
+      <button class="hw-btn btn-vol-up" title="Subir volumen" onclick="changeVolume(10)"></button>
+      <button class="hw-btn btn-vol-down" title="Bajar volumen" onclick="changeVolume(-10)"></button>
+      <button class="hw-btn btn-power" title="Bloquear / Encender" onclick="togglePower()"></button>
+
+      <div class="phone">
+        <div class="charging-port" title="Puerto de carga"></div>
+
+        <div class="screen">
+          <div class="notch"><div class="camera-dot"></div></div>
+
+          <div class="status-bar">
+            <span id="statusClock">10:30</span>
+            <span>🔊 <span id="volStatus">70%</span></span>
+            <div class="battery-pill">
+              <span id="batText">100%</span>
+              <div class="bat-bar-wrap">
+                <div class="bat-fill" id="batFill"></div>
+              </div>
+              <span id="chargeBolt" style="display:none;color:#22c55e;">⚡</span>
+            </div>
+          </div>
+
+          <!-- Indicador visual de volumen -->
+          <div class="volume-hud" id="volumeHud">
+            <span style="font-size:13px;">🔊</span>
+            <div class="vol-track">
+              <div class="vol-level" id="volBarLevel"></div>
+            </div>
+            <span id="volHudNum" style="font-size:10px;font-weight:700;">70%</span>
+          </div>
+
+          <!-- Pantalla de bloqueo con PIN 5934 -->
+          <div class="lock-screen" id="lockScreen">
+            <div style="text-align:center;">
+              <div id="lockClock" style="font-size:48px;font-weight:800;line-height:1;">10:30</div>
+              <div style="color:var(--muted);font-size:12px;margin-top:4px;">PIN: 5934 • Batería baja cada 5s</div>
+              <div class="pin-dots" style="justify-content:center;">
+                <div class="pin-dot" id="dot0"></div>
+                <div class="pin-dot" id="dot1"></div>
+                <div class="pin-dot" id="dot2"></div>
+                <div class="pin-dot" id="dot3"></div>
+              </div>
+              <div id="pinMsg" style="font-size:12px;min-height:16px;color:#38bdf8;">Ingresa el código 5934</div>
+            </div>
+
+            <div class="keypad">
+              <button class="key-btn" onclick="pressPin('1')">1</button>
+              <button class="key-btn" onclick="pressPin('2')">2</button>
+              <button class="key-btn" onclick="pressPin('3')">3</button>
+              <button class="key-btn" onclick="pressPin('4')">4</button>
+              <button class="key-btn" onclick="pressPin('5')">5</button>
+              <button class="key-btn" onclick="pressPin('6')">6</button>
+              <button class="key-btn" onclick="pressPin('7')">7</button>
+              <button class="key-btn" onclick="pressPin('8')">8</button>
+              <button class="key-btn" onclick="pressPin('9')">9</button>
+              <button class="key-btn" style="font-size:13px;" onclick="clearPin()">Borrar</button>
+              <button class="key-btn" onclick="pressPin('0')">0</button>
+              <button class="key-btn" style="font-size:13px;" onclick="hintPin()">Pista</button>
+            </div>
+          </div>
+
+          <!-- Llamada entrante cada 30 segundos -->
+          <div class="incoming-call-overlay" id="callOverlay">
+            <div>
+              <div style="font-size:12px;color:#4ade80;font-weight:700;letter-spacing:1px;">LLAMADA ENTRANTE</div>
+              <div id="callerName" style="font-size:24px;font-weight:800;margin-top:6px;">Contacto Misterioso</div>
+              <div id="callTimerText" style="font-size:13px;color:var(--muted);margin-top:4px;">Timbrando...</div>
+            </div>
+            <div class="call-avatar" id="callAvatar">📞</div>
+            <div class="call-actions" id="callButtonsRinging">
+              <button class="call-circle-btn" style="background:#ef4444;" onclick="rejectCall()">✕</button>
+              <button class="call-circle-btn" style="background:#22c55e;" onclick="acceptCall()">📞</button>
+            </div>
+            <div id="callActiveBar" style="display:none;">
+              <button class="call-circle-btn" style="background:#ef4444;" onclick="hangupCall()">📵</button>
+            </div>
+          </div>
+
+          <!-- HUD superior -->
+          <div class="game-hud">
+            <span>Pts: <strong id="scoreVal" style="color:var(--accent);">0</strong></span>
+            <span>Próx. llamada: <strong id="nextCallSec">30s</strong></span>
+            <button class="btn secondary" style="padding:3px 8px;font-size:10px;" onclick="lockPhone()">Bloquear</button>
+          </div>
+
+          <!-- Home Grid -->
+          <div class="home-view" id="homeView">
+            <div class="app-icon" onclick="openApp('tiktok')">
+              <div class="icon-box" style="background:linear-gradient(135deg,#0f172a,#ec4899,#06b6d4);">🎵</div>
+              <span class="app-label">TikTok Fake</span>
+            </div>
+            <div class="app-icon" onclick="openApp('youtube')">
+              <div class="icon-box" style="background:linear-gradient(135deg,#dc2626,#991b1b);">▶️</div>
+              <span class="app-label">YouTube Fake</span>
+            </div>
+            <div class="app-icon" onclick="openApp('camera')">
+              <div class="icon-box" style="background:linear-gradient(135deg,#334155,#0ea5e9);">📷</div>
+              <span class="app-label">Cámara Fake</span>
+            </div>
+            <div class="app-icon" onclick="openApp('photos')">
+              <div class="icon-box" style="background:linear-gradient(135deg,#f59e0b,#ec4899);">🖼️</div>
+              <span class="app-label">Fotos Fake</span>
+            </div>
+            <div class="app-icon" onclick="openApp('whatsapp')">
+              <div class="icon-box" style="background:linear-gradient(135deg,#16a34a,#15803d);">💬</div>
+              <span class="app-label">WhatsApp Fake</span>
+            </div>
+          </div>
+
+          <!-- Dock -->
+          <div class="dock">
+            <div class="app-icon" style="height:auto;" onclick="openApp('tiktok')">
+              <div class="icon-box" style="width:42px;height:42px;font-size:20px;background:#ec4899;">🎵</div>
+              <span class="app-label" style="font-size:9px;">TikTok</span>
+            </div>
+            <div class="app-icon" style="height:auto;" onclick="openApp('youtube')">
+              <div class="icon-box" style="width:42px;height:42px;font-size:20px;background:#ef4444;">▶️</div>
+              <span class="app-label" style="font-size:9px;">YouTube</span>
+            </div>
+            <div class="app-icon" style="height:auto;" onclick="openApp('camera')">
+              <div class="icon-box" style="width:42px;height:42px;font-size:20px;background:#0ea5e9;">📷</div>
+              <span class="app-label" style="font-size:9px;">Cámara</span>
+            </div>
+            <div class="app-icon" style="height:auto;" onclick="openApp('whatsapp')">
+              <div class="icon-box" style="width:42px;height:42px;font-size:20px;background:#22c55e;">💬</div>
+              <span class="app-label" style="font-size:9px;">WhatsApp</span>
+            </div>
+          </div>
+
+          <!-- APP 1: TIKTOK FAKE -->
+          <div class="app-window" id="app-tiktok">
+            <div class="app-header">
+              <span class="app-title">🎵 TikTok Fake</span>
+              <div style="display:flex;gap:6px;">
+                <button class="btn secondary" onclick="nextTikTok()">Siguiente ↓</button>
+                <button class="btn secondary" onclick="closeApps()">Inicio</button>
+              </div>
+            </div>
+            <div class="tt-card" id="ttCard">
+              <div>
+                <span style="background:rgba(0,0,0,0.45);padding:4px 8px;border-radius:999px;font-size:11px;">PARA TI</span>
+              </div>
+              <div id="ttVisual" style="text-align:center;font-size:52px;">🕺</div>
+              <div>
+                <div id="ttUser" style="font-weight:800;font-size:14px;">@bailarin_pixel</div>
+                <div id="ttDesc" style="font-size:12px;opacity:0.92;margin-top:4px;">Probando el nuevo paso en PhoneOS #fake #dance</div>
+              </div>
+              <div class="tt-side-actions">
+                <button class="tt-circle" onclick="likeTikTok()">❤️</button>
+                <span id="ttLikes" style="font-size:11px;font-weight:700;">12.4K</span>
+                <button class="tt-circle" onclick="commentTikTok()">💬</button>
+                <button class="tt-circle" onclick="nextTikTok()">⏭️</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- APP 2: YOUTUBE FAKE -->
+          <div class="app-window" id="app-youtube">
+            <div class="app-header">
+              <span class="app-title">▶️ YouTube Fake</span>
+              <button class="btn secondary" onclick="closeApps()">Inicio</button>
+            </div>
+            <div class="yt-player" id="ytPlayer" style="background:linear-gradient(135deg,#7f1d1d,#1e1b4b);">
+              <div id="ytIcon" style="font-size:44px;">🎬</div>
+              <div id="ytTitle" style="font-weight:800;font-size:14px;margin-top:6px;">Top 10 Trucos de Teléfonos</div>
+              <div id="ytStatus" style="font-size:11px;color:#cbd5e1;margin-top:4px;">Reproduciendo simulación...</div>
+            </div>
+            <div style="display:flex;gap:8px;margin-bottom:10px;">
+              <button class="btn green" onclick="ytLike()">👍 Like (+10)</button>
+              <button class="btn red" id="ytSubBtn" onclick="ytToggleSub()">Suscribirse</button>
+            </div>
+            <div class="yt-video-item" onclick="selectYtVideo('Top 10 Trucos de Teléfonos', 'TechFake', '🎬', '#7f1d1d,#1e1b4b')">
+              <span>🎬 Top 10 Trucos de Teléfonos</span>
+              <span style="color:var(--muted);">TechFake</span>
+            </div>
+            <div class="yt-video-item" onclick="selectYtVideo('Cómo Cargar Batería Rápido', 'VoltioLab', '⚡', '#065f46,#0f172a')">
+              <span>⚡ Cómo Cargar Batería Rápido</span>
+              <span style="color:var(--muted);">VoltioLab</span>
+            </div>
+            <div class="yt-video-item" onclick="selectYtVideo('Gatos Programando en HTML', 'CodeCats', '🐱', '#581c87,#0f172a')">
+              <span>🐱 Gatos Programando en HTML</span>
+              <span style="color:var(--muted);">CodeCats</span>
+            </div>
+          </div>
+
+          <!-- APP 3: CÁMARA FAKE -->
+          <div class="app-window" id="app-camera">
+            <div class="app-header">
+              <span class="app-title">📷 Cámara Fake</span>
+              <button class="btn secondary" onclick="closeApps()">Inicio</button>
+            </div>
+            <div class="cam-viewfinder" id="camViewfinder">
+              <div class="cam-flash" id="camFlash"></div>
+              <div style="font-size:11px;color:#38bdf8;font-weight:700;">● REC SIMULADO • LENTE 48MP</div>
+              <div id="camSubject" style="font-size:58px;margin:10px 0;">🌆</div>
+              <div id="camCaption" style="font-size:12px;color:#cbd5e1;">Vista previa del lente</div>
+            </div>
+            <div style="display:flex;gap:8px;justify-content:space-between;">
+              <button class="btn secondary" onclick="cycleCamSubject()">Cambiar escena</button>
+              <button class="btn green" onclick="takeFakePhoto()">📸 Tomar Foto</button>
+              <button class="btn" onclick="openApp('photos')">Ver Fotos</button>
+            </div>
+          </div>
+
+          <!-- APP 4: FOTOS FAKE -->
+          <div class="app-window" id="app-photos">
+            <div class="app-header">
+              <span class="app-title">🖼️ Fotos Fake</span>
+              <div style="display:flex;gap:6px;">
+                <button class="btn" onclick="openApp('camera')">+ Cámara</button>
+                <button class="btn secondary" onclick="closeApps()">Inicio</button>
+              </div>
+            </div>
+            <div class="photo-grid" id="photoGrid"></div>
+          </div>
+
+          <!-- APP 5: WHATSAPP FAKE -->
+          <div class="app-window" id="app-whatsapp">
+            <div class="app-header">
+              <span class="app-title">💬 WhatsApp Fake</span>
+              <div style="display:flex;gap:6px;">
+                <button class="btn green" onclick="callWhatsAppContact()">📞 Llamar</button>
+                <button class="btn secondary" onclick="closeApps()">Inicio</button>
+              </div>
+            </div>
+            <div style="display:flex;gap:6px;margin-bottom:8px;">
+              <button class="btn secondary" id="waTabAna" onclick="switchWaChat('Ana')">Ana</button>
+              <button class="btn secondary" id="waTabCarlos" onclick="switchWaChat('Carlos')">Carlos</button>
+              <button class="btn secondary" id="waTabSoporte" onclick="switchWaChat('Soporte')">Soporte</button>
+            </div>
+            <div class="wa-chat-box" id="waChatBox"></div>
+            <div class="wa-input-row">
+              <input type="text" class="wa-input" id="waInput" placeholder="Escribe un mensaje..." onkeydown="if(event.key==='Enter')sendWaMessage()" />
+              <button class="btn green" onclick="sendWaMessage()">Enviar</button>
+            </div>
+          </div>
+
+          <div class="home-bar-wrap">
+            <div class="home-bar" title="Ir al inicio" onclick="closeApps()"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Cargador al lado -->
+    <div class="charger-station">
+      <div style="font-size:12px;font-weight:800;color:#38bdf8;">CARGADOR</div>
+      <div style="font-size:11px;color:var(--muted);margin-top:2px;">Baja 1% cada 5s</div>
+      <div class="charger-plug">
+        <span>USB-C</span>
+        <span style="color:#16a34a;">65W</span>
+      </div>
+      <div class="cable-line" id="cableLine"></div>
+      <button class="btn green" id="chargerToggleBtn" style="width:100%;" onclick="toggleCharger()">Conectar Cargador</button>
+    </div>
+  </div>
+
+  <script>
+    const CORRECT_PIN = "5934";
+    let enteredPin = "";
+    let isUnlocked = false;
+    let battery = 100;
+    let isCharging = false;
+    let volume = 70;
+    let score = 0;
+    let callCountdown = 30;
+    let callActiveInterval = null;
+    let callSeconds = 0;
+
+    // Audio sintetizado simple controlado por el volumen
+    let audioCtx = null;
+    function playTone(freq = 660, duration = 0.14) {
+      if (volume <= 0) return;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.frequency.value = freq;
+        gain.gain.value = (volume / 100) * 0.12;
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch (_) {}
+    }
+
+    function addScore(pts) {
+      score += pts;
+      document.getElementById("scoreVal").textContent = score;
+    }
+
+    // Reloj
+    function updateClock() {
+      const now = new Date();
+      const t = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+      document.getElementById("statusClock").textContent = t;
+      document.getElementById("lockClock").textContent = t;
+    }
+    setInterval(updateClock, 10000);
+    updateClock();
+
+    // Batería: se agota cada 5 segundos
+    setInterval(() => {
+      if (isCharging) {
+        battery = Math.min(100, +(battery + 3).toFixed(1));
+      } else {
+        const appDrain = document.querySelector(".app-window.active") ? 0.5 : 0;
+        battery = Math.max(0, +(battery - 1 - appDrain).toFixed(1));
+      }
+      updateBatteryUI();
+      if (battery <= 0 && !isCharging) {
+        lockPhone();
+        document.getElementById("pinMsg").textContent = "Batería agotada. Conecta el cargador.";
+      }
+    }, 5000);
+
+    function updateBatteryUI() {
+      const val = Math.round(battery);
+      document.getElementById("batText").textContent = `${val}%`;
+      const fill = document.getElementById("batFill");
+      fill.style.width = `${val}%`;
+      fill.style.background = isCharging ? "#22c55e" : val > 35 ? "#22c55e" : val > 15 ? "#f59e0b" : "#ef4444";
+      document.getElementById("chargeBolt").style.display = isCharging ? "inline" : "none";
+    }
+
+    function toggleCharger() {
+      isCharging = !isCharging;
+      const btn = document.getElementById("chargerToggleBtn");
+      const cable = document.getElementById("cableLine");
+      if (isCharging) {
+        btn.textContent = "Desconectar";
+        btn.className = "btn red";
+        cable.classList.add("connected");
+        playTone(880, 0.12);
+      } else {
+        btn.textContent = "Conectar Cargador";
+        btn.className = "btn green";
+        cable.classList.remove("connected");
+        playTone(440, 0.12);
+      }
+      updateBatteryUI();
+    }
+
+    // Volumen físico (+/-)
+    let volHudTimeout = null;
+    function changeVolume(delta) {
+      volume = Math.max(0, Math.min(100, volume + delta));
+      document.getElementById("volStatus").textContent = `${volume}%`;
+      document.getElementById("volHudNum").textContent = `${volume}%`;
+      document.getElementById("volBarLevel").style.height = `${volume}%`;
+      const hud = document.getElementById("volumeHud");
+      hud.classList.add("show");
+      clearTimeout(volHudTimeout);
+      volHudTimeout = setTimeout(() => hud.classList.remove("show"), 1500);
+      playTone(520 + volume * 4, 0.09);
+    }
+
+    function togglePower() {
+      if (isUnlocked) lockPhone();
+      else document.getElementById("pinMsg").textContent = "Usa el PIN 5934 para desbloquear";
+    }
+
+    // Bloqueo y PIN 5934
+    function pressPin(digit) {
+      if (battery <= 0 && !isCharging) return;
+      if (enteredPin.length >= 4) return;
+      enteredPin += digit;
+      playTone(600, 0.06);
+      renderPinDots();
+      if (enteredPin.length === 4) {
+        if (enteredPin === CORRECT_PIN) {
+          isUnlocked = true;
+          document.getElementById("lockScreen").classList.add("unlocked");
+          enteredPin = "";
+          renderPinDots();
+          addScore(15);
+        } else {
+          document.getElementById("pinMsg").textContent = "PIN incorrecto (prueba 5934)";
+          playTone(220, 0.22);
+          setTimeout(() => {
+            enteredPin = "";
+            renderPinDots();
+          }, 450);
+        }
+      }
+    }
+
+    function clearPin() {
+      enteredPin = enteredPin.slice(0, -1);
+      renderPinDots();
+    }
+
+    function hintPin() {
+      document.getElementById("pinMsg").textContent = "Pista: cinco - nueve - tres - cuatro";
+    }
+
+    function renderPinDots() {
+      for (let i = 0; i < 4; i++) {
+        document.getElementById(`dot${i}`).classList.toggle("filled", i < enteredPin.length);
+      }
+    }
+
+    function lockPhone() {
+      closeApps();
+      isUnlocked = false;
+      enteredPin = "";
+      renderPinDots();
+      document.getElementById("lockScreen").classList.remove("unlocked");
+    }
+
+    // Llamada entrante cada 30 segundos
+    const callers = ["Mamá 📱", "Amigo Carlos 😎", "Delivery Pizza 🍕", "Número Desconocido 🔔"];
+    setInterval(() => {
+      if (document.getElementById("callOverlay").classList.contains("active")) return;
+      callCountdown--;
+      if (callCountdown <= 0) {
+        callCountdown = 30;
+        triggerIncomingCall(callers[Math.floor(Math.random() * callers.length)]);
+      }
+      document.getElementById("nextCallSec").textContent = `${callCountdown}s`;
+    }, 1000);
+
+    function triggerIncomingCall(name) {
+      document.getElementById("callerName").textContent = name;
+      document.getElementById("callTimerText").textContent = "Timbrando...";
+      document.getElementById("callButtonsRinging").style.display = "flex";
+      document.getElementById("callActiveBar").style.display = "none";
+      document.getElementById("callOverlay").classList.add("active");
+      playTone(740, 0.25);
+    }
+
+    function acceptCall() {
+      document.getElementById("callButtonsRinging").style.display = "none";
+      document.getElementById("callActiveBar").style.display = "block";
+      callSeconds = 0;
+      document.getElementById("callTimerText").textContent = "En llamada: 00:00";
+      addScore(25);
+      clearInterval(callActiveInterval);
+      callActiveInterval = setInterval(() => {
+        callSeconds++;
+        const m = String(Math.floor(callSeconds / 60)).padStart(2, "0");
+        const s = String(callSeconds % 60).padStart(2, "0");
+        document.getElementById("callTimerText").textContent = `En llamada: ${m}:${s}`;
+      }, 1000);
+    }
+
+    function rejectCall() {
+      clearInterval(callActiveInterval);
+      document.getElementById("callOverlay").classList.remove("active");
+    }
+
+    function hangupCall() {
+      clearInterval(callActiveInterval);
+      document.getElementById("callOverlay").classList.remove("active");
+    }
+
+    // Apps
+    function openApp(name) {
+      if (!isUnlocked) return;
+      closeApps();
+      document.getElementById(`app-${name}`).classList.add("active");
+      if (name === "photos") renderPhotos();
+      if (name === "whatsapp") renderWaChat();
+    }
+
+    function closeApps() {
+      document.querySelectorAll(".app-window").forEach(el => el.classList.remove("active"));
+    }
+
+    // TikTok Fake
+    const ttVideos = [
+      { user: "@bailarin_pixel", desc: "Paso imposible en PhoneOS #fake #dance", icon: "🕺", likes: "12.4K", bg: "linear-gradient(160deg,#be185d,#1e1b4b)" },
+      { user: "@chef_express", desc: "Haciendo tacos en 15 segundos #comida", icon: "🌮", likes: "38.1K", bg: "linear-gradient(160deg,#ea580c,#0f172a)" },
+      { user: "@astro_gato", desc: "Misión espacial desde el sofá #miau", icon: "🚀", likes: "94.0K", bg: "linear-gradient(160deg,#0284c7,#1e1b4b)" }
+    ];
+    let ttIndex = 0;
+
+    function renderTikTok() {
+      const v = ttVideos[ttIndex];
+      document.getElementById("ttCard").style.background = v.bg;
+      document.getElementById("ttVisual").textContent = v.icon;
+      document.getElementById("ttUser").textContent = v.user;
+      document.getElementById("ttDesc").textContent = v.desc;
+      document.getElementById("ttLikes").textContent = v.likes;
+    }
+    renderTikTok();
+
+    function nextTikTok() {
+      ttIndex = (ttIndex + 1) % ttVideos.length;
+      renderTikTok();
+      addScore(5);
+    }
+    function likeTikTok() {
+      playTone(920, 0.08);
+      addScore(10);
+      document.getElementById("ttLikes").textContent = "♥ +1";
+    }
+    function commentTikTok() {
+      addScore(10);
+      document.getElementById("ttDesc").textContent += " [¡Comentaste!]";
+    }
+
+    // YouTube Fake
+    let ytSubscribed = false;
+    function selectYtVideo(title, channel, icon, grad) {
+      document.getElementById("ytTitle").textContent = title;
+      document.getElementById("ytStatus").textContent = `Canal: ${channel} • Reproduciendo`;
+      document.getElementById("ytIcon").textContent = icon;
+      document.getElementById("ytPlayer").style.background = `linear-gradient(135deg,${grad})`;
+      addScore(10);
+    }
+    function ytLike() {
+      playTone(860, 0.09);
+      addScore(10);
+      document.getElementById("ytStatus").textContent = "¡Te gustó este video!";
+    }
+    function ytToggleSub() {
+      ytSubscribed = !ytSubscribed;
+      const btn = document.getElementById("ytSubBtn");
+      btn.textContent = ytSubscribed ? "Suscrito ✓" : "Suscribirse";
+      btn.className = ytSubscribed ? "btn green" : "btn red";
+      addScore(15);
+    }
+
+    // Cámara Fake & Fotos Fake
+    const camScenes = [
+      { icon: "🌆", label: "Atardecer urbano", bg: "linear-gradient(135deg,#f97316,#1e1b4b)" },
+      { icon: "🐶", label: "Perrito posando", bg: "linear-gradient(135deg,#0ea5e9,#064e3b)" },
+      { icon: "🍕", label: "Pizza recién salida", bg: "linear-gradient(135deg,#eab308,#7f1d1d)" },
+      { icon: "🌌", label: "Cielo nocturno", bg: "linear-gradient(135deg,#312e81,#020617)" }
+    ];
+    let camIdx = 0;
+    const savedPhotos = [
+      { title: "Foto #1 • Playa", icon: "🏖️", bg: "linear-gradient(135deg,#06b6d4,#1e3a8a)" },
+      { title: "Foto #2 • Café", icon: "☕", bg: "linear-gradient(135deg,#92400e,#1e293b)" }
+    ];
+
+    function cycleCamSubject() {
+      camIdx = (camIdx + 1) % camScenes.length;
+      const s = camScenes[camIdx];
+      document.getElementById("camSubject").textContent = s.icon;
+      document.getElementById("camCaption").textContent = s.label;
+      document.getElementById("camViewfinder").style.background = s.bg;
+    }
+
+    function takeFakePhoto() {
+      const flash = document.getElementById("camFlash");
+      flash.classList.add("active");
+      playTone(1040, 0.08);
+      setTimeout(() => flash.classList.remove("active"), 200);
+      const s = camScenes[camIdx];
+      savedPhotos.unshift({
+        title: `Captura #${savedPhotos.length + 1} • ${s.label}`,
+        icon: s.icon,
+        bg: s.bg
+      });
+      addScore(20);
+      document.getElementById("camCaption").textContent = "¡Foto guardada en Fotos Fake!";
+    }
+
+    function renderPhotos() {
+      const grid = document.getElementById("photoGrid");
+      grid.innerHTML = "";
+      savedPhotos.forEach(p => {
+        const card = document.createElement("div");
+        card.className = "photo-card";
+        card.style.background = p.bg;
+        card.innerHTML = `<div style="font-size:32px;text-align:center;margin-top:8px;">${p.icon}</div><div>${p.title}</div>`;
+        grid.appendChild(card);
+      });
+    }
+
+    // WhatsApp Fake
+    let activeWaContact = "Ana";
+    const waChats = {
+      Ana: [
+        { from: "in", text: "¡Hola! ¿Ya desbloqueaste el teléfono con el PIN?" },
+        { from: "out", text: "¡Sí! Todo funcionando aquí." }
+      ],
+      Carlos: [
+        { from: "in", text: "¿Jugamos unas partidas o qué?" },
+        { from: "out", text: "Dame un segundo que vigilo la batería." }
+      ],
+      Soporte: [
+        { from: "in", text: "Recuerda conectar el cargador del lado cuando baje la batería." }
+      ]
+    };
+
+    function switchWaChat(name) {
+      activeWaContact = name;
+      renderWaChat();
+    }
+
+    function renderWaChat() {
+      const box = document.getElementById("waChatBox");
+      box.innerHTML = "";
+      const header = document.createElement("div");
+      header.style.cssText = "font-size:11px;color:#4ade80;font-weight:700;text-align:center;";
+      header.textContent = `Chat con ${activeWaContact}`;
+      box.appendChild(header);
+
+      (waChats[activeWaContact] || []).forEach(m => {
+        const div = document.createElement("div");
+        div.className = `wa-msg ${m.from === "out" ? "wa-out" : "wa-in"}`;
+        div.textContent = m.text;
+        box.appendChild(div);
+      });
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function sendWaMessage() {
+      const input = document.getElementById("waInput");
+      const txt = input.value.trim();
+      if (!txt) return;
+      waChats[activeWaContact].push({ from: "out", text: txt });
+      input.value = "";
+      addScore(10);
+      renderWaChat();
+
+      setTimeout(() => {
+        waChats[activeWaContact].push({
+          from: "in",
+          text: `${activeWaContact} respondió: "¡Recibido! (${txt.slice(0, 24)})"`
+        });
+        renderWaChat();
+        playTone(780, 0.08);
+      }, 650);
+    }
+
+    function callWhatsAppContact() {
+      triggerIncomingCall(`WhatsApp: ${activeWaContact}`);
+    }
+  </script>
+</body>
+</html>

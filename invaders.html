@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Space Invaders Retro</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: #090c12;
+      color: #f3f4f6;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      padding: 16px;
+      gap: 12px;
+    }
+
+    .hud {
+      width: 560px;
+      max-width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      background: #141a24;
+      border: 1px solid #283347;
+      border-radius: 10px;
+      padding: 10px 16px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .hud div strong {
+      color: #4ade80;
+      font-size: 16px;
+    }
+
+    .board-wrapper {
+      position: relative;
+      width: 560px;
+      max-width: 100%;
+      aspect-ratio: 14 / 15;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 2px solid #283347;
+      background: #05070b;
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.6);
+    }
+
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(5, 7, 11, 0.85);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 20px;
+      gap: 12px;
+    }
+
+    .overlay.hidden {
+      display: none;
+    }
+
+    .overlay h1 {
+      font-size: 28px;
+      letter-spacing: 1px;
+    }
+
+    .overlay p {
+      font-size: 14px;
+      color: #cbd5e1;
+      max-width: 340px;
+      line-height: 1.45;
+    }
+
+    button {
+      background: #22c55e;
+      color: #052e16;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 20px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.08s ease, background 0.15s ease;
+    }
+
+    button:hover {
+      background: #4ade80;
+    }
+
+    button:active {
+      transform: scale(0.97);
+    }
+
+    .controls-hint {
+      font-size: 12.5px;
+      color: #9ca3af;
+      text-align: center;
+      line-height: 1.45;
+    }
+  </style>
+</head>
+<body>
+  <div class="hud">
+    <div>Puntos: <strong id="score">0</strong></div>
+    <div>Vidas: <strong id="lives">3</strong></div>
+    <div>Oleada: <strong id="wave">1</strong></div>
+    <div>Récord: <strong id="best">0</strong></div>
+  </div>
+
+  <div class="board-wrapper">
+    <canvas id="game" width="560" height="600"></canvas>
+    <div id="overlay" class="overlay">
+      <h1 id="titleText">SPACE INVADERS</h1>
+      <p id="subtitleText">
+        Elimina toda la formación alienígena antes de que lleguen abajo y protégete tras los búnkeres.
+      </p>
+      <button id="startBtn" type="button">Jugar</button>
+    </div>
+  </div>
+
+  <p class="controls-hint">
+    Mover: <strong>← → / A D</strong> · Disparar: <strong>Espacio o Z</strong> · Pausar: <strong>P</strong> · Reiniciar: <strong>Enter</strong>
+  </p>
+
+  <script>
+    const canvas = document.getElementById("game");
+    const ctx = canvas.getContext("2d");
+    const scoreEl = document.getElementById("score");
+    const livesEl = document.getElementById("lives");
+    const waveEl = document.getElementById("wave");
+    const bestEl = document.getElementById("best");
+    const overlay = document.getElementById("overlay");
+    const titleText = document.getElementById("titleText");
+    const subtitleText = document.getElementById("subtitleText");
+    const startBtn = document.getElementById("startBtn");
+
+    const PLAYER_WIDTH = 44;
+    const PLAYER_HEIGHT = 22;
+    const PLAYER_Y = canvas.height - 46;
+    const PLAYER_SPEED = 310;
+
+    const ALIEN_ROWS = 5;
+    const ALIEN_COLS = 10;
+    const ALIEN_W = 32;
+    const ALIEN_H = 22;
+    const ALIEN_GAP_X = 14;
+    const ALIEN_GAP_Y = 14;
+
+    const BUNKER_CELL = 6;
+    const BUNKER_SHAPE = [
+      "0111110",
+      "1111111",
+      "1111111",
+      "1110011",
+      "1100011"
+    ];
+
+    let player = { x: (canvas.width - PLAYER_WIDTH) / 2, cooldown: 0, invuln: 0 };
+    let aliens = [];
+    let alienDir = 1;
+    let alienStepTimer = 0;
+    let alienFireTimer = 1.0;
+
+    let playerBullets = [];
+    let enemyBullets = [];
+    let bunkers = [];
+    let keys = { left: false, right: false, fire: false };
+
+    let score = 0;
+    let lives = 3;
+    let wave = 1;
+    let bestScore = Number(localStorage.getItem("space_invaders_best_score") || 0);
+
+    let running = false;
+    let paused = false;
+    let gameOver = false;
+    let lastTime = 0;
+
+    bestEl.textContent = bestScore;
+
+    function updateHud() {
+      scoreEl.textContent = score;
+      livesEl.textContent = lives;
+      waveEl.textContent = wave;
+      if (score > bestScore) {
+        bestScore = score;
+        bestEl.textContent = bestScore;
+        localStorage.setItem("space_invaders_best_score", String(bestScore));
+      }
+    }
+
+    function createBunkers() {
+      const count = 4;
+      const bunkerWidth = BUNKER_SHAPE[0].length * BUNKER_CELL;
+      const totalSpace = canvas.width - bunkerWidth * count;
+      const spacing = totalSpace / (count + 1);
+      const yBase = PLAYER_Y - 76;
+
+      const list = [];
+      for (let i = 0; i < count; i++) {
+        const bx = Math.round(spacing + i * (bunkerWidth + spacing));
+        for (let r = 0; r < BUNKER_SHAPE.length; r++) {
+          for (let c = 0; c < BUNKER_SHAPE[r].length; c++) {
+            if (BUNKER_SHAPE[r][c] === "1") {
+              list.push({
+                x: bx + c * BUNKER_CELL,
+                y: yBase + r * BUNKER_CELL,
+                w: BUNKER_CELL,
+                h: BUNKER_CELL,
+                hp: 2
+              });
+            }
+          }
+        }
+      }
+      return list;
+    }
+
+    function createAliensForWave(currentWave) {
+      const gridWidth = ALIEN_COLS * ALIEN_W + (ALIEN_COLS - 1) * ALIEN_GAP_X;
+      const startX = Math.floor((canvas.width - gridWidth) / 2);
+      const startY = 64 + Math.min(48, (currentWave - 1) * 10);
+
+      const list = [];
+      for (let r = 0; r < ALIEN_ROWS; r++) {
+        const kind = r === 0 ? "top" : r < 3 ? "mid" : "low";
+        const points = kind === "top" ? 30 : kind === "mid" ? 20 : 10;
+        const color = kind === "top" ? "#f43f5e" : kind === "mid" ? "#38bdf8" : "#4ade80";
+
+        for (let c = 0; c < ALIEN_COLS; c++) {
+          list.push({
+            x: startX + c * (ALIEN_W + ALIEN_GAP_X),
+            y: startY + r * (ALIEN_H + ALIEN_GAP_Y),
+            w: ALIEN_W,
+            h: ALIEN_H,
+            kind,
+            points,
+            color,
+            alive: true
+          });
+        }
+      }
+      return list;
+    }
+
+    function setupWave(currentWave, rebuildBunkers = false) {
+      aliens = createAliensForWave(currentWave);
+      alienDir = 1;
+      alienStepTimer = 0;
+      alienFireTimer = Math.max(0.45, 1.05 - (currentWave - 1) * 0.08);
+      playerBullets = [];
+      enemyBullets = [];
+      if (rebuildBunkers) {
+        bunkers = createBunkers();
+      }
+      player.x = (canvas.width - PLAYER_WIDTH) / 2;
+      player.cooldown = 0;
+      player.invuln = 0.8;
+      updateHud();
+    }
+
+    function startNewGame() {
+      score = 0;
+      lives = 3;
+      wave = 1;
+      gameOver = false;
+      paused = false;
+      running = true;
+      setupWave(wave, true);
+      overlay.classList.add("hidden");
+      lastTime = performance.now();
+    }
+
+    function finishGame() {
+      gameOver = true;
+      running = false;
+      titleText.textContent = "GAME OVER";
+      subtitleText.textContent = `Puntuación final: ${score} · Oleada: ${wave} · Récord: ${bestScore}`;
+      startBtn.textContent = "Jugar de nuevo";
+      overlay.classList.remove("hidden");
+    }
+
+    function togglePause() {
+      if (!running || gameOver) return;
+      paused = !paused;
+      if (paused) {
+        titleText.textContent = "PAUSA";
+        subtitleText.textContent = "Pulsa P o Continuar para seguir jugando.";
+        startBtn.textContent = "Continuar";
+        overlay.classList.remove("hidden");
+      } else {
+        overlay.classList.add("hidden");
+        lastTime = performance.now();
+      }
+    }
+
+    function rectsOverlap(a, b) {
+      return (
+        a.x < b.x + b.w &&
+        a.x + a.w > b.x &&
+        a.y < b.y + b.h &&
+        a.y + a.h > b.y
+      );
+    }
+
+    function damageBunkersByRect(rect) {
+      for (let i = bunkers.length - 1; i >= 0; i--) {
+        if (rectsOverlap(rect, bunkers[i])) {
+          bunkers[i].hp -= 1;
+          if (bunkers[i].hp <= 0) {
+            bunkers.splice(i, 1);
+          }
+          return true;
+        }
+      }
+      return false;
+    }
+
+    function handlePlayerHit() {
+      if (player.invuln > 0) return;
+      lives -= 1;
+      updateHud();
+      if (lives <= 0) {
+        finishGame();
+      } else {
+        player.x = (canvas.width - PLAYER_WIDTH) / 2;
+        player.invuln = 1.4;
+        enemyBullets = [];
+      }
+    }
+
+    function getStepInterval() {
+      const aliveCount = aliens.filter((a) => a.alive).length;
+      const total = ALIEN_ROWS * ALIEN_COLS;
+      const ratio = aliveCount / total; // más bajo = más rápido
+      const base = Math.max(0.11, 0.65 - (wave - 1) * 0.05);
+      return Math.max(0.08, base * (0.28 + 0.72 * ratio));
+    }
+
+    function stepAliens() {
+      const alive = aliens.filter((a) => a.alive);
+      if (alive.length === 0) return;
+
+      const stepX = 12;
+      const dropY = 18;
+
+      let hitEdge = false;
+      for (const a of alive) {
+        const nextX = a.x + alienDir * stepX;
+        if (nextX < 14 || nextX + a.w > canvas.width - 14) {
+          hitEdge = true;
+          break;
+        }
+      }
+
+      if (hitEdge) {
+        alienDir *= -1;
+        for (const a of alive) {
+          a.y += dropY;
+          damageBunkersByRect(a);
+          if (a.y + a.h >= PLAYER_Y) {
+            finishGame();
+            return;
+          }
+        }
+      } else {
+        for (const a of alive) {
+          a.x += alienDir * stepX;
+        }
+      }
+    }
+
+    function pickShooterAlien() {
+      // Toma los alienígenas más bajos de cada columna que estén vivos
+      const bottomByCol = new Map();
+      for (const a of aliens) {
+        if (!a.alive) continue;
+        const colKey = Math.round(a.x / (ALIEN_W + ALIEN_GAP_X));
+        const prev = bottomByCol.get(colKey);
+        if (!prev || a.y > prev.y) {
+          bottomByCol.set(colKey, a);
+        }
+      }
+      const shooters = Array.from(bottomByCol.values());
+      if (shooters.length === 0) return null;
+      return shooters[Math.floor(Math.random() * shooters.length)];
+    }
+
+    function update(dt) {
+      if (player.invuln > 0) player.invuln = Math.max(0, player.invuln - dt);
+      if (player.cooldown > 0) player.cooldown = Math.max(0, player.cooldown - dt);
+
+      // Movimiento nave
+      let moveDir = 0;
+      if (keys.left) moveDir -= 1;
+      if (keys.right) moveDir += 1;
+      if (moveDir !== 0) {
+        player.x += moveDir * PLAYER_SPEED * dt;
+        player.x = Math.max(12, Math.min(canvas.width - PLAYER_WIDTH - 12, player.x));
+      }
+
+      // Disparo nave
+      if (keys.fire && player.cooldown <= 0 && playerBullets.length < 3) {
+        playerBullets.push({
+          x: player.x + PLAYER_WIDTH / 2 - 2,
+          y: PLAYER_Y - 10,
+          w: 4,
+          h: 12,
+          vy: -470
+        });
+        player.cooldown = 0.24;
+      }
+
+      // Avance alienígenas
+      alienStepTimer += dt;
+      const interval = getStepInterval();
+      while (alienStepTimer >= interval) {
+        alienStepTimer -= interval;
+        stepAliens();
+        if (gameOver) return;
+      }
+
+      // Disparo alienígena
+      alienFireTimer -= dt;
+      if (alienFireTimer <= 0) {
+        const shooter = pickShooterAlien();
+        if (shooter) {
+          enemyBullets.push({
+            x: shooter.x + shooter.w / 2 - 2,
+            y: shooter.y + shooter.h + 2,
+            w: 4,
+            h: 12,
+            vy: 250 + (wave - 1) * 22
+          });
+        }
+        alienFireTimer = Math.max(0.4, (0.95 - (wave - 1) * 0.07) + Math.random() * 0.45);
+      }
+
+      // Actualizar balas del jugador
+      for (let i = playerBullets.length - 1; i >= 0; i--) {
+        const b = playerBullets[i];
+        b.y += b.vy * dt;
+
+        if (b.y + b.h < 0) {
+          playerBullets.splice(i, 1);
+          continue;
+        }
+
+        if (damageBunkersByRect(b)) {
+          playerBullets.splice(i, 1);
+          continue;
+        }
+
+        let hitAlien = false;
+        for (const a of aliens) {
+          if (a.alive && rectsOverlap(b, a)) {
+            a.alive = false;
+            score += a.points;
+            updateHud();
+            hitAlien = true;
+            break;
+          }
+        }
+        if (hitAlien) {
+          playerBullets.splice(i, 1);
+        }
+      }
+
+      // Actualizar balas enemigas
+      const playerRect = { x: player.x, y: PLAYER_Y, w: PLAYER_WIDTH, h: PLAYER_HEIGHT };
+      for (let i = enemyBullets.length - 1; i >= 0; i--) {
+        const b = enemyBullets[i];
+        b.y += b.vy * dt;
+
+        if (b.y > canvas.height) {
+          enemyBullets.splice(i, 1);
+          continue;
+        }
+
+        if (damageBunkersByRect(b)) {
+          enemyBullets.splice(i, 1);
+          continue;
+        }
+
+        if (rectsOverlap(b, playerRect)) {
+          enemyBullets.splice(i, 1);
+          handlePlayerHit();
+          if (gameOver) return;
+        }
+      }
+
+      // Colisión bala jugador vs bala enemiga
+      for (let i = playerBullets.length - 1; i >= 0; i--) {
+        for (let j = enemyBullets.length - 1; j >= 0; j--) {
+          if (rectsOverlap(playerBullets[i], enemyBullets[j])) {
+            playerBullets.splice(i, 1);
+            enemyBullets.splice(j, 1);
+            i -= 1;
+            break;
+          }
+        }
+      }
+
+      // Siguiente oleada
+      if (aliens.every((a) => !a.alive)) {
+        wave += 1;
+        score += 200;
+        setupWave(wave, wave % 3 === 1);
+      }
+    }
+
+    function drawAlien(a) {
+      if (!a.alive) return;
+      ctx.fillStyle = a.color;
+      ctx.beginPath();
+      ctx.roundRect(a.x, a.y, a.w, a.h, 5);
+      ctx.fill();
+
+      // Ojos / detalles
+      ctx.fillStyle = "#05070b";
+      ctx.fillRect(a.x + 7, a.y + 6, 5, 5);
+      ctx.fillRect(a.x + a.w - 12, a.y + 6, 5, 5);
+
+      // Pequeñas antenas o patas según tipo
+      ctx.fillStyle = a.color;
+      if (a.kind === "top") {
+        ctx.fillRect(a.x + 6, a.y - 4, 3, 4);
+        ctx.fillRect(a.x + a.w - 9, a.y - 4, 3, 4);
+      } else {
+        ctx.fillRect(a.x + 4, a.y + a.h, 4, 3);
+        ctx.fillRect(a.x + a.w - 8, a.y + a.h, 4, 3);
+      }
+    }
+
+    function draw() {
+      ctx.fillStyle = "#05070b";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Línea base del suelo
+      ctx.strokeStyle = "rgba(74, 222, 128, 0.35)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(12, PLAYER_Y + PLAYER_HEIGHT + 12);
+      ctx.lineTo(canvas.width - 12, PLAYER_Y + PLAYER_HEIGHT + 12);
+      ctx.stroke();
+
+      // Búnkeres
+      for (const blk of bunkers) {
+        ctx.fillStyle = blk.hp === 2 ? "#22c55e" : "#15803d";
+        ctx.fillRect(blk.x, blk.y, blk.w, blk.h);
+      }
+
+      // Alienígenas
+      for (const a of aliens) {
+        drawAlien(a);
+      }
+
+      // Nave del jugador
+      const blinkSkip = player.invuln > 0 && Math.floor(player.invuln * 14) % 2 === 0;
+      if (!blinkSkip) {
+        ctx.fillStyle = "#e2e8f0";
+        ctx.beginPath();
+        ctx.roundRect(player.x, PLAYER_Y + 6, PLAYER_WIDTH, PLAYER_HEIGHT - 6, 4);
+        ctx.fill();
+
+        // Cañón superior
+        ctx.fillStyle = "#4ade80";
+        ctx.fillRect(player.x + PLAYER_WIDTH / 2 - 4, PLAYER_Y - 4, 8, 12);
+      }
+
+      // Balas jugador
+      ctx.fillStyle = "#fef08a";
+      for (const b of playerBullets) {
+        ctx.fillRect(b.x, b.y, b.w, b.h);
+      }
+
+      // Balas enemigas
+      ctx.fillStyle = "#fb7185";
+      for (const b of enemyBullets) {
+        ctx.fillRect(b.x, b.y, b.w, b.h);
+      }
+    }
+
+    function loop(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+
+      if (running && !paused && !gameOver) {
+        update(dt);
+      }
+
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    document.addEventListener("keydown", (e) => {
+      const key = e.key.toLowerCase();
+      if (["arrowleft", "arrowright", " "].includes(key)) {
+        e.preventDefault();
+      }
+
+      if (key === "arrowleft" || key === "a") keys.left = true;
+      else if (key === "arrowright" || key === "d") keys.right = true;
+      else if (key === " " || key === "z") keys.fire = true;
+      else if (key === "p") togglePause();
+      else if (key === "enter") {
+        if (!running || gameOver) startNewGame();
+      }
+    });
+
+    document.addEventListener("keyup", (e) => {
+      const key = e.key.toLowerCase();
+      if (key === "arrowleft" || key === "a") keys.left = false;
+      else if (key === "arrowright" || key === "d") keys.right = false;
+      else if (key === " " || key === "z") keys.fire = false;
+    });
+
+    startBtn.addEventListener("click", () => {
+      if (paused && !gameOver) togglePause();
+      else startNewGame();
+    });
+
+    bunkers = createBunkers();
+    aliens = createAliensForWave(1);
+    draw();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>

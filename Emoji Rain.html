@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tormenta Emoji Extrema</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background: #0d0e12;
+            color: white;
+            font-family: 'Segoe UI', sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            overflow: hidden;
+        }
+
+        #ui {
+            width: 900px;
+            display: flex;
+            justify-content: space-between;
+            background: #16181f;
+            padding: 15px 25px;
+            border-radius: 12px 12px 0 0;
+            box-sizing: border-box;
+            font-size: 22px;
+            font-weight: bold;
+            border: 3px solid #282c37;
+            border-bottom: none;
+        }
+
+        #tiempo { color: #ff3366; }
+        #puntos { color: #00ffcc; }
+        #racha { color: #ffcc00; }
+
+        canvas {
+            background: radial-gradient(circle, #181a24 0%, #0a0b0f 100%);
+            border: 3px solid #282c37;
+            border-radius: 0 0 12px 12px;
+            cursor: none; /* Escondemos el mouse para usar el emoji */
+            box-shadow: 0 12px 40px rgba(0,0,0,0.7);
+        }
+
+        .overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100vw; height: 100vh;
+            background: rgba(7, 8, 12, 0.95);
+            z-index: 100;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+        }
+
+        .overlay h1 { font-size: 55px; margin-bottom: 10px; }
+        #overlay-ganar { color: #00ffcc; }
+        #overlay-perder { color: #ff3366; }
+
+        button {
+            background: #ff3366; color: white; border: none;
+            padding: 14px 35px; font-size: 20px; border-radius: 6px;
+            cursor: pointer; margin-top: 25px; font-weight: bold;
+            box-shadow: 0 5px 15px rgba(255,51,102,0.4);
+        }
+        button:hover { background: #ff5588; }
+    </style>
+</head>
+<body>
+
+    <div id="ui">
+        <div>⏱️ <span id="tiempo">03:00</span></div>
+        <div>🔥 Racha: <span id="racha">0/3</span></div>
+        <div>🏆 <span id="puntos">0</span> / 15,000</div>
+    </div>
+
+    <canvas id="juegoCanvas" width="900" height="550"></canvas>
+
+    <!-- PANTALLAS FINALES -->
+    <div id="overlay-ganar" class="overlay">
+        <h1>⚡ ¡NIVEL DIOS CONSEGUIDO! ⚡</h1>
+        <p>Destrozaste la tormenta y acumulaste los 15,000 puntos a tiempo.</p>
+        <button onclick="location.reload()">Darle otra vez</button>
+    </div>
+
+    <div id="overlay-perder" class="overlay">
+        <h1>💥 TE SECO LA TORMENTA 💥</h1>
+        <p>No alcanzaste el puntaje requerido antes de que expirara el reloj.</p>
+        <button onclick="location.reload()">Reintentar</button>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('juegoCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // Configuración y variables del jugador
+        let jugador = { x: 450, y: 480, radio: 25, emoji: '😀' };
+        let puntos = 0;
+        let rachaSeguidas = 0;
+        let tiempoRestante = 180; // 3 minutos en segundos
+        let juegoActivo = true;
+        let listaEmojis = [];
+
+        // Emojis configurados con sus propiedades
+        const BUENOS = [
+            { icono: '👑', puntos: 300 },
+            { icono: '🛡️', puntos: 150 },
+            { icono: '💎', puntos: 200 },
+            { icono: '⭐', puntos: 100 }
+        ];
+
+        const MALOS = [
+            { icono: '🔥', puntos: -500 },
+            { icono: '💣', puntos: -500 }
+        ];
+
+        // Rastrear el movimiento del mouse para mover la cara feliz libremente
+        canvas.addEventListener('mousemove', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            jugador.x = e.clientX - rect.left;
+            jugador.y = e.clientY - rect.top;
+
+            // Evitar que el jugador se salga de los bordes del canvas
+            if (jugador.x < jugador.radio) jugador.x = jugador.radio;
+            if (jugador.x > canvas.width - jugador.radio) jugador.x = canvas.width - jugador.radio;
+            if (jugador.y < jugador.radio) jugador.y = jugador.radio;
+            if (jugador.y > canvas.height - jugador.radio) jugador.y = canvas.height - jugador.radio;
+        });
+
+        // Generar un emoji aleatorio cayendo del cielo
+        function spawnEmoji() {
+            if (!juegoActivo) return;
+
+            // 70% probabilidad de ser bueno, 30% malo
+            const esBueno = Math.random() > 0.3;
+            const info = esBueno 
+                ? BUENOS[Math.floor(Math.random() * BUENOS.length)]
+                : MALOS[Math.floor(Math.random() * MALOS.length)];
+
+            listaEmojis.push({
+                x: Math.random() * (canvas.width - 40) + 20,
+                y: -30,
+                velocidad: Math.random() * 4 + 3, // Velocidades variadas
+                icono: info.icono,
+                puntos: info.puntos,
+                esBueno: esBueno,
+                tamaño: Math.floor(Math.random() * 10) + 30 // Tamaños aleatorios variados
+            });
+
+            // Frecuencia de caída acelerada a medida que pasa el tiempo
+            setTimeout(spawnEmoji, Math.max(150, 400 - (180 - tiempoRestante)));
+        }
+
+        // Bucle de renderizado y físicas del juego
+        function loop() {
+            if (!juegoActivo) return;
+
+            // Limpiar pantalla
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Dibujar Jugador (Cara feliz)
+            ctx.font = "${jugador.radio * 1.6}px Arial";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText(jugador.emoji, jugador.x, jugador.y);
+
+            // Procesar Emojis que caen
+            for (let i = listaEmojis.length - 1; i >= 0; i--) {
+                let e = listaEmojis[i];
+                e.y += e.velocidad;
+
+                // Dibujar el emoji cayendo
+                ctx.font = `${e.tamaño}px Arial`;
+                ctx.fillText(e.icono, e.x, e.y);
+
+                // Detectar colisión con la cara feliz usando distancia radial
+                let dist = Math.hypot(jugador.x - e.x, jugador.y - e.y);
+                if (dist < jugador.radio + (e.tamaño / 2)) {
+                    // ¡Impacto!
+                    procesarImpacto(e);
+                    listaEmojis.splice(i, 1);
+                    continue;
+                }
+
+                // Eliminar si se sale de la pantalla por abajo
+                if (e.y > canvas.height + 40) {
+                    listaEmojis.splice(i, 1);
+                }
+            }
+
+            requestAnimationFrame(loop);
+        }
+
+        function procesarImpacto(emoji) {
+            puntos += emoji.puntos;
+            if (puntos < 0) puntos = 0;
+
+            if (emoji.esBueno) {
+                rachaSeguidas++;
+                if (rachaSeguidas === 3) {
+                    puntos += 100; // Bono de racha que pediste
+                    rachaSeguidas = 0;
+                }
+            } else {
+                // Al chocar con fuego o bomba, rompes racha
+                rachaSeguidas = 0;
+                // Efecto visual rápido de parpadeo en el canvas por el golpe
+                canvas.style.borderColor = '#ff3366';
+                setTimeout(() => canvas.style.borderColor = '#282c37', 150);
+            }
+
+            // Actualizar interfaz
+            document.getElementById('puntos').innerText = puntos.toLocaleString();
+            document.getElementById('racha').innerText = `${rachaSeguidas}/3`;
+
+            // Verificar victoria
+            if (puntos >= 15000) {
+                juegoActivo = false;
+                document.getElementById('overlay-ganar').style.display = 'flex';
+            }
+        }
+
+        // Manejo del contador de tiempo de 3 minutos
+        function bucleTiempo() {
+            if (!juegoActivo) return;
+            tiempoRestante--;
+
+            let mins = Math.floor(tiempoRestante / 60).toString().padStart(2, '0');
+            let segs = (tiempoRestante % 60).toString().padStart(2, '0');
+            document.getElementById('tiempo').innerText = `${mins}:${segs}`;
+
+            if (tiempoRestante <= 0) {
+                juegoActivo = false;
+                document.getElementById('overlay-perder').style.display = 'flex';
+            }
+        }
+
+        // Arrancar juego
+        window.onload = () => {
+            spawnEmoji();
+            loop();
+            setInterval(bucleTiempo, 1000);
+        };
+    </script>
+</body>
+</html>

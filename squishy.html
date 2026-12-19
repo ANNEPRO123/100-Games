@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Squishy Rojo</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0d1017;
+      color: #e6edf3;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      user-select: none;
+    }
+
+    canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      touch-action: none;
+      cursor: grab;
+    }
+
+    canvas:active {
+      cursor: grabbing;
+    }
+
+    .hud {
+      position: fixed;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(16, 20, 30, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 10px;
+      padding: 8px 16px;
+      font-size: 12px;
+      color: #b8c2cc;
+      pointer-events: none;
+    }
+
+    .hud strong {
+      color: #ff4d5a;
+    }
+  </style>
+</head>
+<body>
+  <div class="hud">
+    Arrastra la <strong>bolita roja</strong> para estirarla sin límite · Suelta para ver el rebote
+  </div>
+  <canvas id="canvas"></canvas>
+
+  <script>
+    const canvas = document.getElementById("canvas");
+    const ctx = canvas.getContext("2d");
+
+    let width = 0;
+    let height = 0;
+
+    // Punto base (centro) y punto estirado (punta)
+    const squishy = {
+      baseX: 0,
+      baseY: 0,
+      tipX: 0,
+      tipY: 0,
+      velX: 0,
+      velY: 0,
+      baseRadius: 56,
+      dragging: false,
+      grabOffsetX: 0,
+      grabOffsetY: 0
+    };
+
+    function resize() {
+      const dpr = window.devicePixelRatio || 1;
+      width = window.innerWidth;
+      height = window.innerHeight;
+      canvas.width = Math.floor(width * dpr);
+      canvas.height = Math.floor(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      if (!squishy.dragging) {
+        squishy.baseX = width * 0.5;
+        squishy.baseY = height * 0.5;
+        squishy.tipX = squishy.baseX;
+        squishy.tipY = squishy.baseY;
+      }
+    }
+
+    function getPointerPos(e) {
+      return { x: e.clientX, y: e.clientY };
+    }
+
+    function hitTestSquishy(x, y) {
+      const distTip = Math.hypot(x - squishy.tipX, y - squishy.tipY);
+      const distBase = Math.hypot(x - squishy.baseX, y - squishy.baseY);
+      return distTip <= squishy.baseRadius * 1.4 || distBase <= squishy.baseRadius * 1.25;
+    }
+
+    canvas.addEventListener("pointerdown", (e) => {
+      const pos = getPointerPos(e);
+      if (hitTestSquishy(pos.x, pos.y)) {
+        squishy.dragging = true;
+        squishy.velX = 0;
+        squishy.velY = 0;
+        squishy.grabOffsetX = squishy.tipX - pos.x;
+        squishy.grabOffsetY = squishy.tipY - pos.y;
+      }
+    });
+
+    canvas.addEventListener("pointermove", (e) => {
+      if (!squishy.dragging) return;
+      const pos = getPointerPos(e);
+      // Sin límite de distancia: puedes estirarlo tanto como muevas el puntero
+      squishy.tipX = pos.x + squishy.grabOffsetX;
+      squishy.tipY = pos.y + squishy.grabOffsetY;
+    });
+
+    function releaseDrag() {
+      if (!squishy.dragging) return;
+      squishy.dragging = false;
+      // Impulso inicial hacia el ancla al soltar
+      squishy.velX = (squishy.baseX - squishy.tipX) * 6;
+      squishy.velY = (squishy.baseY - squishy.tipY) * 6;
+    }
+
+    window.addEventListener("pointerup", releaseDrag);
+    window.addEventListener("pointercancel", releaseDrag);
+
+    function update(dt) {
+      if (!squishy.dragging) {
+        const dx = squishy.baseX - squishy.tipX;
+        const dy = squishy.baseY - squishy.tipY;
+
+        // Resorte amortiguado para volver a ser bolita
+        const stiffness = 175;
+        const damping = 11;
+
+        const ax = dx * stiffness - squishy.velX * damping;
+        const ay = dy * stiffness - squishy.velY * damping;
+
+        squishy.velX += ax * dt;
+        squishy.velY += ay * dt;
+
+        squishy.tipX += squishy.velX * dt;
+        squishy.tipY += squishy.velY * dt;
+
+        if (
+          Math.hypot(squishy.tipX - squishy.baseX, squishy.tipY - squishy.baseY) < 0.35 &&
+          Math.hypot(squishy.velX, squishy.velY) < 0.35
+        ) {
+          squishy.tipX = squishy.baseX;
+          squishy.tipY = squishy.baseY;
+          squishy.velX = 0;
+          squishy.velY = 0;
+        }
+      }
+    }
+
+    function drawSquishy() {
+      const dx = squishy.tipX - squishy.baseX;
+      const dy = squishy.tipY - squishy.baseY;
+      const stretchLen = Math.hypot(dx, dy);
+      const r0 = squishy.baseRadius;
+
+      ctx.save();
+
+      if (stretchLen < 1.5) {
+        // Bolita roja en reposo
+        const grad = ctx.createRadialGradient(
+          squishy.baseX - r0 * 0.3,
+          squishy.baseY - r0 * 0.3,
+          r0 * 0.1,
+          squishy.baseX,
+          squishy.baseY,
+          r0 * 1.1
+        );
+        grad.addColorStop(0, "#ff7b86");
+        grad.addColorStop(0.55, "#ff2e43");
+        grad.addColorStop(1, "#a80c1c");
+
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(squishy.baseX, squishy.baseY, r0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Brillo superior
+        ctx.fillStyle = "rgba(255, 255, 255, 0.32)";
+        ctx.beginPath();
+        ctx.ellipse(
+          squishy.baseX - r0 * 0.28,
+          squishy.baseY - r0 * 0.32,
+          r0 * 0.26,
+          r0 * 0.14,
+          -0.5,
+          0,
+          Math.PI * 2
+        );
+        ctx.fill();
+
+        ctx.restore();
+        return;
+      }
+
+      // Conservación de volumen aproximada al estirarse: se adelgaza al alargarse
+      const angle = Math.atan2(dy, dx);
+      const volumeFactor = Math.max(0.22, 1 / (1 + stretchLen / (r0 * 3.2)));
+      const neckRadius = r0 * volumeFactor;
+      const tipRadius = r0 * Math.max(0.42, 0.72 * volumeFactor + 0.25);
+
+      const nx = -Math.sin(angle);
+      const ny = Math.cos(angle);
+      const tx = Math.cos(angle);
+      const ty = Math.sin(angle);
+
+      const p0x = squishy.baseX;
+      const p0y = squishy.baseY;
+      const p1x = squishy.tipX;
+      const p1y = squishy.tipY;
+
+      const midX = (p0x + p1x) * 0.5;
+      const midY = (p0y + p1y) * 0.5;
+
+      // Puntos laterales del cuello estirado
+      const c1LeftX = midX - tx * stretchLen * 0.2 + nx * neckRadius;
+      const c1LeftY = midY - ty * stretchLen * 0.2 + ny * neckRadius;
+      const c2LeftX = midX + tx * stretchLen * 0.2 + nx * neckRadius;
+      const c2LeftY = midY + ty * stretchLen * 0.2 + ny * neckRadius;
+
+      const c1RightX = midX - tx * stretchLen * 0.2 - nx * neckRadius;
+      const c1RightY = midY - ty * stretchLen * 0.2 - ny * neckRadius;
+      const c2RightX = midX + tx * stretchLen * 0.2 - nx * neckRadius;
+      const c2RightY = midY + ty * stretchLen * 0.2 - ny * neckRadius;
+
+      const grad = ctx.createLinearGradient(p0x, p0y, p1x, p1y);
+      grad.addColorStop(0, "#d9162b");
+      grad.addColorStop(0.5, "#ff3b4f");
+      grad.addColorStop(1, "#ff7582");
+
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+
+      // Mitad base
+      ctx.arc(p0x, p0y, r0, angle + Math.PI * 0.5, angle - Math.PI * 0.5, false);
+
+      // Lado superior del estiramiento hacia la punta
+      ctx.bezierCurveTo(
+        c1LeftX, c1LeftY,
+        c2LeftX, c2LeftY,
+        p1x + nx * tipRadius, p1y + ny * tipRadius
+      );
+
+      // Punta redondeada
+      ctx.arc(p1x, p1y, tipRadius, angle + Math.PI * 0.5, angle - Math.PI * 0.5, true);
+
+      // Lado inferior volviendo a la base
+      ctx.bezierCurveTo(
+        c2RightX, c2RightY,
+        c1RightX, c1RightY,
+        p0x - nx * r0, p0y - ny * r0
+      );
+
+      ctx.closePath();
+      ctx.fill();
+
+      // Línea de brillo a lo largo del estiramiento
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.28)";
+      ctx.lineWidth = Math.max(2, neckRadius * 0.25);
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(p0x + nx * r0 * 0.25, p0y + ny * r0 * 0.25);
+      ctx.lineTo(p1x + nx * tipRadius * 0.25, p1y + ny * tipRadius * 0.25);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    function render() {
+      ctx.clearRect(0, 0, width, height);
+      drawSquishy();
+    }
+
+    let lastTime = performance.now();
+    function loop(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      update(dt);
+      render();
+      requestAnimationFrame(loop);
+    }
+
+    window.addEventListener("resize", resize);
+    resize();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>

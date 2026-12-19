@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ahorcado Retro</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: #0c1017;
+      color: #f3f4f6;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      padding: 16px;
+      gap: 12px;
+    }
+
+    .top-bar {
+      width: 500px;
+      max-width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      background: #151b26;
+      border: 1px solid #293448;
+      border-radius: 10px;
+      padding: 10px 14px;
+    }
+
+    select, button {
+      background: #212b3a;
+      color: #f3f4f6;
+      border: 1px solid #374760;
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    button.primary {
+      background: #38bdf8;
+      color: #082f49;
+      border-color: #38bdf8;
+    }
+
+    button.primary:hover {
+      background: #7dd3fc;
+    }
+
+    .hud {
+      width: 500px;
+      max-width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      background: #151b26;
+      border: 1px solid #293448;
+      border-radius: 10px;
+      padding: 10px 16px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .hud div strong {
+      color: #4ade80;
+      font-size: 16px;
+    }
+
+    .card {
+      width: 500px;
+      max-width: 100%;
+      background: #151b26;
+      border: 2px solid #293448;
+      border-radius: 14px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.58);
+    }
+
+    canvas {
+      background: #090d14;
+      border: 1px solid #233044;
+      border-radius: 10px;
+      max-width: 100%;
+    }
+
+    .word-display {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      min-height: 44px;
+    }
+
+    .letter-slot {
+      width: 32px;
+      height: 40px;
+      border-bottom: 3px solid #38bdf8;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+      font-weight: 900;
+      text-transform: uppercase;
+      color: #f8fafc;
+    }
+
+    .letter-slot.missed {
+      color: #fb7185;
+      border-bottom-color: #fb7185;
+    }
+
+    .status {
+      font-size: 14px;
+      font-weight: 700;
+      color: #e2e8f0;
+      text-align: center;
+      min-height: 20px;
+    }
+
+    .keyboard {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(9, 1fr);
+      gap: 6px;
+    }
+
+    .key-btn {
+      padding: 9px 0;
+      font-size: 13px;
+      text-transform: uppercase;
+    }
+
+    .key-btn.good {
+      background: #14532d;
+      border-color: #4ade80;
+      color: #dcfce7;
+    }
+
+    .key-btn.bad {
+      background: #3f121e;
+      border-color: #fb7185;
+      color: #fecdd3;
+      opacity: 0.65;
+    }
+  </style>
+</head>
+<body>
+  <div class="top-bar">
+    <select id="categorySelect" aria-label="Categoría">
+      <option value="all">Todas las categorías</option>
+      <option value="animales">Animales</option>
+      <option value="videojuegos">Videojuegos</option>
+      <option value="ciencia">Ciencia</option>
+      <option value="comida">Comida</option>
+    </select>
+    <button id="nextBtn" class="primary" type="button">Nueva palabra</button>
+  </div>
+
+  <div class="hud">
+    <div>Fallos: <strong id="mistakes">0 / 6</strong></div>
+    <div>Racha: <strong id="streak">0</strong></div>
+    <div>Mejor racha: <strong id="bestStreak">0</strong></div>
+  </div>
+
+  <div class="card">
+    <canvas id="gallows" width="240" height="170"></canvas>
+    <div id="wordDisplay" class="word-display"></div>
+    <div id="status" class="status">Elige una letra para adivinar la palabra.</div>
+    <div id="keyboard" class="keyboard"></div>
+  </div>
+
+  <script>
+    const WORDS = {
+      animales: ["DELFIN", "TORTUGA", "CANGURO", "HALCON", "PINGUINO", "LEOPARDO", "ERIZO", "CAMALEON"],
+      videojuegos: ["TETRIS", "ZELDA", "MARIO", "PORTAL", "CELESTE", "METROID", "SONIC", "KIRBY"],
+      ciencia: ["GRAVEDAD", "ELECTRON", "GALAXIA", "NEUTRON", "PRISMA", "ORBITA", "FOTON", "MOLECULA"],
+      comida: ["EMPANADA", "CHOCOLATE", "AREPA", "PIZZA", "MANGO", "LASANA", "CROISSANT", "GUAYABA"]
+    };
+
+    const ALPHABET = "ABCDEFGHIJKLMNÑOPQRSTUVWXYZ".split("");
+    const MAX_MISTAKES = 6;
+
+    const canvas = document.getElementById("gallows");
+    const ctx = canvas.getContext("2d");
+    const categorySelect = document.getElementById("categorySelect");
+    const nextBtn = document.getElementById("nextBtn");
+    const mistakesEl = document.getElementById("mistakes");
+    const streakEl = document.getElementById("streak");
+    const bestStreakEl = document.getElementById("bestStreak");
+    const wordDisplay = document.getElementById("wordDisplay");
+    const statusEl = document.getElementById("status");
+    const keyboardEl = document.getElementById("keyboard");
+
+    let secretWord = "";
+    let guessed = new Set();
+    let mistakes = 0;
+    let roundOver = false;
+    let streak = 0;
+    let bestStreak = Number(localStorage.getItem("ahorcado_best_streak") || 0);
+    let keyButtons = {};
+
+    bestStreakEl.textContent = String(bestStreak);
+
+    function pickWord() {
+      const cat = categorySelect.value;
+      let pool = [];
+      if (cat === "all") {
+        Object.values(WORDS).forEach((list) => pool.push(...list));
+      } else {
+        pool = WORDS[cat] || [];
+      }
+      return pool[Math.floor(Math.random() * pool.length)] || "JUEGO";
+    }
+
+    function updateHud() {
+      mistakesEl.textContent = `${mistakes} / ${MAX_MISTAKES}`;
+      streakEl.textContent = String(streak);
+      if (streak > bestStreak) {
+        bestStreak = streak;
+        bestStreakEl.textContent = String(bestStreak);
+        localStorage.setItem("ahorcado_best_streak", String(bestStreak));
+      }
+    }
+
+    function drawGallows() {
+      ctx.fillStyle = "#090d14";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      ctx.strokeStyle = "#64748b";
+      ctx.lineWidth = 4;
+      ctx.lineCap = "round";
+
+      // Base, poste y viga
+      ctx.beginPath();
+      ctx.moveTo(30, 152);
+      ctx.lineTo(120, 152);
+      ctx.moveTo(65, 152);
+      ctx.lineTo(65, 22);
+      ctx.lineTo(155, 22);
+      ctx.lineTo(155, 42);
+      ctx.stroke();
+
+      ctx.strokeStyle = "#f8fafc";
+      ctx.lineWidth = 3;
+
+      if (mistakes >= 1) {
+        // Cabeza
+        ctx.beginPath();
+        ctx.arc(155, 58, 16, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      if (mistakes >= 2) {
+        // Torso
+        ctx.beginPath();
+        ctx.moveTo(155, 74);
+        ctx.lineTo(155, 114);
+        ctx.stroke();
+      }
+      if (mistakes >= 3) {
+        // Brazo izquierdo
+        ctx.beginPath();
+        ctx.moveTo(155, 84);
+        ctx.lineTo(132, 102);
+        ctx.stroke();
+      }
+      if (mistakes >= 4) {
+        // Brazo derecho
+        ctx.beginPath();
+        ctx.moveTo(155, 84);
+        ctx.lineTo(178, 102);
+        ctx.stroke();
+      }
+      if (mistakes >= 5) {
+        // Pierna izquierda
+        ctx.beginPath();
+        ctx.moveTo(155, 114);
+        ctx.lineTo(136, 140);
+        ctx.stroke();
+      }
+      if (mistakes >= 6) {
+        // Pierna derecha
+        ctx.beginPath();
+        ctx.moveTo(155, 114);
+        ctx.lineTo(174, 140);
+        ctx.stroke();
+      }
+    }
+
+    function renderWord(revealMissed = false) {
+      wordDisplay.innerHTML = "";
+      for (const ch of secretWord) {
+        const slot = document.createElement("div");
+        slot.className = "letter-slot";
+        if (guessed.has(ch)) {
+          slot.textContent = ch;
+        } else if (revealMissed) {
+          slot.textContent = ch;
+          slot.classList.add("missed");
+        } else {
+          slot.textContent = "";
+        }
+        wordDisplay.appendChild(slot);
+      }
+    }
+
+    function renderKeyboard() {
+      for (const letter of ALPHABET) {
+        const btn = keyButtons[letter];
+        if (!btn) continue;
+        btn.className = "key-btn";
+        if (guessed.has(letter)) {
+          btn.disabled = true;
+          if (secretWord.includes(letter)) btn.classList.add("good");
+          else btn.classList.add("bad");
+        } else {
+          btn.disabled = roundOver;
+        }
+      }
+    }
+
+    function guessLetter(letter) {
+      if (roundOver || guessed.has(letter)) return;
+      guessed.add(letter);
+
+      if (secretWord.includes(letter)) {
+        const allFound = secretWord.split("").every((ch) => guessed.has(ch));
+        if (allFound) {
+          roundOver = true;
+          streak += 1;
+          updateHud();
+          statusEl.textContent = `¡Adivinaste "${secretWord}"! Pulsa Enter o Nueva palabra.`;
+        } else {
+          statusEl.textContent = `¡Bien! La letra ${letter} está en la palabra.`;
+        }
+      } else {
+        mistakes += 1;
+        drawGallows();
+        if (mistakes >= MAX_MISTAKES) {
+          roundOver = true;
+          streak = 0;
+          updateHud();
+          statusEl.textContent = `Sin intentos. La palabra era "${secretWord}".`;
+        } else {
+          updateHud();
+          statusEl.textContent = `La letra ${letter} no está (${MAX_MISTAKES - mistakes} fallos restantes).`;
+        }
+      }
+
+      renderWord(roundOver && mistakes >= MAX_MISTAKES);
+      renderKeyboard();
+    }
+
+    function startNewRound() {
+      secretWord = pickWord();
+      guessed = new Set();
+      mistakes = 0;
+      roundOver = false;
+      updateHud();
+      drawGallows();
+      renderWord(false);
+      renderKeyboard();
+      statusEl.textContent = "Elige una letra para adivinar la palabra.";
+    }
+
+    function buildKeyboard() {
+      keyboardEl.innerHTML = "";
+      keyButtons = {};
+      for (const letter of ALPHABET) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "key-btn";
+        btn.textContent = letter;
+        btn.addEventListener("click", () => guessLetter(letter));
+        keyboardEl.appendChild(btn);
+        keyButtons[letter] = btn;
+      }
+    }
+
+    nextBtn.addEventListener("click", startNewRound);
+    categorySelect.addEventListener("change", startNewRound);
+
+    document.addEventListener("keydown", (e) => {
+      const k = e.key.toUpperCase();
+      if (k === "ENTER" && roundOver) {
+        startNewRound();
+        return;
+      }
+      if (ALPHABET.includes(k)) {
+        guessLetter(k);
+      }
+    });
+
+    buildKeyboard();
+    startNewRound();
+  </script>
+</body>
+</html>

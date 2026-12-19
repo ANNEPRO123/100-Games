@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Connect 4</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --border: #334155;
+      --board: #1d4ed8;
+      --board-dark: #1e3a8a;
+      --slot-empty: #0f172a;
+      --p1: #ef4444;
+      --p1-light: #fca5a5;
+      --p2: #facc15;
+      --p2-light: #fef08a;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    body {
+      background: radial-gradient(circle at top, #1e293b 0%, var(--bg) 70%);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      gap: 14px;
+    }
+
+    header {
+      width: 100%;
+      max-width: 560px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    header h1 {
+      font-size: 1.4rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .mode-switch {
+      display: flex;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 3px;
+      gap: 3px;
+    }
+
+    .mode-btn {
+      background: transparent;
+      color: var(--muted);
+      border: none;
+      border-radius: 7px;
+      padding: 6px 11px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .mode-btn.active {
+      background: #334155;
+      color: var(--text);
+    }
+
+    .scoreboard {
+      width: 100%;
+      max-width: 560px;
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 10px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 14px;
+    }
+
+    .player-score {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.9rem;
+      font-weight: 700;
+    }
+
+    .player-score.right {
+      justify-content: flex-end;
+    }
+
+    .disc-dot {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      display: inline-block;
+      box-shadow: inset 0 -2px 4px rgba(0, 0, 0, 0.35);
+    }
+
+    .disc-dot.p1 {
+      background: var(--p1);
+    }
+
+    .disc-dot.p2 {
+      background: var(--p2);
+    }
+
+    .turn-status {
+      font-size: 0.88rem;
+      font-weight: 700;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px solid var(--border);
+      text-align: center;
+    }
+
+    .game-frame {
+      width: 100%;
+      max-width: 560px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.45);
+    }
+
+    .hover-row {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 8px;
+      height: 44px;
+      padding: 0 8px;
+    }
+
+    .hover-slot {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .preview-disc {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      opacity: 0;
+      transform: translateY(-4px);
+      transition: opacity 0.12s ease, transform 0.12s ease;
+    }
+
+    .preview-disc.visible {
+      opacity: 0.85;
+      transform: translateY(0);
+    }
+
+    .preview-disc.p1 {
+      background: var(--p1);
+    }
+
+    .preview-disc.p2 {
+      background: var(--p2);
+    }
+
+    .board-grid {
+      position: relative;
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      grid-template-rows: repeat(6, 1fr);
+      gap: 8px;
+      background: linear-gradient(180deg, var(--board) 0%, var(--board-dark) 100%);
+      padding: 10px;
+      border-radius: 14px;
+      border: 2px solid #3b82f6;
+      aspect-ratio: 7 / 6;
+    }
+
+    .cell {
+      background: var(--slot-empty);
+      border-radius: 50%;
+      position: relative;
+      cursor: pointer;
+      box-shadow: inset 0 4px 8px rgba(0, 0, 0, 0.65);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .cell.col-highlight {
+      box-shadow: inset 0 4px 8px rgba(0, 0, 0, 0.65), 0 0 0 2px rgba(255, 255, 255, 0.25);
+    }
+
+    .disc {
+      width: 86%;
+      height: 86%;
+      border-radius: 50%;
+      box-shadow: inset 0 -3px 6px rgba(0, 0, 0, 0.35), 0 2px 5px rgba(0, 0, 0, 0.4);
+      animation: dropIn 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .disc.p1 {
+      background: radial-gradient(circle at 32% 28%, var(--p1-light), var(--p1) 65%);
+    }
+
+    .disc.p2 {
+      background: radial-gradient(circle at 32% 28%, var(--p2-light), var(--p2) 65%);
+    }
+
+    .disc.winning {
+      outline: 3px solid #ffffff;
+      box-shadow: 0 0 14px rgba(255, 255, 255, 0.85);
+      animation: pulseWin 0.9s ease-in-out infinite alternate;
+    }
+
+    @keyframes dropIn {
+      0% {
+        transform: translateY(-220%);
+        opacity: 0.7;
+      }
+      100% {
+        transform: translateY(0);
+        opacity: 1;
+      }
+    }
+
+    @keyframes pulseWin {
+      from {
+        transform: scale(0.96);
+      }
+      to {
+        transform: scale(1.04);
+      }
+    }
+
+    .actions {
+      width: 100%;
+      max-width: 560px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    button.ctrl-btn {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 8px 14px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.14s ease, border-color 0.14s ease;
+    }
+
+    button.ctrl-btn:hover {
+      background: #334155;
+      border-color: #64748b;
+    }
+
+    .hint {
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>🔴🟡 Connect 4</h1>
+    <div class="mode-switch">
+      <button id="mode2pBtn" class="mode-btn active">2 Jugadores</button>
+      <button id="modeAiBtn" class="mode-btn">Vs IA</button>
+    </div>
+  </header>
+
+  <section class="scoreboard">
+    <div class="player-score">
+      <span class="disc-dot p1"></span>
+      <span>Jugador 1: <strong id="scoreP1">0</strong></span>
+    </div>
+    <div id="turnStatus" class="turn-status">Turno: Jugador 1</div>
+    <div class="player-score right">
+      <span id="p2Label">Jugador 2:</span>
+      <strong id="scoreP2">0</strong>
+      <span class="disc-dot p2"></span>
+    </div>
+  </section>
+
+  <main class="game-frame">
+    <div id="hoverRow" class="hover-row"></div>
+    <div id="boardGrid" class="board-grid"></div>
+  </main>
+
+  <div class="actions">
+    <span class="hint">Haz clic en una columna o pulsa teclas 1–7.</span>
+    <div style="display:flex;gap:8px;">
+      <button id="resetScoreBtn" class="ctrl-btn">Limpiar marcador</button>
+      <button id="restartBtn" class="ctrl-btn">Nueva ronda</button>
+    </div>
+  </div>
+
+  <script>
+    const ROWS = 6;
+    const COLS = 7;
+
+    const hoverRowEl = document.getElementById("hoverRow");
+    const boardGridEl = document.getElementById("boardGrid");
+    const turnStatusEl = document.getElementById("turnStatus");
+    const scoreP1El = document.getElementById("scoreP1");
+    const scoreP2El = document.getElementById("scoreP2");
+    const p2LabelEl = document.getElementById("p2Label");
+    const mode2pBtn = document.getElementById("mode2pBtn");
+    const modeAiBtn = document.getElementById("modeAiBtn");
+
+    let vsAi = false;
+    let board = [];
+    let currentPlayer = 1; // 1 = Rojo, 2 = Amarillo / IA
+    let gameOver = false;
+    let winningCells = new Set();
+    let hoverCol = 3;
+    let scores = { 1: 0, 2: 0 };
+
+    function createEmptyBoard() {
+      return Array.from({ length: ROWS }, () => Array(COLS).fill(0));
+    }
+
+    function buildUI() {
+      hoverRowEl.innerHTML = "";
+      boardGridEl.innerHTML = "";
+
+      for (let c = 0; c < COLS; c++) {
+        const hSlot = document.createElement("div");
+        hSlot.className = "hover-slot";
+        const prev = document.createElement("div");
+        prev.className = "preview-disc";
+        prev.dataset.col = c;
+        hSlot.appendChild(prev);
+        hoverRowEl.appendChild(hSlot);
+      }
+
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          const cell = document.createElement("div");
+          cell.className = "cell";
+          cell.dataset.row = r;
+          cell.dataset.col = c;
+          cell.addEventListener("mouseenter", () => setHoverColumn(c));
+          cell.addEventListener("click", () => handleColumnClick(c));
+          boardGridEl.appendChild(cell);
+        }
+      }
+    }
+
+    function setHoverColumn(col) {
+      hoverCol = col;
+      renderPreview();
+    }
+
+    function renderPreview() {
+      const previews = hoverRowEl.querySelectorAll(".preview-disc");
+      previews.forEach((el, idx) => {
+        const show = !gameOver && !(vsAi && currentPlayer === 2) && idx === hoverCol && getAvailableRow(board, idx) !== -1;
+        el.className = "preview-disc" + (show ? ` visible p${currentPlayer}` : "");
+      });
+
+      const cells = boardGridEl.querySelectorAll(".cell");
+      cells.forEach((cell) => {
+        const c = Number(cell.dataset.col);
+        cell.classList.toggle("col-highlight", !gameOver && c === hoverCol);
+      });
+    }
+
+    function getAvailableRow(grid, col) {
+      for (let r = ROWS - 1; r >= 0; r--) {
+        if (grid[r][col] === 0) return r;
+      }
+      return -1;
+    }
+
+    function checkWinFrom(grid, r, c, player) {
+      const dirs = [
+        [0, 1],  // Horizontal
+        [1, 0],  // Vertical
+        [1, 1],  // Diagonal \
+        [1, -1]  // Diagonal /
+      ];
+
+      for (const [dr, dc] of dirs) {
+        const line = [{ r, c }];
+
+        let nr = r + dr;
+        let nc = c + dc;
+        while (nr >= 0 && nr < ROWS && nc >= 0 && nc < COLS && grid[nr][nc] === player) {
+          line.push({ r: nr, c: nc });
+          nr += dr;
+          nc += dc;
+        }
+
+        nr = r - dr;
+        nc = c - dc;
+        while (nr >= 0 && nr < ROWS && nc >= 0 && nc < COLS && grid[nr][nc] === player) {
+          line.push({ r: nr, c: nc });
+          nr -= dr;
+          nc -= dc;
+        }
+
+        if (line.length >= 4) {
+          return line;
+        }
+      }
+      return null;
+    }
+
+    function isBoardFull(grid) {
+      return grid[0].every((val) => val !== 0);
+    }
+
+    function renderBoard() {
+      const cells = boardGridEl.querySelectorAll(".cell");
+      cells.forEach((cell) => {
+        const r = Number(cell.dataset.row);
+        const c = Number(cell.dataset.col);
+        const val = board[r][c];
+        cell.innerHTML = "";
+
+        if (val !== 0) {
+          const disc = document.createElement("div");
+          disc.className = `disc p${val}` + (winningCells.has(`${r},${c}`) ? " winning" : "");
+          cell.appendChild(disc);
+        }
+      });
+
+      scoreP1El.textContent = scores[1];
+      scoreP2El.textContent = scores[2];
+      renderPreview();
+    }
+
+    function updateTurnLabel(customText = null) {
+      if (customText) {
+        turnStatusEl.textContent = customText;
+        return;
+      }
+      if (currentPlayer === 1) {
+        turnStatusEl.textContent = "Turno: Jugador 1 (Rojo)";
+      } else {
+        turnStatusEl.textContent = vsAi ? "Turno: IA (Amarillo)..." : "Turno: Jugador 2 (Amarillo)";
+      }
+    }
+
+    function placeDisc(col) {
+      if (gameOver) return false;
+      const row = getAvailableRow(board, col);
+      if (row === -1) return false;
+
+      board[row][col] = currentPlayer;
+      const winLine = checkWinFrom(board, row, col, currentPlayer);
+
+      if (winLine) {
+        gameOver = true;
+        winLine.forEach((pt) => winningCells.add(`${pt.r},${pt.c}`));
+        scores[currentPlayer] += 1;
+        const winnerName = currentPlayer === 1 ? "Jugador 1 (Rojo)" : vsAi ? "IA (Amarillo)" : "Jugador 2 (Amarillo)";
+        updateTurnLabel(`🏆 ¡Gana ${winnerName}!`);
+        renderBoard();
+        return true;
+      }
+
+      if (isBoardFull(board)) {
+        gameOver = true;
+        updateTurnLabel("🤝 ¡Empate!");
+        renderBoard();
+        return true;
+      }
+
+      currentPlayer = currentPlayer === 1 ? 2 : 1;
+      updateTurnLabel();
+      renderBoard();
+      return true;
+    }
+
+    function chooseAiColumn() {
+      const validCols = [];
+      for (let c = 0; c < COLS; c++) {
+        if (getAvailableRow(board, c) !== -1) validCols.push(c);
+      }
+      if (validCols.length === 0) return -1;
+
+      // 1. Ganar si es posible
+      for (const c of validCols) {
+        const r = getAvailableRow(board, c);
+        board[r][c] = 2;
+        const wins = checkWinFrom(board, r, c, 2);
+        board[r][c] = 0;
+        if (wins) return c;
+      }
+
+      // 2. Bloquear victoria inmediata del jugador 1
+      for (const c of validCols) {
+        const r = getAvailableRow(board, c);
+        board[r][c] = 1;
+        const blocks = checkWinFrom(board, r, c, 1);
+        board[r][c] = 0;
+        if (blocks) return c;
+      }
+
+      // 3. Preferencia por el centro
+      const order = [3, 2, 4, 1, 5, 0, 6];
+      for (const c of order) {
+        if (validCols.includes(c)) return c;
+      }
+      return validCols[0];
+    }
+
+    function handleColumnClick(col) {
+      if (gameOver) return;
+      if (vsAi && currentPlayer === 2) return;
+
+      const moved = placeDisc(col);
+      if (moved && !gameOver && vsAi && currentPlayer === 2) {
+        setTimeout(() => {
+          const aiCol = chooseAiColumn();
+          if (aiCol !== -1) placeDisc(aiCol);
+        }, 380);
+      }
+    }
+
+    function startNewRound() {
+      board = createEmptyBoard();
+      currentPlayer = 1;
+      gameOver = false;
+      winningCells.clear();
+      updateTurnLabel();
+      renderBoard();
+    }
+
+    mode2pBtn.addEventListener("click", () => {
+      vsAi = false;
+      mode2pBtn.classList.add("active");
+      modeAiBtn.classList.remove("active");
+      p2LabelEl.textContent = "Jugador 2:";
+      startNewRound();
+    });
+
+    modeAiBtn.addEventListener("click", () => {
+      vsAi = true;
+      modeAiBtn.classList.add("active");
+      mode2pBtn.classList.remove("active");
+      p2LabelEl.textContent = "IA:";
+      startNewRound();
+    });
+
+    document.getElementById("restartBtn").addEventListener("click", startNewRound);
+
+    document.getElementById("resetScoreBtn").addEventListener("click", () => {
+      scores = { 1: 0, 2: 0 };
+      startNewRound();
+    });
+
+    window.addEventListener("keydown", (e) => {
+      const num = Number(e.key);
+      if (num >= 1 && num <= 7) {
+        const col = num - 1;
+        setHoverColumn(col);
+        handleColumnClick(col);
+      } else if (e.key.toLowerCase() === "r") {
+        startNewRound();
+      }
+    });
+
+    buildUI();
+    startNewRound();
+  </script>
+</body>
+</html>

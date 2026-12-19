@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Piano Tiles</title>
+  <style>
+    :root {
+      --bg: #070912;
+      --panel: #111629;
+      --border: #232d4f;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --gold: #facc15;
+      --danger: #f43f5e;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      user-select: none;
+    }
+
+    body {
+      background: radial-gradient(circle at top, #172140 0%, var(--bg) 72%);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 14px;
+      gap: 12px;
+    }
+
+    header {
+      width: 100%;
+      max-width: 620px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    header h1 {
+      font-size: 1.4rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .mode-switch {
+      display: flex;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 3px;
+      gap: 3px;
+    }
+
+    .mode-btn {
+      background: transparent;
+      color: var(--muted);
+      border: none;
+      border-radius: 7px;
+      padding: 6px 12px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .mode-btn.active {
+      background: #1d4ed8;
+      color: #ffffff;
+    }
+
+    .game-shell {
+      width: 100%;
+      max-width: 620px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 12px;
+      box-shadow: 0 22px 50px rgba(0, 0, 0, 0.55);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .hud {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 2px 6px;
+      font-size: 0.9rem;
+      font-weight: 800;
+    }
+
+    .hud strong {
+      color: var(--gold);
+    }
+
+    .canvas-wrap {
+      position: relative;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 2px solid #253159;
+      width: 100%;
+      max-width: 440px;
+      margin: 0 auto;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      background: #ffffff;
+      cursor: pointer;
+      touch-action: none;
+    }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(7, 9, 18, 0.78);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      text-align: center;
+      padding: 20px;
+    }
+
+    .overlay.hidden {
+      display: none;
+    }
+
+    .overlay h2 {
+      font-size: 1.65rem;
+      color: #e0f2fe;
+    }
+
+    .overlay p {
+      color: var(--muted);
+      font-size: 0.9rem;
+      max-width: 320px;
+    }
+
+    button.btn {
+      background: #0284c7;
+      color: #ffffff;
+      border: 1px solid var(--accent);
+      border-radius: 9px;
+      padding: 9px 18px;
+      font-size: 0.9rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    button.btn:hover {
+      background: #0ea5e9;
+    }
+
+    .key-hints {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      max-width: 440px;
+      width: 100%;
+      margin: 0 auto;
+      gap: 6px;
+    }
+
+    .key-cap {
+      background: #0b1020;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 5px 0;
+      text-align: center;
+      font-size: 0.78rem;
+      font-weight: 800;
+      color: var(--muted);
+    }
+
+    .key-cap.active {
+      background: #1e3a8a;
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>🎹 Piano Tiles</h1>
+    <div class="mode-switch">
+      <button id="classicBtn" class="mode-btn active">Clásico (60s)</button>
+      <button id="arcadeBtn" class="mode-btn">Arcade</button>
+    </div>
+  </header>
+
+  <main class="game-shell">
+    <div class="hud">
+      <span>Puntos: <strong id="scoreVal">0</strong></span>
+      <span id="timerWrap">Tiempo: <strong id="timerVal">60.0s</strong></span>
+      <span>Récord: <strong id="bestVal">0</strong></span>
+    </div>
+
+    <div class="canvas-wrap">
+      <canvas id="pianoCanvas" width="400" height="560"></canvas>
+      <div id="overlay" class="overlay">
+        <h2 id="overlayTitle">Piano Tiles</h2>
+        <p id="overlayDesc">Toca solo las fichas negras antes de que crucen el fondo. Usa clic, toque o teclas D · F · J · K.</p>
+        <button id="startBtn" class="btn">▶ Jugar</button>
+      </div>
+    </div>
+
+    <div class="key-hints">
+      <div class="key-cap" data-lane="0">D / 1</div>
+      <div class="key-cap" data-lane="1">F / 2</div>
+      <div class="key-cap" data-lane="2">J / 3</div>
+      <div class="key-cap" data-lane="3">K / 4</div>
+    </div>
+  </main>
+
+  <script>
+    const canvas = document.getElementById("pianoCanvas");
+    const ctx = canvas.getContext("2d");
+
+    const scoreValEl = document.getElementById("scoreVal");
+    const timerWrapEl = document.getElementById("timerWrap");
+    const timerValEl = document.getElementById("timerVal");
+    const bestValEl = document.getElementById("bestVal");
+    const classicBtn = document.getElementById("classicBtn");
+    const arcadeBtn = document.getElementById("arcadeBtn");
+    const overlayEl = document.getElementById("overlay");
+    const overlayTitleEl = document.getElementById("overlayTitle");
+    const overlayDescEl = document.getElementById("overlayDesc");
+    const startBtn = document.getElementById("startBtn");
+    const keyCaps = document.querySelectorAll(".key-cap");
+
+    const LANES = 4;
+    const LANE_W = canvas.width / LANES;
+    const TILE_H = 128;
+
+    // Frecuencias (Do mayor / pentatónica en octavas media-alta)
+    const NOTES = [
+      261.63, 293.66, 329.63, 392.00, 440.00,
+      523.25, 587.33, 659.25, 783.99, 880.00
+    ];
+
+    let audioCtx = null;
+    function playNote(stepIndex) {
+      try {
+        if (!audioCtx) {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (audioCtx.state === "suspended") {
+          audioCtx.resume();
+        }
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+
+        osc.type = "triangle";
+        const freq = NOTES[stepIndex % NOTES.length];
+        osc.frequency.setValueAtTime(freq, now);
+
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.22, now + 0.012);
+        gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.34);
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+
+        osc.start(now);
+        osc.stop(now + 0.36);
+      } catch (_) {}
+    }
+
+    let mode = "classic"; // "classic" | "arcade"
+    let bestScores = {
+      classic: Number(localStorage.getItem("piano_tiles_best_classic_v1") || "0"),
+      arcade: Number(localStorage.getItem("piano_tiles_best_arcade_v1") || "0")
+    };
+
+    let phase = "menu"; // "menu" | "playing" | "gameover"
+    let score = 0;
+    let timeLeft = 60;
+    let tiles = []; // { id, lane, y, h, hit, hitFlash }
+    let nextTileId = 1;
+    let fallSpeed = 250;
+    let laneFlash = [0, 0, 0, 0];
+    let errorFlash = null; // { lane, y, h }
+
+    function updateHud() {
+      scoreValEl.textContent = score;
+      if (score > (bestScores[mode] || 0)) {
+        bestScores[mode] = score;
+        localStorage.setItem(`piano_tiles_best_${mode}_v1`, String(score));
+      }
+      bestValEl.textContent = bestScores[mode] || 0;
+
+      if (mode === "classic") {
+        timerWrapEl.style.display = "inline";
+        timerValEl.textContent = `${Math.max(0, timeLeft).toFixed(1)}s`;
+      } else {
+        timerWrapEl.style.display = "inline";
+        timerValEl.textContent = `${Math.round(fallSpeed)} px/s`;
+      }
+    }
+
+    function setMode(newMode) {
+      mode = newMode;
+      classicBtn.classList.toggle("active", mode === "classic");
+      arcadeBtn.classList.toggle("active", mode === "arcade");
+      phase = "menu";
+      tiles = [];
+      errorFlash = null;
+      updateHud();
+      overlayTitleEl.textContent = mode === "classic" ? "Modo Clásico (60s)" : "Modo Arcade";
+      overlayDescEl.textContent =
+        mode === "classic"
+          ? "Suma la mayor cantidad de fichas en 60 segundos sin fallar."
+          : "La velocidad sube continuamente. ¡No dejes pasar ninguna ficha negra!";
+      startBtn.textContent = "▶ Jugar";
+      overlayEl.classList.remove("hidden");
+    }
+
+    function spawnTopTile(forcedLane = null) {
+      let highestY = Infinity;
+      for (const t of tiles) {
+        if (t.y < highestY) highestY = t.y;
+      }
+
+      const newY = highestY === Infinity ? -TILE_H : highestY - TILE_H;
+      let lane = forcedLane;
+      if (lane === null) {
+        const lastTile = tiles.length > 0 ? tiles[tiles.length - 1] : null;
+        do {
+          lane = Math.floor(Math.random() * LANES);
+        } while (lastTile && lane === lastTile.lane);
+      }
+
+      tiles.push({
+        id: nextTileId++,
+        lane,
+        y: newY,
+        h: TILE_H,
+        hit: false,
+        hitFlash: 0
+      });
+    }
+
+    function startGame() {
+      phase = "playing";
+      score = 0;
+      timeLeft = 60;
+      fallSpeed = mode === "classic" ? 260 : 240;
+      tiles = [];
+      errorFlash = null;
+      laneFlash = [0, 0, 0, 0];
+      overlayEl.classList.add("hidden");
+
+      // Prellena varias filas visibles
+      for (let i = 0; i < 6; i++) {
+        spawnTopTile();
+      }
+      updateHud();
+    }
+
+    function gameOver(reason, errLane = null, errY = null, errH = TILE_H) {
+      phase = "gameover";
+      if (errLane !== null) {
+        errorFlash = { lane: errLane, y: errY ?? 0, h: errH };
+      }
+      updateHud();
+      overlayTitleEl.textContent = "Fin de la partida";
+      overlayDescEl.textContent = `${reason} Puntuación: ${score}.`;
+      startBtn.textContent = "Jugar de nuevo";
+      overlayEl.classList.remove("hidden");
+    }
+
+    function handleLanePress(lane, pointerY = null) {
+      if (phase !== "playing") return;
+      laneFlash[lane] = 0.16;
+
+      // Busca la ficha no tocada más baja en ese carril (preferiblemente cerca del toque si se pasó pointerY)
+      const candidates = tiles.filter((t) => t.lane === lane && !t.hit);
+      if (candidates.length === 0) {
+        gameOver("¡Tocaste un espacio vacío!", lane, pointerY ? pointerY - TILE_H / 2 : canvas.height - TILE_H, TILE_H);
+        return;
+      }
+
+      // La ficha más baja del carril es la siguiente en ser tocada
+      candidates.sort((a, b) => b.y - a.y);
+      const target = candidates[0];
+
+      // Si hay otra ficha negra más baja en otro carril que ya está por encima y se intentó tocar un carril equivocado,
+      // verificamos si el clic cayó dentro del rectángulo de la ficha objetivo o cerca de la zona activa
+      const withinTile =
+        pointerY === null || (pointerY >= target.y - 16 && pointerY <= target.y + target.h + 16);
+
+      if (!withinTile && pointerY < target.y - 16) {
+        gameOver("¡Tocaste fuera de tiempo!", lane, pointerY - TILE_H / 2, TILE_H);
+        return;
+      }
+
+      target.hit = true;
+      target.hitFlash = 1;
+      score++;
+      playNote(score - 1);
+
+      if (mode === "arcade") {
+        fallSpeed = Math.min(720, 240 + score * 4.5);
+      }
+
+      updateHud();
+    }
+
+    function update(dt) {
+      for (let i = 0; i < LANES; i++) {
+        if (laneFlash[i] > 0) laneFlash[i] = Math.max(0, laneFlash[i] - dt);
+      }
+
+      for (const t of tiles) {
+        if (t.hitFlash > 0) {
+          t.hitFlash = Math.max(0, t.hitFlash - dt * 3.5);
+        }
+      }
+
+      if (phase !== "playing") return;
+
+      if (mode === "classic") {
+        timeLeft -= dt;
+        updateHud();
+        if (timeLeft <= 0) {
+          timeLeft = 0;
+          gameOver("¡Tiempo agotado!");
+          return;
+        }
+      } else {
+        updateHud();
+      }
+
+      for (const t of tiles) {
+        t.y += fallSpeed * dt;
+      }
+
+      // Comprueba si alguna ficha negra sin tocar cruzó el fondo del lienzo
+      for (const t of tiles) {
+        if (!t.hit && t.y > canvas.height) {
+          gameOver("¡Dejaste pasar una ficha negra!", t.lane, canvas.height - 40, 40);
+          return;
+        }
+      }
+
+      // Elimina fichas ya muy por debajo de la pantalla
+      tiles = tiles.filter((t) => t.y < canvas.height + 160);
+
+      // Asegura que siempre haya fichas arriba para mantener el flujo continuo
+      while (tiles.length < 7) {
+        spawnTopTile();
+      }
+    }
+
+    function render() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Fondo blanco estilo piano
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Destello al pulsar carril
+      for (let i = 0; i < LANES; i++) {
+        if (laneFlash[i] > 0) {
+          ctx.fillStyle = `rgba(56, 189, 248, ${laneFlash[i] * 1.4})`;
+          ctx.fillRect(i * LANE_W, 0, LANE_W, canvas.height);
+        }
+      }
+
+      // Líneas divisorias de carriles
+      ctx.strokeStyle = "#cbd5e1";
+      ctx.lineWidth = 2;
+      for (let i = 1; i < LANES; i++) {
+        const x = i * LANE_W;
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, canvas.height);
+        ctx.stroke();
+      }
+
+      // Fichas
+      for (const t of tiles) {
+        const x = t.lane * LANE_W + 3;
+        const w = LANE_W - 6;
+
+        if (!t.hit) {
+          ctx.fillStyle = "#0f172a";
+          ctx.beginPath();
+          ctx.roundRect(x, t.y, w, t.h, 8);
+          ctx.fill();
+
+          // Borde superior sutil
+          ctx.fillStyle = "rgba(255, 255, 255, 0.14)";
+          ctx.fillRect(x + 4, t.y + 4, w - 8, 5);
+        } else if (t.hitFlash > 0) {
+          ctx.save();
+          ctx.globalAlpha = t.hitFlash * 0.65;
+          ctx.fillStyle = "#94a3b8";
+          ctx.beginPath();
+          ctx.roundRect(x, t.y, w, t.h, 8);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      // Destello rojo de error si falló
+      if (errorFlash) {
+        ctx.fillStyle = "rgba(244, 63, 94, 0.55)";
+        ctx.fillRect(errorFlash.lane * LANE_W + 2, errorFlash.y, LANE_W - 4, errorFlash.h);
+      }
+    }
+
+    canvas.addEventListener("pointerdown", (e) => {
+      if (phase !== "playing") return;
+      const rect = canvas.getBoundingClientRect();
+      const px = ((e.clientX - rect.left) / rect.width) * canvas.width;
+      const py = ((e.clientY - rect.top) / rect.height) * canvas.height;
+      const lane = Math.min(LANES - 1, Math.max(0, Math.floor(px / LANE_W)));
+      handleLanePress(lane, py);
+    });
+
+    const KEY_TO_LANE = {
+      d: 0, "1": 0,
+      f: 1, "2": 1,
+      j: 2, "3": 2,
+      k: 3, "4": 3
+    };
+
+    window.addEventListener("keydown", (e) => {
+      const k = e.key.toLowerCase();
+      if (k in KEY_TO_LANE) {
+        e.preventDefault();
+        const lane = KEY_TO_LANE[k];
+        keyCaps.forEach((cap) => {
+          if (Number(cap.dataset.lane) === lane) cap.classList.add("active");
+        });
+        if (phase === "playing") {
+          handleLanePress(lane, null);
+        }
+      } else if (e.code === "Space" && phase !== "playing") {
+        e.preventDefault();
+        startGame();
+      }
+    });
+
+    window.addEventListener("keyup", (e) => {
+      const k = e.key.toLowerCase();
+      if (k in KEY_TO_LANE) {
+        const lane = KEY_TO_LANE[k];
+        keyCaps.forEach((cap) => {
+          if (Number(cap.dataset.lane) === lane) cap.classList.remove("active");
+        });
+      }
+    });
+
+    classicBtn.addEventListener("click", () => setMode("classic"));
+    arcadeBtn.addEventListener("click", () => setMode("arcade"));
+    startBtn.addEventListener("click", startGame);
+
+    updateHud();
+
+    let lastTime = performance.now();
+    function loop(now) {
+      const dt = Math.min(0.04, (now - lastTime) / 1000);
+      lastTime = now;
+      update(dt);
+      render();
+      requestAnimationFrame(loop);
+    }
+
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>

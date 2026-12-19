@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Frogger Retro</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: #0d1117;
+      color: #f3f4f6;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      padding: 16px;
+      gap: 12px;
+    }
+
+    .hud {
+      width: 520px;
+      max-width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      background: #161c26;
+      border: 1px solid #2b3546;
+      border-radius: 10px;
+      padding: 10px 16px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .hud div strong {
+      color: #4ade80;
+      font-size: 16px;
+    }
+
+    .board-wrapper {
+      position: relative;
+      width: 520px;
+      max-width: 100%;
+      aspect-ratio: 13 / 15;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 2px solid #2b3546;
+      background: #090c10;
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.55);
+    }
+
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(9, 12, 16, 0.84);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 20px;
+      gap: 12px;
+    }
+
+    .overlay.hidden {
+      display: none;
+    }
+
+    .overlay h1 {
+      font-size: 28px;
+      letter-spacing: 0.8px;
+    }
+
+    .overlay p {
+      font-size: 14px;
+      color: #cbd5e1;
+      max-width: 320px;
+      line-height: 1.45;
+    }
+
+    button {
+      background: #22c55e;
+      color: #052e16;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 20px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.08s ease, background 0.15s ease;
+    }
+
+    button:hover {
+      background: #4ade80;
+    }
+
+    button:active {
+      transform: scale(0.97);
+    }
+
+    .controls-hint {
+      font-size: 12.5px;
+      color: #9ca3af;
+      text-align: center;
+      line-height: 1.4;
+    }
+  </style>
+</head>
+<body>
+  <div class="hud">
+    <div>Puntos: <strong id="score">0</strong></div>
+    <div>Vidas: <strong id="lives">3</strong></div>
+    <div>Nivel: <strong id="level">1</strong></div>
+    <div>Récord: <strong id="best">0</strong></div>
+  </div>
+
+  <div class="board-wrapper">
+    <canvas id="game" width="520" height="600"></canvas>
+    <div id="overlay" class="overlay">
+      <h1 id="titleText">FROGGER</h1>
+      <p id="subtitleText">
+        Cruza la calle y el río usando los troncos hasta llegar a las 5 casillas verdes superiores.
+      </p>
+      <button id="startBtn" type="button">Jugar</button>
+    </div>
+  </div>
+
+  <p class="controls-hint">
+    Saltar: <strong>Flechas o WASD</strong> · Reiniciar: <strong>Enter</strong>
+  </p>
+
+  <script>
+    const COLS = 13;
+    const ROWS = 15;
+    const TILE = 40; // 13 * 40 = 520, 15 * 40 = 600
+
+    const canvas = document.getElementById("game");
+    const ctx = canvas.getContext("2d");
+    const scoreEl = document.getElementById("score");
+    const livesEl = document.getElementById("lives");
+    const levelEl = document.getElementById("level");
+    const bestEl = document.getElementById("best");
+    const overlay = document.getElementById("overlay");
+    const titleText = document.getElementById("titleText");
+    const subtitleText = document.getElementById("subtitleText");
+    const startBtn = document.getElementById("startBtn");
+
+    // Filas 0..14 de arriba hacia abajo:
+    // Fila 0: Franja superior / casas objetivo
+    // Filas 1..6: Río (troncos)
+    // Fila 7: Orilla segura intermedia
+    // Filas 8..13: Carretera (autos)
+    // Fila 14: Acera inicial segura
+    const GOAL_COLS = [1, 3, 6, 9, 11];
+
+    const LANE_CONFIGS = [
+      // Río (filas 1 a 6)
+      { row: 1, type: "log", speed: 75, count: 3, length: 3, color: "#92400e", gap: 4.5 },
+      { row: 2, type: "log", speed: -95, count: 3, length: 2, color: "#b45309", gap: 4.2 },
+      { row: 3, type: "log", speed: 110, count: 2, length: 4, color: "#78350f", gap: 6.5 },
+      { row: 4, type: "log", speed: -85, count: 3, length: 3, color: "#92400e", gap: 4.4 },
+      { row: 5, type: "log", speed: 125, count: 3, length: 2, color: "#b45309", gap: 4.1 },
+      { row: 6, type: "log", speed: -70, count: 2, length: 4, color: "#78350f", gap: 6.5 },
+
+      // Carretera (filas 8 a 13)
+      { row: 8, type: "car", speed: -105, count: 3, length: 1, color: "#f43f5e", gap: 4.3 },
+      { row: 9, type: "car", speed: 130, count: 2, length: 2, color: "#38bdf8", gap: 6.5 },
+      { row: 10, type: "car", speed: -155, count: 3, length: 1, color: "#facc15", gap: 4.3 },
+      { row: 11, type: "car", speed: 115, count: 2, length: 2, color: "#c084fc", gap: 6.5 },
+      { row: 12, type: "car", speed: -140, count: 3, length: 1, color: "#fb923c", gap: 4.3 },
+      { row: 13, type: "car", speed: 95, count: 2, length: 1, color: "#e879f9", gap: 6.5 }
+    ];
+
+    let lanes = [];
+    let goalsFilled = [];
+    let frog = { col: 6, row: 14, maxRowReached: 14 };
+    let score = 0;
+    let lives = 3;
+    let level = 1;
+    let bestScore = Number(localStorage.getItem("frogger_best_score") || 0);
+    let running = false;
+    let gameOver = false;
+    let lastTime = 0;
+
+    bestEl.textContent = bestScore;
+
+    function buildLanes(currentLevel) {
+      const speedMultiplier = 1 + (currentLevel - 1) * 0.14;
+      return LANE_CONFIGS.map((cfg) => {
+        const items = [];
+        for (let i = 0; i < cfg.count; i++) {
+          items.push({
+            x: i * cfg.gap * TILE,
+            width: cfg.length * TILE,
+            color: cfg.color
+          });
+        }
+        return {
+          row: cfg.row,
+          type: cfg.type,
+          speed: cfg.speed * speedMultiplier,
+          span: cfg.count * cfg.gap * TILE,
+          items
+        };
+      });
+    }
+
+    function resetFrogToStart() {
+      frog = {
+        col: Math.floor(COLS / 2),
+        row: ROWS - 1,
+        maxRowReached: ROWS - 1
+      };
+    }
+
+    function resetGoals() {
+      goalsFilled = GOAL_COLS.map(() => false);
+    }
+
+    function updateHud() {
+      scoreEl.textContent = score;
+      livesEl.textContent = lives;
+      levelEl.textContent = level;
+      if (score > bestScore) {
+        bestScore = score;
+        bestEl.textContent = bestScore;
+        localStorage.setItem("frogger_best_score", String(bestScore));
+      }
+    }
+
+    function startNewGame() {
+      score = 0;
+      lives = 3;
+      level = 1;
+      gameOver = false;
+      running = true;
+      lanes = buildLanes(level);
+      resetGoals();
+      resetFrogToStart();
+      updateHud();
+      overlay.classList.add("hidden");
+      lastTime = performance.now();
+    }
+
+    function loseLife() {
+      lives -= 1;
+      updateHud();
+      if (lives <= 0) {
+        finishGame();
+      } else {
+        resetFrogToStart();
+      }
+    }
+
+    function finishGame() {
+      gameOver = true;
+      running = false;
+      titleText.textContent = "GAME OVER";
+      subtitleText.textContent = `Puntuación final: ${score} · Nivel alcanzado: ${level} · Récord: ${bestScore}`;
+      startBtn.textContent = "Jugar de nuevo";
+      overlay.classList.remove("hidden");
+    }
+
+    function handleGoalReached(goalIndex) {
+      if (goalsFilled[goalIndex]) {
+        // Casilla ya ocupada: cuenta como fallo
+        loseLife();
+        return;
+      }
+
+      goalsFilled[goalIndex] = true;
+      score += 200;
+      updateHud();
+
+      if (goalsFilled.every(Boolean)) {
+        score += 500;
+        level += 1;
+        lanes = buildLanes(level);
+        resetGoals();
+        updateHud();
+      }
+
+      resetFrogToStart();
+    }
+
+    function moveFrog(dCol, dRow) {
+      if (!running || gameOver) return;
+
+      const nextCol = frog.col + dCol;
+      const nextRow = frog.row + dRow;
+
+      if (nextCol < 0 || nextCol >= COLS) return;
+      if (nextRow < 0 || nextRow >= ROWS) return;
+
+      frog.col = nextCol;
+      frog.row = nextRow;
+
+      if (frog.row < frog.maxRowReached) {
+        score += 10 * (frog.maxRowReached - frog.row);
+        frog.maxRowReached = frog.row;
+        updateHud();
+      }
+
+      if (frog.row === 0) {
+        const hitGoalIdx = GOAL_COLS.findIndex((gc) => gc === frog.col);
+        if (hitGoalIdx !== -1) {
+          handleGoalReached(hitGoalIdx);
+        } else {
+          // Chocar contra la pared superior fuera de una casilla
+          loseLife();
+        }
+      }
+    }
+
+    function updateLanes(dt) {
+      const frogLeft = frog.col * TILE + 6;
+      const frogRight = (frog.col + 1) * TILE - 6;
+      const frogCenterX = frog.col * TILE + TILE / 2;
+
+      for (const lane of lanes) {
+        for (const item of lane.items) {
+          item.x += lane.speed * dt;
+          if (lane.speed > 0 && item.x > canvas.width + TILE) {
+            item.x -= lane.span;
+          } else if (lane.speed < 0 && item.x + item.width < -TILE) {
+            item.x += lane.span;
+          }
+        }
+
+        if (lane.row !== frog.row) continue;
+
+        if (lane.type === "car") {
+          for (const item of lane.items) {
+            const itemLeft = item.x + 4;
+            const itemRight = item.x + item.width - 4;
+            if (frogRight > itemLeft && frogLeft < itemRight) {
+              loseLife();
+              return;
+            }
+          }
+        } else if (lane.type === "log") {
+          // Buscar tronco debajo de la rana
+          const supportingLog = lane.items.find(
+            (item) => frogCenterX >= item.x + 2 && frogCenterX <= item.x + item.width - 2
+          );
+
+          if (supportingLog) {
+            const newPixelX = frog.col * TILE + lane.speed * dt;
+            const newCol = Math.round(newPixelX / TILE);
+            if (newCol < 0 || newCol >= COLS) {
+              loseLife();
+              return;
+            }
+            frog.col = newCol;
+          } else {
+            // Cayó al agua
+            loseLife();
+            return;
+          }
+        }
+      }
+    }
+
+    function drawBackground() {
+      // Fila 0: Franja meta superior
+      ctx.fillStyle = "#14532d";
+      ctx.fillRect(0, 0, canvas.width, TILE);
+
+      // Filas 1..6: Río
+      ctx.fillStyle = "#0c4a6e";
+      ctx.fillRect(0, TILE, canvas.width, TILE * 6);
+
+      // Fila 7: Franja segura intermedia
+      ctx.fillStyle = "#334155";
+      ctx.fillRect(0, TILE * 7, canvas.width, TILE);
+
+      // Filas 8..13: Carretera
+      ctx.fillStyle = "#1e293b";
+      ctx.fillRect(0, TILE * 8, canvas.width, TILE * 6);
+
+      // Líneas divisorias de carriles en carretera
+      ctx.strokeStyle = "rgba(248, 250, 252, 0.16)";
+      ctx.setLineDash([12, 12]);
+      ctx.lineWidth = 2;
+      for (let r = 9; r <= 13; r++) {
+        ctx.beginPath();
+        ctx.moveTo(0, r * TILE);
+        ctx.lineTo(canvas.width, r * TILE);
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+
+      // Fila 14: Acera inicial
+      ctx.fillStyle = "#334155";
+      ctx.fillRect(0, TILE * 14, canvas.width, TILE);
+
+      // Casillas de meta en fila 0
+      GOAL_COLS.forEach((col, idx) => {
+        const x = col * TILE + 4;
+        const y = 4;
+        const size = TILE - 8;
+        ctx.fillStyle = goalsFilled[idx] ? "#22c55e" : "#052e16";
+        ctx.fillRect(x, y, size, size);
+        ctx.strokeStyle = "#86efac";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x, y, size, size);
+
+        if (goalsFilled[idx]) {
+          ctx.fillStyle = "#dcfce7";
+          ctx.beginPath();
+          ctx.arc(x + size / 2, y + size / 2, size * 0.28, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      });
+    }
+
+    function drawLanes() {
+      for (const lane of lanes) {
+        const y = lane.row * TILE;
+        for (const item of lane.items) {
+          if (lane.type === "log") {
+            ctx.fillStyle = item.color;
+            ctx.beginPath();
+            ctx.roundRect(item.x, y + 6, item.width, TILE - 12, 8);
+            ctx.fill();
+
+            // Detalle de madera
+            ctx.strokeStyle = "rgba(255, 237, 213, 0.22)";
+            ctx.lineWidth = 1.5;
+            ctx.strokeRect(item.x + 4, y + 10, item.width - 8, TILE - 20);
+          } else {
+            ctx.fillStyle = item.color;
+            ctx.beginPath();
+            ctx.roundRect(item.x + 2, y + 6, item.width - 4, TILE - 12, 6);
+            ctx.fill();
+
+            // Parabrisas / techo del auto
+            ctx.fillStyle = "rgba(15, 23, 42, 0.45)";
+            ctx.fillRect(item.x + 8, y + 10, item.width - 16, TILE - 20);
+          }
+        }
+      }
+    }
+
+    function drawFrog() {
+      const cx = frog.col * TILE + TILE / 2;
+      const cy = frog.row * TILE + TILE / 2;
+      const radius = TILE * 0.34;
+
+      ctx.fillStyle = "#4ade80";
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Ojos de la rana
+      ctx.fillStyle = "#052e16";
+      ctx.beginPath();
+      ctx.arc(cx - 5, cy - 4, 2.5, 0, Math.PI * 2);
+      ctx.arc(cx + 5, cy - 4, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      drawBackground();
+      drawLanes();
+      drawFrog();
+    }
+
+    function loop(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+
+      if (running && !gameOver) {
+        updateLanes(dt);
+      }
+
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    document.addEventListener("keydown", (e) => {
+      const key = e.key.toLowerCase();
+
+      if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(key)) {
+        e.preventDefault();
+      }
+
+      if (!running || gameOver) {
+        if (key === "enter" || key === " ") {
+          startNewGame();
+        }
+        return;
+      }
+
+      if (key === "arrowup" || key === "w") moveFrog(0, -1);
+      else if (key === "arrowdown" || key === "s") moveFrog(0, 1);
+      else if (key === "arrowleft" || key === "a") moveFrog(-1, 0);
+      else if (key === "arrowright" || key === "d") moveFrog(1, 0);
+    });
+
+    startBtn.addEventListener("click", startNewGame);
+
+    lanes = buildLanes(1);
+    resetGoals();
+    resetFrogToStart();
+    draw();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>

@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tamagotchi</title>
+  <style>
+    :root {
+      --bg: #14111f;
+      --shell: #251e38;
+      --border: #433666;
+      --screen-bg: #c7d9b7;
+      --screen-ink: #1b2817;
+      --text: #f8fafc;
+      --muted: #cbd5e1;
+      --accent: #a78bfa;
+      --ok: #22c55e;
+      --warn: #eab308;
+      --bad: #ef4444;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      user-select: none;
+    }
+
+    body {
+      background: radial-gradient(circle at top, #2c2147 0%, var(--bg) 75%);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      gap: 12px;
+    }
+
+    .device {
+      width: 100%;
+      max-width: 460px;
+      background: var(--shell);
+      border: 3px solid var(--border);
+      border-radius: 28px;
+      padding: 18px;
+      box-shadow: 0 24px 55px rgba(0, 0, 0, 0.55);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .top-bar h1 {
+      font-size: 1.25rem;
+      color: #ede9fe;
+    }
+
+    .stage-pill {
+      background: rgba(167, 139, 250, 0.2);
+      border: 1px solid var(--accent);
+      color: #ddd6fe;
+      border-radius: 999px;
+      padding: 4px 11px;
+      font-size: 0.78rem;
+      font-weight: 800;
+    }
+
+    .screen-frame {
+      background: #172213;
+      border: 4px solid #3c315c;
+      border-radius: 18px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .screen-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.8rem;
+      font-weight: 800;
+      color: var(--screen-bg);
+      padding: 0 4px;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      background: var(--screen-bg);
+      border-radius: 10px;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    .stat-box {
+      background: rgba(15, 12, 24, 0.65);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .stat-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    .bar-track {
+      height: 8px;
+      background: #0f0c18;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      width: 100%;
+      background: var(--ok);
+      transition: width 0.25s ease, background-color 0.25s ease;
+    }
+
+    .actions-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+
+    button.act-btn {
+      background: #352952;
+      color: var(--text);
+      border: 1px solid #59468a;
+      border-radius: 12px;
+      padding: 10px 6px;
+      font-size: 0.8rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+    }
+
+    button.act-btn:hover {
+      background: #443569;
+      border-color: var(--accent);
+    }
+
+    button.act-btn.active {
+      background: #5b21b6;
+      border-color: #c4b5fd;
+    }
+
+    .footer-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.75rem;
+      color: var(--muted);
+      padding: 0 4px;
+    }
+
+    button.reset-btn {
+      background: transparent;
+      color: #fca5a5;
+      border: 1px solid rgba(248, 113, 113, 0.35);
+      border-radius: 7px;
+      padding: 4px 10px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    button.reset-btn:hover {
+      background: rgba(239, 68, 68, 0.16);
+    }
+  </style>
+</head>
+<body>
+  <main class="device">
+    <div class="top-bar">
+      <h1>🐣 Tamagotchi</h1>
+      <span id="stagePill" class="stage-pill">Bebé</span>
+    </div>
+
+    <div class="screen-frame">
+      <div class="screen-header">
+        <span id="moodLabel">Ánimo: Feliz</span>
+        <span id="ageLabel">Edad: 0s</span>
+      </div>
+      <canvas id="tamaCanvas" width="380" height="220"></canvas>
+    </div>
+
+    <div class="stats-grid">
+      <div class="stat-box">
+        <div class="stat-label"><span>🍖 Hambre</span><span id="hungerTxt">80%</span></div>
+        <div class="bar-track"><div id="hungerBar" class="bar-fill"></div></div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label"><span>🎾 Felicidad</span><span id="happyTxt">80%</span></div>
+        <div class="bar-track"><div id="happyBar" class="bar-fill"></div></div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label"><span>⚡ Energía</span><span id="energyTxt">85%</span></div>
+        <div class="bar-track"><div id="energyBar" class="bar-fill"></div></div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label"><span>🧼 Higiene</span><span id="cleanTxt">90%</span></div>
+        <div class="bar-track"><div id="cleanBar" class="bar-fill"></div></div>
+      </div>
+    </div>
+
+    <div class="actions-grid">
+      <button id="feedBtn" class="act-btn"><span>🍖</span><span>Comer</span></button>
+      <button id="playBtn" class="act-btn"><span>🎾</span><span>Jugar</span></button>
+      <button id="sleepBtn" class="act-btn"><span>💤</span><span>Dormir</span></button>
+      <button id="cleanBtn" class="act-btn"><span>🧼</span><span>Limpiar</span></button>
+    </div>
+
+    <div class="footer-row">
+      <span id="msgText">¡Tu mascota te saluda!</span>
+      <button id="resetBtn" class="reset-btn">Reiniciar</button>
+    </div>
+  </main>
+
+  <script>
+    const canvas = document.getElementById("tamaCanvas");
+    const ctx = canvas.getContext("2d");
+
+    const stagePill = document.getElementById("stagePill");
+    const moodLabel = document.getElementById("moodLabel");
+    const ageLabel = document.getElementById("ageLabel");
+    const msgText = document.getElementById("msgText");
+
+    const hungerBar = document.getElementById("hungerBar");
+    const happyBar = document.getElementById("happyBar");
+    const energyBar = document.getElementById("energyBar");
+    const cleanBar = document.getElementById("cleanBar");
+
+    const hungerTxt = document.getElementById("hungerTxt");
+    const happyTxt = document.getElementById("happyTxt");
+    const energyTxt = document.getElementById("energyTxt");
+    const cleanTxt = document.getElementById("cleanTxt");
+
+    const feedBtn = document.getElementById("feedBtn");
+    const playBtn = document.getElementById("playBtn");
+    const sleepBtn = document.getElementById("sleepBtn");
+    const cleanBtn = document.getElementById("cleanBtn");
+    const resetBtn = document.getElementById("resetBtn");
+
+    const STORAGE_KEY = "tamagotchi_state_v1";
+
+    let pet = {
+      hunger: 80,
+      happiness: 80,
+      energy: 85,
+      cleanliness: 90,
+      ageSeconds: 0,
+      sleeping: false,
+      poopCount: 0,
+      actionAnim: null, // { type: "eat"|"play"|"clean", timer: number }
+      alive: true
+    };
+
+    function clampStat(v) {
+      return Math.max(0, Math.min(100, v));
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          hunger: pet.hunger,
+          happiness: pet.happiness,
+          energy: pet.energy,
+          cleanliness: pet.cleanliness,
+          ageSeconds: pet.ageSeconds,
+          sleeping: pet.sleeping,
+          poopCount: pet.poopCount,
+          alive: pet.alive
+        }));
+      } catch (_) {}
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        pet = { ...pet, ...parsed, actionAnim: null };
+      } catch (_) {}
+    }
+
+    function getStageName() {
+      if (pet.ageSeconds < 45) return "Bebé";
+      if (pet.ageSeconds < 120) return "Joven";
+      return "Adulto";
+    }
+
+    function getMoodName() {
+      if (!pet.alive) return "Agotado";
+      if (pet.sleeping) return "Durmiendo";
+      const avg = (pet.hunger + pet.happiness + pet.energy + pet.cleanliness) / 4;
+      if (pet.hunger < 25) return "Hambriento";
+      if (pet.energy < 20) return "Cansado";
+      if (avg >= 70) return "Feliz";
+      if (avg >= 40) return "Tranquilo";
+      return "Triste";
+    }
+
+    function styleBar(barEl, val) {
+      barEl.style.width = `${Math.round(val)}%`;
+      if (val >= 55) barEl.style.backgroundColor = "#22c55e";
+      else if (val >= 28) barEl.style.backgroundColor = "#eab308";
+      else barEl.style.backgroundColor = "#ef4444";
+    }
+
+    function updateUi() {
+      stagePill.textContent = getStageName();
+      moodLabel.textContent = `Ánimo: ${getMoodName()}`;
+      const mins = Math.floor(pet.ageSeconds / 60);
+      const secs = Math.floor(pet.ageSeconds % 60);
+      ageLabel.textContent = mins > 0 ? `Edad: ${mins}m ${secs}s` : `Edad: ${secs}s`;
+
+      hungerTxt.textContent = `${Math.round(pet.hunger)}%`;
+      happyTxt.textContent = `${Math.round(pet.happiness)}%`;
+      energyTxt.textContent = `${Math.round(pet.energy)}%`;
+      cleanTxt.textContent = `${Math.round(pet.cleanliness)}%`;
+
+      styleBar(hungerBar, pet.hunger);
+      styleBar(happyBar, pet.happiness);
+      styleBar(energyBar, pet.energy);
+      styleBar(cleanBar, pet.cleanliness);
+
+      sleepBtn.classList.toggle("active", pet.sleeping);
+      sleepBtn.children[1].textContent = pet.sleeping ? "Despertar" : "Dormir";
+    }
+
+    function feedPet() {
+      if (!pet.alive) return;
+      if (pet.sleeping) pet.sleeping = false;
+      pet.hunger = clampStat(pet.hunger + 24);
+      pet.happiness = clampStat(pet.happiness + 5);
+      pet.actionAnim = { type: "eat", timer: 1.0 };
+      msgText.textContent = "¡Ñam! Le encantó la comida.";
+      updateUi();
+      saveState();
+    }
+
+    function playWithPet() {
+      if (!pet.alive) return;
+      if (pet.energy < 12) {
+        msgText.textContent = "Está muy cansado para jugar. ¡Déjalo dormir!";
+        return;
+      }
+      if (pet.sleeping) pet.sleeping = false;
+      pet.happiness = clampStat(pet.happiness + 25);
+      pet.energy = clampStat(pet.energy - 14);
+      pet.hunger = clampStat(pet.hunger - 8);
+      pet.actionAnim = { type: "play", timer: 1.1 };
+      msgText.textContent = "¡Qué divertido! La felicidad sube.";
+      updateUi();
+      saveState();
+    }
+
+    function toggleSleep() {
+      if (!pet.alive) return;
+      pet.sleeping = !pet.sleeping;
+      msgText.textContent = pet.sleeping ? "Zzz... recuperando energía." : "¡Buenos días! Listo para jugar.";
+      updateUi();
+      saveState();
+    }
+
+    function cleanPet() {
+      if (!pet.alive) return;
+      pet.cleanliness = 100;
+      pet.poopCount = 0;
+      pet.happiness = clampStat(pet.happiness + 8);
+      pet.actionAnim = { type: "clean", timer: 0.9 };
+      msgText.textContent = "¡Todo limpio y brillante!";
+      updateUi();
+      saveState();
+    }
+
+    function resetPet() {
+      pet = {
+        hunger: 80,
+        happiness: 80,
+        energy: 85,
+        cleanliness: 90,
+        ageSeconds: 0,
+        sleeping: false,
+        poopCount: 0,
+        actionAnim: null,
+        alive: true
+      };
+      msgText.textContent = "¡Nueva mascota lista!";
+      updateUi();
+      saveState();
+    }
+
+    let saveAccumulator = 0;
+    function update(dt) {
+      if (pet.actionAnim) {
+        pet.actionAnim.timer -= dt;
+        if (pet.actionAnim.timer <= 0) pet.actionAnim = null;
+      }
+
+      if (!pet.alive) return;
+
+      pet.ageSeconds += dt;
+
+      if (pet.sleeping) {
+        pet.energy = clampStat(pet.energy + 7.5 * dt);
+        pet.hunger = clampStat(pet.hunger - 1.1 * dt);
+        pet.cleanliness = clampStat(pet.cleanliness - 0.6 * dt);
+      } else {
+        pet.hunger = clampStat(pet.hunger - 2.1 * dt);
+        pet.happiness = clampStat(pet.happiness - 1.7 * dt);
+        pet.energy = clampStat(pet.energy - 1.4 * dt);
+        pet.cleanliness = clampStat(pet.cleanliness - 1.1 * dt);
+      }
+
+      if (pet.cleanliness < 45 && pet.poopCount < 2) {
+        pet.poopCount = pet.cleanliness < 22 ? 2 : 1;
+      }
+
+      saveAccumulator += dt;
+      if (saveAccumulator >= 3) {
+        saveAccumulator = 0;
+        saveState();
+      }
+
+      updateUi();
+    }
+
+    function drawPet(t) {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Suelo retro suave
+      ctx.fillStyle = "#b5c9a4";
+      ctx.fillRect(0, 166, canvas.width, 54);
+      ctx.strokeStyle = "#556b46";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, 166);
+      ctx.lineTo(canvas.width, 166);
+      ctx.stroke();
+
+      // Suciedad / residuos si higiene baja
+      for (let i = 0; i < pet.poopCount; i++) {
+        const px = 65 + i * 245;
+        const py = 162;
+        ctx.fillStyle = "#4d3824";
+        ctx.beginPath();
+        ctx.ellipse(px, py - 5, 14, 9, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.ellipse(px, py - 12, 9, 6, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      const stage = getStageName();
+      const baseRadius = stage === "Bebé" ? 36 : stage === "Joven" ? 44 : 50;
+      const bounce = pet.sleeping ? Math.sin(t * 2.2) * 2 : Math.abs(Math.sin(t * 4.2)) * 8;
+      const cx = canvas.width / 2;
+      const cy = 128 - bounce;
+
+      // Cuerpo de la mascota
+      ctx.save();
+      ctx.translate(cx, cy);
+
+      // Orejas pequeñas
+      ctx.fillStyle = "#1b2817";
+      ctx.beginPath();
+      ctx.ellipse(-baseRadius * 0.62, -baseRadius * 0.85, 8, 15, -0.25, 0, Math.PI * 2);
+      ctx.ellipse(baseRadius * 0.62, -baseRadius * 0.85, 8, 15, 0.25, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Silueta principal
+      ctx.fillStyle = "#24361e";
+      ctx.beginPath();
+      ctx.ellipse(0, 0, baseRadius * 1.08, baseRadius * 0.96, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Barriga clara
+      ctx.fillStyle = "#dce8d2";
+      ctx.beginPath();
+      ctx.ellipse(0, baseRadius * 0.22, baseRadius * 0.65, baseRadius * 0.52, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Ojos
+      ctx.fillStyle = "#c7d9b7";
+      if (pet.sleeping) {
+        ctx.strokeStyle = "#c7d9b7";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(-18, -6);
+        ctx.lineTo(-8, -6);
+        ctx.moveTo(8, -6);
+        ctx.lineTo(18, -6);
+        ctx.stroke();
+      } else {
+        ctx.beginPath();
+        ctx.arc(-13, -8, 5, 0, Math.PI * 2);
+        ctx.arc(13, -8, 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Boca según estado o acción
+      ctx.strokeStyle = "#c7d9b7";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      if (pet.actionAnim && pet.actionAnim.type === "eat") {
+        ctx.arc(0, 6, 7, 0, Math.PI * 2);
+      } else if (pet.happiness >= 45 && pet.hunger >= 30) {
+        ctx.arc(0, 2, 10, 0.15 * Math.PI, 0.85 * Math.PI);
+      } else {
+        ctx.arc(0, 12, 9, 1.15 * Math.PI, 1.85 * Math.PI);
+      }
+      ctx.stroke();
+
+      ctx.restore();
+
+      // Indicador visual de dormir o acción
+      ctx.fillStyle = "#1b2817";
+      ctx.font = "800 18px system-ui, sans-serif";
+      if (pet.sleeping) {
+        const zShift = Math.sin(t * 3) * 4;
+        ctx.fillText("Zzz", cx + 56, 56 + zShift);
+      } else if (pet.actionAnim && pet.actionAnim.type === "eat") {
+        ctx.fillText("🍖", cx + 52, 64);
+      } else if (pet.actionAnim && pet.actionAnim.type === "play") {
+        ctx.fillText("★", cx + 52, 64);
+      } else if (pet.actionAnim && pet.actionAnim.type === "clean") {
+        ctx.fillText("✦", cx + 52, 64);
+      }
+    }
+
+    feedBtn.addEventListener("click", feedPet);
+    playBtn.addEventListener("click", playWithPet);
+    sleepBtn.addEventListener("click", toggleSleep);
+    cleanBtn.addEventListener("click", cleanPet);
+    resetBtn.addEventListener("click", resetPet);
+
+    loadState();
+    updateUi();
+
+    let lastTime = performance.now();
+    function loop(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      update(dt);
+      drawPet(now / 1000);
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>

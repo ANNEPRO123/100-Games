@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Probador de FPS</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0b0e14;
+      color: #f0f6fc;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      user-select: none;
+    }
+
+    canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      cursor: crosshair;
+    }
+
+    .top-bar {
+      position: fixed;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 20, 30, 0.88);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 12px;
+      padding: 10px 18px;
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      font-size: 14px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+      z-index: 10;
+    }
+
+    .stat strong {
+      font-size: 16px;
+      color: #58a6ff;
+    }
+
+    .stat.fps strong {
+      color: #3fb950;
+    }
+
+    .actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    button {
+      background: rgba(255, 255, 255, 0.08);
+      color: #f0f6fc;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 12px;
+      font-family: inherit;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: rgba(88, 166, 255, 0.22);
+      border-color: #58a6ff;
+    }
+
+    .hint {
+      position: fixed;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 12px;
+      color: #8b949e;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="top-bar">
+    <div class="stat fps">FPS: <strong id="fps">0</strong></div>
+    <div class="stat">Bolitas: <strong id="count">0</strong></div>
+    <div class="actions">
+      <button id="btnAdd100">+100</button>
+      <button id="btnClear">Limpiar</button>
+    </div>
+  </div>
+
+  <canvas id="canvas"></canvas>
+
+  <div class="hint">Haz clic en cualquier parte para agregar bolitas</div>
+
+  <script>
+    const canvas = document.getElementById("canvas");
+    const ctx = canvas.getContext("2d");
+
+    const fpsEl = document.getElementById("fps");
+    const countEl = document.getElementById("count");
+    const btnAdd100 = document.getElementById("btnAdd100");
+    const btnClear = document.getElementById("btnClear");
+
+    let width = 0;
+    let height = 0;
+    const balls = [];
+
+    function resize() {
+      const dpr = window.devicePixelRatio || 1;
+      width = window.innerWidth;
+      height = window.innerHeight;
+      canvas.width = Math.floor(width * dpr);
+      canvas.height = Math.floor(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function createBall(x, y) {
+      const radius = 6 + Math.random() * 8;
+      const angle = Math.random() * Math.PI * 2;
+      const speed = 180 + Math.random() * 340;
+      const hue = Math.floor(Math.random() * 360);
+
+      const safeX = Math.max(radius, Math.min(width - radius, x));
+      const safeY = Math.max(radius, Math.min(height - radius, y));
+
+      balls.push({
+        x: safeX,
+        y: safeY,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        radius,
+        color: `hsl(${hue}, 80%, 60%)`
+      });
+
+      countEl.textContent = String(balls.length);
+    }
+
+    canvas.addEventListener("pointerdown", (e) => {
+      createBall(e.clientX, e.clientY);
+    });
+
+    btnAdd100.addEventListener("click", (e) => {
+      e.stopPropagation();
+      for (let i = 0; i < 100; i++) {
+        createBall(Math.random() * width, Math.random() * height);
+      }
+    });
+
+    btnClear.addEventListener("click", (e) => {
+      e.stopPropagation();
+      balls.length = 0;
+      countEl.textContent = "0";
+    });
+
+    function update(dt) {
+      for (let i = 0; i < balls.length; i++) {
+        const b = balls[i];
+        b.x += b.vx * dt;
+        b.y += b.vy * dt;
+
+        // Pared izquierda / derecha
+        if (b.x - b.radius < 0) {
+          b.x = b.radius;
+          b.vx = Math.abs(b.vx);
+        } else if (b.x + b.radius > width) {
+          b.x = width - b.radius;
+          b.vx = -Math.abs(b.vx);
+        }
+
+        // Techo / piso
+        if (b.y - b.radius < 0) {
+          b.y = b.radius;
+          b.vy = Math.abs(b.vy);
+        } else if (b.y + b.radius > height) {
+          b.y = height - b.radius;
+          b.vy = -Math.abs(b.vy);
+        }
+      }
+    }
+
+    function render() {
+      ctx.clearRect(0, 0, width, height);
+
+      for (let i = 0; i < balls.length; i++) {
+        const b = balls[i];
+        ctx.fillStyle = b.color;
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    let lastTime = performance.now();
+    let fpsAccum = 0;
+    let fpsFrames = 0;
+
+    function loop(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+
+      fpsAccum += dt;
+      fpsFrames++;
+      if (fpsAccum >= 0.25) {
+        const currentFps = Math.round(fpsFrames / fpsAccum);
+        fpsEl.textContent = String(currentFps);
+        fpsAccum = 0;
+        fpsFrames = 0;
+      }
+
+      update(dt);
+      render();
+      requestAnimationFrame(loop);
+    }
+
+    window.addEventListener("resize", resize);
+    resize();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>

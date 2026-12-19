@@ -1,0 +1,987 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pastel Maze 3D 🌸🚪</title>
+  <style>
+    :root {
+      --bg-top: #fff6fa;
+      --bg-bottom: #eefaf6;
+      --card: rgba(255, 255, 255, 0.9);
+      --border: #eddcf7;
+      --ink: #473952;
+      --soft: #887796;
+      --pink: #ffc8dd;
+      --pink-hot: #ff70a6;
+      --mint: #b8f2e6;
+      --green-goal: #2ec4b6;
+      --red-enemy: #ff4d6d;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 12% 14%, #ffe5ec 0%, transparent 34%),
+        radial-gradient(circle at 88% 18%, #dffaf2 0%, transparent 36%),
+        linear-gradient(180deg, var(--bg-top), var(--bg-bottom));
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 14px;
+      gap: 12px;
+    }
+
+    .hud {
+      width: 100%;
+      max-width: 960px;
+      background: var(--card);
+      border: 3px solid var(--border);
+      border-radius: 24px;
+      padding: 10px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      box-shadow: 0 10px 24px rgba(145, 112, 168, 0.14);
+    }
+
+    .title {
+      font-weight: 900;
+      font-size: 1.12rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .diff-group {
+      display: flex;
+      background: #f7effc;
+      padding: 4px;
+      border-radius: 16px;
+      border: 2px solid var(--border);
+      gap: 4px;
+    }
+
+    .diff-btn {
+      border: none;
+      background: transparent;
+      color: var(--soft);
+      font-family: inherit;
+      font-weight: 800;
+      font-size: 0.84rem;
+      padding: 6px 12px;
+      border-radius: 12px;
+      cursor: pointer;
+    }
+
+    .diff-btn.active {
+      background: linear-gradient(135deg, #ffafd2, #ff8fab);
+      color: #fff;
+      box-shadow: 0 3px 10px rgba(255, 143, 171, 0.35);
+    }
+
+    .btn-new {
+      border: none;
+      border-radius: 14px;
+      padding: 8px 14px;
+      font-family: inherit;
+      font-weight: 800;
+      font-size: 0.84rem;
+      background: linear-gradient(135deg, #b8f2e6, #74c69d);
+      color: #1f4d3a;
+      cursor: pointer;
+    }
+
+    .viewport-wrap {
+      position: relative;
+      width: 100%;
+      max-width: 960px;
+      height: 560px;
+      max-height: 74vh;
+      border-radius: 28px;
+      overflow: hidden;
+      border: 3px solid var(--border);
+      box-shadow: 0 14px 34px rgba(145, 112, 168, 0.18);
+      background: #fff8fc;
+    }
+
+    #game3d {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: crosshair;
+    }
+
+    .minimap-box {
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      background: rgba(255, 255, 255, 0.88);
+      backdrop-filter: blur(6px);
+      border: 3px solid var(--border);
+      border-radius: 20px;
+      padding: 8px;
+      box-shadow: 0 8px 20px rgba(71, 57, 82, 0.15);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      z-index: 5;
+    }
+
+    .minimap-label {
+      font-size: 0.7rem;
+      font-weight: 900;
+      color: var(--soft);
+      letter-spacing: 0.4px;
+    }
+
+    #minimapCanvas {
+      display: block;
+      border-radius: 12px;
+      background: #fffdfd;
+    }
+
+    .crosshair {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: rgba(255, 112, 166, 0.65);
+      border: 2px solid #fff;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      z-index: 4;
+    }
+
+    .bottom-bar {
+      width: 100%;
+      max-width: 960px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 0.84rem;
+      font-weight: 800;
+      color: var(--soft);
+      padding: 0 6px;
+    }
+
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(71, 57, 82, 0.36);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 30;
+      padding: 16px;
+    }
+
+    .overlay.show {
+      display: flex;
+    }
+
+    .modal {
+      background: #fff;
+      border: 3px solid var(--pink);
+      border-radius: 28px;
+      padding: 26px;
+      max-width: 380px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 18px 40px rgba(71, 57, 82, 0.22);
+    }
+
+    .modal h2 {
+      margin: 8px 0 6px;
+      font-size: 1.45rem;
+    }
+
+    .modal p {
+      margin: 0 0 18px;
+      color: var(--soft);
+      font-weight: 700;
+      font-size: 0.92rem;
+    }
+
+    .modal-btn {
+      width: 100%;
+      border: none;
+      border-radius: 16px;
+      padding: 12px;
+      font-family: inherit;
+      font-weight: 900;
+      font-size: 0.98rem;
+      background: linear-gradient(135deg, #ffafd2, #ff8fab);
+      color: #fff;
+      cursor: pointer;
+    }
+  </style>
+  <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
+</head>
+<body>
+  <header class="hud">
+    <div class="title">
+      <span>🌷</span>
+      <span>Pastel Maze 3D</span>
+    </div>
+
+    <div class="controls">
+      <div class="diff-group" id="diffGroup">
+        <button class="diff-btn" data-diff="easy">Fácil</button>
+        <button class="diff-btn active" data-diff="normal">Normal</button>
+        <button class="diff-btn" data-diff="hard">Difícil</button>
+      </div>
+      <button class="btn-new" id="newMazeBtn">Nuevo laberinto</button>
+    </div>
+  </header>
+
+  <div class="viewport-wrap" id="viewportWrap">
+    <canvas id="game3d"></canvas>
+    <div class="crosshair"></div>
+
+    <div class="minimap-box">
+      <div class="minimap-label">MAPA</div>
+      <canvas id="minimapCanvas" width="148" height="148"></canvas>
+    </div>
+  </div>
+
+  <div class="bottom-bar">
+    <div>
+      Nivel: <strong id="levelHud">1</strong> ·
+      Tamaño: <strong id="sizeHud">13×13</strong> ·
+      <strong id="statusHud">Salida en 2.0s</strong>
+    </div>
+    <div>WASD / Flechas para moverte · Clic para mirar con el ratón (o arrastra)</div>
+  </div>
+
+  <div class="overlay" id="overlay">
+    <div class="modal">
+      <div id="modalIcon" style="font-size: 3rem;">🚪</div>
+      <h2 id="modalTitle">¡Cruzaste la puerta verde!</h2>
+      <p id="modalDesc">Pasaste al siguiente laberinto 3D.</p>
+      <button class="modal-btn" id="modalBtn">Siguiente nivel</button>
+    </div>
+  </div>
+
+  <script>
+    const DIFFICULTIES = {
+      easy:   { minCols: 9,  maxCols: 11, minRows: 9,  maxRows: 11, enemySpeed: 2.3, chaseDelay: 2.0 },
+      normal: { minCols: 13, maxCols: 15, minRows: 13, maxRows: 15, enemySpeed: 2.85, chaseDelay: 2.0 },
+      hard:   { minCols: 17, maxCols: 21, minRows: 17, maxRows: 21, enemySpeed: 3.4, chaseDelay: 2.0 }
+    };
+
+    const CELL_SIZE = 3.0;
+    const WALL_HEIGHT = 2.6;
+
+    const el = {
+      diffGroup: document.getElementById("diffGroup"),
+      newMazeBtn: document.getElementById("newMazeBtn"),
+      viewportWrap: document.getElementById("viewportWrap"),
+      game3d: document.getElementById("game3d"),
+      minimapCanvas: document.getElementById("minimapCanvas"),
+      levelHud: document.getElementById("levelHud"),
+      sizeHud: document.getElementById("sizeHud"),
+      statusHud: document.getElementById("statusHud"),
+      overlay: document.getElementById("overlay"),
+      modalIcon: document.getElementById("modalIcon"),
+      modalTitle: document.getElementById("modalTitle"),
+      modalDesc: document.getElementById("modalDesc"),
+      modalBtn: document.getElementById("modalBtn")
+    };
+
+    const miniCtx = el.minimapCanvas.getContext("2d");
+
+    // Three.js setup
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xfff5fa);
+    scene.fog = new THREE.FogExp2(0xfff5fa, 0.032);
+
+    const camera = new THREE.PerspectiveCamera(72, 16 / 9, 0.1, 80);
+    const renderer = new THREE.WebGLRenderer({ canvas: el.game3d, antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+
+    const hemiLight = new THREE.HemisphereLight(0xffffff, 0xf5d6e6, 1.15);
+    scene.add(hemiLight);
+
+    const dirLight = new THREE.DirectionalLight(0xfff8e7, 0.9);
+    dirLight.position.set(12, 20, 10);
+    scene.add(dirLight);
+
+    const mazeGroup = new THREE.Group();
+    scene.add(mazeGroup);
+
+    // Bola roja enfadada en 3D
+    function createAngryRedBall() {
+      const group = new THREE.Group();
+
+      const bodyGeo = new THREE.SphereGeometry(0.72, 28, 28);
+      const bodyMat = new THREE.MeshStandardMaterial({
+        color: 0xff4d6d,
+        roughness: 0.35,
+        metalness: 0.05
+      });
+      const body = new THREE.Mesh(bodyGeo, bodyMat);
+      body.position.y = 0.85;
+      group.add(body);
+
+      const faceCanvas = document.createElement("canvas");
+      faceCanvas.width = 256;
+      faceCanvas.height = 256;
+      const fctx = faceCanvas.getContext("2d");
+
+      fctx.fillStyle = "#ff4d6d";
+      fctx.fillRect(0, 0, 256, 256);
+
+      // Ojos blancos enfadados
+      fctx.fillStyle = "#ffffff";
+      fctx.beginPath();
+      fctx.ellipse(86, 112, 24, 28, 0, 0, Math.PI * 2);
+      fctx.ellipse(170, 112, 24, 28, 0, 0, Math.PI * 2);
+      fctx.fill();
+
+      // Pupilas
+      fctx.fillStyle = "#2b192e";
+      fctx.beginPath();
+      fctx.arc(90, 116, 10, 0, Math.PI * 2);
+      fctx.arc(166, 116, 10, 0, Math.PI * 2);
+      fctx.fill();
+
+      // Cejas fruncidas gruesas
+      fctx.strokeStyle = "#2b192e";
+      fctx.lineWidth = 12;
+      fctx.lineCap = "round";
+      fctx.beginPath();
+      fctx.moveTo(54, 78);
+      fctx.lineTo(114, 98);
+      fctx.moveTo(202, 78);
+      fctx.lineTo(142, 98);
+      fctx.stroke();
+
+      // Boca molesta con dientecitos
+      fctx.strokeStyle = "#2b192e";
+      fctx.lineWidth = 8;
+      fctx.beginPath();
+      fctx.arc(128, 178, 30, Math.PI * 1.15, Math.PI * 1.85);
+      fctx.stroke();
+
+      fctx.fillStyle = "#ffffff";
+      fctx.fillRect(114, 152, 11, 10);
+      fctx.fillRect(131, 152, 11, 10);
+
+      const faceTex = new THREE.CanvasTexture(faceCanvas);
+      const faceGeo = new THREE.SphereGeometry(0.735, 28, 28, -0.75, 1.5, 0.55, 1.85);
+      const faceMat = new THREE.MeshBasicMaterial({ map: faceTex });
+      const faceMesh = new THREE.Mesh(faceGeo, faceMat);
+      faceMesh.position.y = 0.85;
+      group.add(faceMesh);
+
+      return group;
+    }
+
+    const enemyMesh = createAngryRedBall();
+    scene.add(enemyMesh);
+
+    // Puerta verde 3D
+    function createGreenDoor() {
+      const doorGroup = new THREE.Group();
+
+      const frameMat = new THREE.MeshStandardMaterial({ color: 0x52b788, roughness: 0.4 });
+      const panelMat = new THREE.MeshStandardMaterial({
+        color: 0x2ec4b6,
+        emissive: 0x168aad,
+        emissiveIntensity: 0.25,
+        roughness: 0.3
+      });
+      const knobMat = new THREE.MeshStandardMaterial({ color: 0xfff3b0, metalness: 0.3, roughness: 0.2 });
+
+      const panel = new THREE.Mesh(new THREE.BoxGeometry(1.35, 2.2, 0.22), panelMat);
+      panel.position.y = 1.1;
+      doorGroup.add(panel);
+
+      const topFrame = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.2, 0.34), frameMat);
+      topFrame.position.y = 2.25;
+      doorGroup.add(topFrame);
+
+      const leftPost = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.2, 0.34), frameMat);
+      leftPost.position.set(-0.74, 1.1, 0);
+      doorGroup.add(leftPost);
+
+      const rightPost = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.2, 0.34), frameMat);
+      rightPost.position.set(0.74, 1.1, 0);
+      doorGroup.add(rightPost);
+
+      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.09, 14, 14), knobMat);
+      knob.position.set(0.42, 1.05, 0.16);
+      doorGroup.add(knob);
+
+      return doorGroup;
+    }
+
+    const goalDoorMesh = createGreenDoor();
+    scene.add(goalDoorMesh);
+
+    let diffKey = "normal";
+    let level = 1;
+    let cols = 13;
+    let rows = 13;
+    let grid = [];
+
+    let player = { x: 0, z: 0, yaw: 0, pitch: 0 };
+    let enemy = { x: 0, z: 0, spawnDelay: 2.0 };
+    let goal = { c: 0, r: 0, x: 0, z: 0 };
+
+    let gameState = "playing"; // "playing" | "won" | "dead"
+    let lastTimestamp = 0;
+    let keys = {};
+    let isDraggingLook = false;
+    let lastPointerX = 0;
+    let lastPointerY = 0;
+
+    function randInt(min, max) {
+      return Math.floor(Math.random() * (max - min + 1)) + min;
+    }
+
+    function createCell(c, r) {
+      return {
+        c, r,
+        walls: { top: true, right: true, bottom: true, left: true },
+        visited: false
+      };
+    }
+
+    function generateMaze(numCols, numRows, startC, startR) {
+      const maze = Array.from({ length: numRows }, (_, r) =>
+        Array.from({ length: numCols }, (_, c) => createCell(c, r))
+      );
+
+      const stack = [];
+      const start = maze[startR][startC];
+      start.visited = true;
+      stack.push(start);
+
+      while (stack.length > 0) {
+        const cur = stack[stack.length - 1];
+        const neighbors = [];
+        const { c, r } = cur;
+
+        if (r > 0 && !maze[r - 1][c].visited) neighbors.push({ cell: maze[r - 1][c], dir: "top", opp: "bottom" });
+        if (c < numCols - 1 && !maze[r][c + 1].visited) neighbors.push({ cell: maze[r][c + 1], dir: "right", opp: "left" });
+        if (r < numRows - 1 && !maze[r + 1][c].visited) neighbors.push({ cell: maze[r + 1][c], dir: "bottom", opp: "top" });
+        if (c > 0 && !maze[r][c - 1].visited) neighbors.push({ cell: maze[r][c - 1], dir: "left", opp: "right" });
+
+        if (neighbors.length > 0) {
+          const chosen = neighbors[Math.floor(Math.random() * neighbors.length)];
+          cur.walls[chosen.dir] = false;
+          chosen.cell.walls[chosen.opp] = false;
+          chosen.cell.visited = true;
+          stack.push(chosen.cell);
+        } else {
+          stack.pop();
+        }
+      }
+
+      const extra = Math.floor(numCols * numRows * 0.08);
+      for (let i = 0; i < extra; i++) {
+        const r = randInt(1, numRows - 2);
+        const c = randInt(1, numCols - 2);
+        const dirs = ["top", "right", "bottom", "left"];
+        const d = dirs[Math.floor(Math.random() * dirs.length)];
+        maze[r][c].walls[d] = false;
+        if (d === "top" && r > 0) maze[r - 1][c].walls.bottom = false;
+        if (d === "bottom" && r < numRows - 1) maze[r + 1][c].walls.top = false;
+        if (d === "left" && c > 0) maze[r][c - 1].walls.right = false;
+        if (d === "right" && c < numCols - 1) maze[r][c + 1].walls.left = false;
+      }
+
+      return maze;
+    }
+
+    function pickStartAndGoal(numCols, numRows) {
+      const edges = [];
+      for (let c = 0; c < numCols; c++) {
+        edges.push({ c, r: 0 });
+        edges.push({ c, r: numRows - 1 });
+      }
+      for (let r = 1; r < numRows - 1; r++) {
+        edges.push({ c: 0, r });
+        edges.push({ c: numCols - 1, r });
+      }
+
+      const startCell = edges[Math.floor(Math.random() * edges.length)];
+      const minDist = Math.max(4, Math.floor((numCols + numRows) * 0.55));
+      let goalCell = null;
+
+      for (let i = 0; i < 120; i++) {
+        const gc = randInt(0, numCols - 1);
+        const gr = randInt(0, numRows - 1);
+        if (Math.abs(gc - startCell.c) + Math.abs(gr - startCell.r) >= minDist) {
+          goalCell = { c: gc, r: gr };
+          break;
+        }
+      }
+
+      if (!goalCell) {
+        goalCell = { c: numCols - 1 - startCell.c, r: numRows - 1 - startCell.r };
+      }
+
+      return { startCell, goalCell };
+    }
+
+    function buildMaze3D() {
+      while (mazeGroup.children.length > 0) {
+        const child = mazeGroup.children[0];
+        mazeGroup.remove(child);
+        if (child.geometry) child.geometry.dispose();
+      }
+
+      const worldW = cols * CELL_SIZE;
+      const worldD = rows * CELL_SIZE;
+
+      // Suelo pastel crema/madera suave
+      const floorGeo = new THREE.PlaneGeometry(worldW, worldD);
+      const floorMat = new THREE.MeshStandardMaterial({ color: 0xfff0e5, roughness: 0.85 });
+      const floor = new THREE.Mesh(floorGeo, floorMat);
+      floor.rotation.x = -Math.PI / 2;
+      floor.position.set(worldW / 2, 0, worldD / 2);
+      mazeGroup.add(floor);
+
+      // Techo pastel menta/lavanda muy claro
+      const ceilGeo = new THREE.PlaneGeometry(worldW, worldD);
+      const ceilMat = new THREE.MeshStandardMaterial({ color: 0xf4ecff, roughness: 0.9, side: THREE.DoubleSide });
+      const ceil = new THREE.Mesh(ceilGeo, ceilMat);
+      ceil.rotation.x = Math.PI / 2;
+      ceil.position.set(worldW / 2, WALL_HEIGHT, worldD / 2);
+      mazeGroup.add(ceil);
+
+      const wallMatA = new THREE.MeshStandardMaterial({ color: 0xd8c3f5, roughness: 0.65 });
+      const wallMatB = new THREE.MeshStandardMaterial({ color: 0xffd6e5, roughness: 0.65 });
+      const thickness = 0.28;
+
+      const hWallGeo = new THREE.BoxGeometry(CELL_SIZE + thickness, WALL_HEIGHT, thickness);
+      const vWallGeo = new THREE.BoxGeometry(thickness, WALL_HEIGHT, CELL_SIZE + thickness);
+
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const w = grid[r][c].walls;
+          const cx = (c + 0.5) * CELL_SIZE;
+          const cz = (r + 0.5) * CELL_SIZE;
+          const mat = (r + c) % 2 === 0 ? wallMatA : wallMatB;
+
+          if (w.top) {
+            const m = new THREE.Mesh(hWallGeo, mat);
+            m.position.set(cx, WALL_HEIGHT / 2, r * CELL_SIZE);
+            mazeGroup.add(m);
+          }
+          if (r === rows - 1 && w.bottom) {
+            const m = new THREE.Mesh(hWallGeo, mat);
+            m.position.set(cx, WALL_HEIGHT / 2, (r + 1) * CELL_SIZE);
+            mazeGroup.add(m);
+          }
+          if (w.left) {
+            const m = new THREE.Mesh(vWallGeo, mat);
+            m.position.set(c * CELL_SIZE, WALL_HEIGHT / 2, cz);
+            mazeGroup.add(m);
+          }
+          if (c === cols - 1 && w.right) {
+            const m = new THREE.Mesh(vWallGeo, mat);
+            m.position.set((c + 1) * CELL_SIZE, WALL_HEIGHT / 2, cz);
+            mazeGroup.add(m);
+          }
+        }
+      }
+    }
+
+    function setupLevel(resetLevel = false) {
+      if (resetLevel) level = 1;
+      const cfg = DIFFICULTIES[diffKey];
+
+      cols = randInt(cfg.minCols, cfg.maxCols);
+      rows = randInt(cfg.minRows, cfg.maxRows);
+
+      const { startCell, goalCell } = pickStartAndGoal(cols, rows);
+      grid = generateMaze(cols, rows, startCell.c, startCell.r);
+      buildMaze3D();
+
+      const startX = (startCell.c + 0.5) * CELL_SIZE;
+      const startZ = (startCell.r + 0.5) * CELL_SIZE;
+
+      player = {
+        x: startX,
+        z: startZ,
+        yaw: 0,
+        pitch: 0
+      };
+
+      enemy = {
+        x: startX,
+        z: startZ,
+        spawnDelay: cfg.chaseDelay
+      };
+
+      goal = {
+        c: goalCell.c,
+        r: goalCell.r,
+        x: (goalCell.c + 0.5) * CELL_SIZE,
+        z: (goalCell.r + 0.5) * CELL_SIZE
+      };
+
+      goalDoorMesh.position.set(goal.x, 0, goal.z);
+      enemyMesh.position.set(enemy.x, 0, enemy.z);
+
+      gameState = "playing";
+      el.overlay.classList.remove("show");
+      el.levelHud.textContent = level;
+      el.sizeHud.textContent = `${cols}×${rows}`;
+      el.statusHud.textContent = `Salida en ${cfg.chaseDelay.toFixed(1)}s`;
+
+      resizeViewport();
+    }
+
+    function resizeViewport() {
+      const w = el.viewportWrap.clientWidth;
+      const h = el.viewportWrap.clientHeight;
+      if (w > 0 && h > 0) {
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h, false);
+      }
+    }
+
+    function canMove3D(nextX, nextZ, radius) {
+      const minC = Math.max(0, Math.floor((nextX - radius) / CELL_SIZE));
+      const maxC = Math.min(cols - 1, Math.floor((nextX + radius) / CELL_SIZE));
+      const minR = Math.max(0, Math.floor((nextZ - radius) / CELL_SIZE));
+      const maxR = Math.min(rows - 1, Math.floor((nextZ + radius) / CELL_SIZE));
+
+      function distToSeg(px, pz, ax, az, bx, bz) {
+        const dx = bx - ax;
+        const dz = bz - az;
+        const lenSq = dx * dx + dz * dz;
+        if (lenSq === 0) return Math.hypot(px - ax, pz - az);
+        const t = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / lenSq));
+        return Math.hypot(px - (ax + t * dx), pz - (az + t * dz));
+      }
+
+      for (let r = minR; r <= maxR; r++) {
+        for (let c = minC; c <= maxC; c++) {
+          const w = grid[r][c].walls;
+          const x0 = c * CELL_SIZE;
+          const z0 = r * CELL_SIZE;
+          const x1 = x0 + CELL_SIZE;
+          const z1 = z0 + CELL_SIZE;
+
+          if (w.top && distToSeg(nextX, nextZ, x0, z0, x1, z0) < radius) return false;
+          if (w.bottom && distToSeg(nextX, nextZ, x0, z1, x1, z1) < radius) return false;
+          if (w.left && distToSeg(nextX, nextZ, x0, z0, x0, z1) < radius) return false;
+          if (w.right && distToSeg(nextX, nextZ, x1, z0, x1, z1) < radius) return false;
+        }
+      }
+      return true;
+    }
+
+    function moveEntity3D(ent, dx, dz, radius) {
+      const tx = ent.x + dx;
+      const tz = ent.z + dz;
+      if (canMove3D(tx, tz, radius)) {
+        ent.x = tx;
+        ent.z = tz;
+        return;
+      }
+      if (canMove3D(tx, ent.z, radius)) ent.x = tx;
+      if (canMove3D(ent.x, tz, radius)) ent.z = tz;
+    }
+
+    function getNextWaypoint3D(fromX, fromZ, toX, toZ) {
+      const startC = Math.max(0, Math.min(cols - 1, Math.floor(fromX / CELL_SIZE)));
+      const startR = Math.max(0, Math.min(rows - 1, Math.floor(fromZ / CELL_SIZE)));
+      const targetC = Math.max(0, Math.min(cols - 1, Math.floor(toX / CELL_SIZE)));
+      const targetR = Math.max(0, Math.min(rows - 1, Math.floor(toZ / CELL_SIZE)));
+
+      if (startC === targetC && startR === targetR) {
+        return { x: toX, z: toZ };
+      }
+
+      const visited = Array.from({ length: rows }, () => Array(cols).fill(false));
+      const parent = Array.from({ length: rows }, () => Array(cols).fill(null));
+      const queue = [{ c: startC, r: startR }];
+      visited[startR][startC] = true;
+
+      let found = false;
+      while (queue.length > 0) {
+        const cur = queue.shift();
+        if (cur.c === targetC && cur.r === targetR) {
+          found = true;
+          break;
+        }
+        const cell = grid[cur.r][cur.c];
+        const nexts = [];
+        if (!cell.walls.top && cur.r > 0) nexts.push({ c: cur.c, r: cur.r - 1 });
+        if (!cell.walls.right && cur.c < cols - 1) nexts.push({ c: cur.c + 1, r: cur.r });
+        if (!cell.walls.bottom && cur.r < rows - 1) nexts.push({ c: cur.c, r: cur.r + 1 });
+        if (!cell.walls.left && cur.c > 0) nexts.push({ c: cur.c - 1, r: cur.r });
+
+        for (const nxt of nexts) {
+          if (!visited[nxt.r][nxt.c]) {
+            visited[nxt.r][nxt.c] = true;
+            parent[nxt.r][nxt.c] = cur;
+            queue.push(nxt);
+          }
+        }
+      }
+
+      if (!found) return { x: toX, z: toZ };
+
+      let step = { c: targetC, r: targetR };
+      while (parent[step.r][step.c] &&
+             !(parent[step.r][step.c].c === startC && parent[step.r][step.c].r === startR)) {
+        step = parent[step.r][step.c];
+      }
+
+      return {
+        x: (step.c + 0.5) * CELL_SIZE,
+        z: (step.r + 0.5) * CELL_SIZE
+      };
+    }
+
+    function triggerCaught() {
+      if (gameState !== "playing") return;
+      gameState = "dead";
+      el.modalIcon.textContent = "💢";
+      el.modalTitle.textContent = "¡Te atrapó la bola roja!";
+      el.modalDesc.textContent = "Estaba muy enfadada. ¿Quieres intentar otro laberinto?";
+      el.modalBtn.textContent = "Reintentar";
+      el.overlay.classList.add("show");
+    }
+
+    function update(dt, now) {
+      if (gameState !== "playing") return;
+
+      const moveSpeed = 5.4;
+      const turnSpeed = 2.4;
+
+      if (keys["ArrowLeft"]) player.yaw += turnSpeed * dt;
+      if (keys["ArrowRight"]) player.yaw -= turnSpeed * dt;
+
+      const forwardX = -Math.sin(player.yaw);
+      const forwardZ = -Math.cos(player.yaw);
+      const rightX = Math.cos(player.yaw);
+      const rightZ = -Math.sin(player.yaw);
+
+      let moveX = 0;
+      let moveZ = 0;
+
+      if (keys["KeyW"] || keys["ArrowUp"]) { moveX += forwardX; moveZ += forwardZ; }
+      if (keys["KeyS"] || keys["ArrowDown"]) { moveX -= forwardX; moveZ -= forwardZ; }
+      if (keys["KeyA"]) { moveX -= rightX; moveZ -= rightZ; }
+      if (keys["KeyD"]) { moveX += rightX; moveZ += rightZ; }
+
+      const len = Math.hypot(moveX, moveZ);
+      if (len > 0) {
+        moveEntity3D(player, (moveX / len) * moveSpeed * dt, (moveZ / len) * moveSpeed * dt, 0.52);
+      }
+
+      camera.position.set(player.x, 1.35, player.z);
+      camera.rotation.order = "YXZ";
+      camera.rotation.y = player.yaw;
+      camera.rotation.x = player.pitch;
+
+      // Puerta verde flotante/pulsante suave
+      goalDoorMesh.rotation.y = Math.sin(now * 0.0025) * 0.22;
+
+      if (Math.hypot(player.x - goal.x, player.z - goal.z) < CELL_SIZE * 0.45) {
+        gameState = "won";
+        el.modalIcon.textContent = "🚪";
+        el.modalTitle.textContent = "¡Cruzaste la puerta verde!";
+        el.modalDesc.textContent = `Superaste el nivel ${level} (${cols}×${rows}).`;
+        el.modalBtn.textContent = "Siguiente nivel";
+        el.overlay.classList.add("show");
+        return;
+      }
+
+      if (enemy.spawnDelay > 0) {
+        enemy.spawnDelay = Math.max(0, enemy.spawnDelay - dt);
+        el.statusHud.textContent = enemy.spawnDelay > 0
+          ? `Salida en ${enemy.spawnDelay.toFixed(1)}s`
+          : "¡La bola roja está enfadada y te persigue!";
+        return;
+      }
+      el.statusHud.textContent = "¡Huye hacia la puerta verde!";
+
+      const cfg = DIFFICULTIES[diffKey];
+      const eSpeed = cfg.enemySpeed + (level - 1) * 0.14;
+      const wp = getNextWaypoint3D(enemy.x, enemy.z, player.x, player.z);
+      const dxE = wp.x - enemy.x;
+      const dzE = wp.z - enemy.z;
+      const distE = Math.hypot(dxE, dzE);
+
+      if (distE > 0.05) {
+        moveEntity3D(enemy, (dxE / distE) * eSpeed * dt, (dzE / distE) * eSpeed * dt, 0.55);
+      }
+
+      enemyMesh.position.set(enemy.x, Math.abs(Math.sin(now * 0.012)) * 0.16, enemy.z);
+      enemyMesh.lookAt(player.x, enemyMesh.position.y, player.z);
+
+      if (Math.hypot(player.x - enemy.x, player.z - enemy.z) < 0.95) {
+        triggerCaught();
+      }
+    }
+
+    function drawMinimap() {
+      const mw = el.minimapCanvas.width;
+      const mh = el.minimapCanvas.height;
+      miniCtx.clearRect(0, 0, mw, mh);
+      miniCtx.fillStyle = "#fffdfd";
+      miniCtx.fillRect(0, 0, mw, mh);
+
+      const cellW = mw / cols;
+      const cellH = mh / rows;
+
+      // Puerta verde en minimapa
+      miniCtx.fillStyle = "#2ec4b6";
+      miniCtx.fillRect(goal.c * cellW + 1, goal.r * cellH + 1, cellW - 2, cellH - 2);
+
+      // Paredes
+      miniCtx.strokeStyle = "#b594d6";
+      miniCtx.lineWidth = Math.max(1.2, Math.min(cellW, cellH) * 0.16);
+
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const w = grid[r][c].walls;
+          const x0 = c * cellW;
+          const y0 = r * cellH;
+          const x1 = x0 + cellW;
+          const y1 = y0 + cellH;
+
+          miniCtx.beginPath();
+          if (w.top) { miniCtx.moveTo(x0, y0); miniCtx.lineTo(x1, y0); }
+          if (w.right) { miniCtx.moveTo(x1, y0); miniCtx.lineTo(x1, y1); }
+          if (w.bottom) { miniCtx.moveTo(x0, y1); miniCtx.lineTo(x1, y1); }
+          if (w.left) { miniCtx.moveTo(x0, y0); miniCtx.lineTo(x0, y1); }
+          miniCtx.stroke();
+        }
+      }
+
+      // Bola roja en minimapa
+      const ex = (enemy.x / CELL_SIZE) * cellW;
+      const ey = (enemy.z / CELL_SIZE) * cellH;
+      miniCtx.beginPath();
+      miniCtx.arc(ex, ey, Math.max(2.6, Math.min(cellW, cellH) * 0.34), 0, Math.PI * 2);
+      miniCtx.fillStyle = "#ff4d6d";
+      miniCtx.fill();
+
+      // Jugador y dirección de mirada
+      const px = (player.x / CELL_SIZE) * cellW;
+      const py = (player.z / CELL_SIZE) * cellH;
+      miniCtx.beginPath();
+      miniCtx.arc(px, py, Math.max(2.6, Math.min(cellW, cellH) * 0.32), 0, Math.PI * 2);
+      miniCtx.fillStyle = "#ff70a6";
+      miniCtx.fill();
+
+      const lookLen = Math.max(5, Math.min(cellW, cellH) * 0.65);
+      miniCtx.beginPath();
+      miniCtx.moveTo(px, py);
+      miniCtx.lineTo(px - Math.sin(player.yaw) * lookLen, py - Math.cos(player.yaw) * lookLen);
+      miniCtx.strokeStyle = "#ff477e";
+      miniCtx.lineWidth = 1.6;
+      miniCtx.stroke();
+    }
+
+    function loop(timestamp) {
+      if (!lastTimestamp) lastTimestamp = timestamp;
+      const dt = Math.min(0.05, (timestamp - lastTimestamp) / 1000);
+      lastTimestamp = timestamp;
+
+      update(dt, timestamp);
+      drawMinimap();
+      renderer.render(scene, camera);
+      requestAnimationFrame(loop);
+    }
+
+    window.addEventListener("keydown", (e) => {
+      keys[e.code] = true;
+    });
+
+    window.addEventListener("keyup", (e) => {
+      keys[e.code] = false;
+    });
+
+    el.game3d.addEventListener("click", () => {
+      if (gameState === "playing" && el.game3d.requestPointerLock) {
+        try { el.game3d.requestPointerLock(); } catch (_) {}
+      }
+    });
+
+    document.addEventListener("mousemove", (e) => {
+      if (gameState !== "playing") return;
+      if (document.pointerLockElement === el.game3d) {
+        player.yaw -= e.movementX * 0.0025;
+        player.pitch = Math.max(-0.55, Math.min(0.55, player.pitch - e.movementY * 0.002));
+      } else if (isDraggingLook) {
+        const dx = e.clientX - lastPointerX;
+        const dy = e.clientY - lastPointerY;
+        lastPointerX = e.clientX;
+        lastPointerY = e.clientY;
+        player.yaw -= dx * 0.005;
+        player.pitch = Math.max(-0.55, Math.min(0.55, player.pitch - dy * 0.004));
+      }
+    });
+
+    el.game3d.addEventListener("mousedown", (e) => {
+      isDraggingLook = true;
+      lastPointerX = e.clientX;
+      lastPointerY = e.clientY;
+    });
+
+    window.addEventListener("mouseup", () => {
+      isDraggingLook = false;
+    });
+
+    el.diffGroup.addEventListener("click", (e) => {
+      const btn = e.target.closest(".diff-btn");
+      if (!btn) return;
+      diffKey = btn.dataset.diff;
+      document.querySelectorAll(".diff-btn").forEach(b => b.classList.toggle("active", b === btn));
+      setupLevel(true);
+    });
+
+    el.newMazeBtn.addEventListener("click", () => setupLevel(false));
+
+    el.modalBtn.addEventListener("click", () => {
+      if (gameState === "won") {
+        level += 1;
+        setupLevel(false);
+      } else {
+        setupLevel(false);
+      }
+    });
+
+    window.addEventListener("resize", resizeViewport);
+
+    setupLevel(true);
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>

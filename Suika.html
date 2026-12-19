@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fusión por Gravedad — Suika</title>
+  <style>
+    :root {
+      --bg: #080a0f;
+      --panel: #111622;
+      --border: #242e42;
+      --ink: #e5e7eb;
+      --muted: #8892a6;
+      --accent: #38bdf8;
+      --danger: #ef4444;
+    }
+
+    * { box-sizing: border-box; user-select: none; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(circle at 50% 15%, #151d2e 0%, var(--bg) 75%);
+      color: var(--ink);
+      font-family: "Segoe UI", system-ui, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      gap: 12px;
+    }
+
+    .top-bar {
+      width: 100%;
+      max-width: 440px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .stat span { display: block; font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.8px; color: var(--muted); }
+    .stat strong { font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+
+    .next-box {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .next-preview {
+      width: 44px;
+      height: 44px;
+      border-radius: 10px;
+      background: #0b0f18;
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .stage-wrap {
+      position: relative;
+      width: 100%;
+      max-width: 440px;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: #090d16;
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.65);
+    }
+
+    canvas { display: block; width: 100%; height: auto; cursor: pointer; }
+
+    .footer-bar {
+      width: 100%;
+      max-width: 440px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    button {
+      background: #172236;
+      color: var(--ink);
+      border: 1px solid #2b3d5c;
+      border-radius: 10px;
+      padding: 8px 13px;
+      font-weight: 700;
+      font-size: 0.82rem;
+      cursor: pointer;
+    }
+
+    button:hover { background: #1e2d47; }
+
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 7, 12, 0.82);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 20;
+    }
+
+    .overlay.show { display: flex; }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+      max-width: 340px;
+      width: 100%;
+      text-align: center;
+    }
+
+    .card h2 { margin: 0 0 8px; font-size: 1.35rem; }
+    .card p { margin: 0 0 18px; color: var(--muted); font-size: 0.9rem; }
+    .card button { width: 100%; background: var(--accent); color: #061018; border: none; }
+  </style>
+</head>
+<body>
+  <div class="top-bar">
+    <div class="stat"><span>Puntos</span><strong id="scoreHud">0</strong></div>
+    <div class="stat"><span>Mejor</span><strong id="bestHud">0</strong></div>
+    <div class="next-box">
+      <div class="stat" style="text-align: right;"><span>Siguiente</span><strong id="tierHud">N1</strong></div>
+      <div class="next-preview"><canvas id="nextCanvas" width="40" height="40"></canvas></div>
+    </div>
+  </div>
+
+  <div class="stage-wrap">
+    <canvas id="c" width="440" height="580"></canvas>
+  </div>
+
+  <div class="footer-bar">
+    <span>Mueve el ratón y haz clic para soltar · Fusiona iguales</span>
+    <button id="restartBtn">Reiniciar</button>
+  </div>
+
+  <div class="overlay" id="overlay">
+    <div class="card">
+      <h2>Contenedor Lleno</h2>
+      <p id="finalScoreText">Puntuación final: 0</p>
+      <button id="playAgainBtn">Jugar de nuevo</button>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("c");
+    const ctx = canvas.getContext("2d");
+    const nextCanvas = document.getElementById("nextCanvas");
+    const nextCtx = nextCanvas.getContext("2d");
+
+    // 9 niveles de tamaño y color (de menor a mayor)
+    const TIERS = [
+      { radius: 15, color: "#ef4444", points: 10 },
+      { radius: 21, color: "#f97316", points: 25 },
+      { radius: 27, color: "#eab308", points: 50 },
+      { radius: 34, color: "#22c55e", points: 90 },
+      { radius: 42, color: "#06b6d4", points: 140 },
+      { radius: 51, color: "#3b82f6", points: 200 },
+      { radius: 61, color: "#8b5cf6", points: 280 },
+      { radius: 72, color: "#ec4899", points: 380 },
+      { radius: 84, color: "#f59e0b", points: 500 }
+    ];
+
+    const DROP_LINE_Y = 92;
+    const FLOOR_Y = canvas.height - 14;
+    const LEFT_WALL = 14;
+    const RIGHT_WALL = canvas.width - 14;
+    const GRAVITY = 920;
+
+    let orbs = [];
+    let score = 0;
+    let best = Number(localStorage.getItem("suika_dark_best") || "0");
+    let dropperX = canvas.width * 0.5;
+    let currentTier = 0;
+    let nextTier = 1;
+    let dropCooldown = 0;
+    let gameOver = false;
+    let overflowTimer = 0;
+
+    function pickInitialTier() {
+      return Math.floor(Math.random() * 4); // N1 a N4 al soltar
+    }
+
+    function drawNextPreview() {
+      nextCtx.clearRect(0, 0, nextCanvas.width, nextCanvas.height);
+      const t = TIERS[nextTier];
+      const r = Math.min(16, t.radius * 0.45);
+      nextCtx.fillStyle = t.color;
+      nextCtx.beginPath();
+      nextCtx.arc(nextCanvas.width * 0.5, nextCanvas.height * 0.5, r, 0, Math.PI * 2);
+      nextCtx.fill();
+    }
+
+    function updateHud() {
+      document.getElementById("scoreHud").textContent = score.toLocaleString("es-ES");
+      document.getElementById("bestHud").textContent = best.toLocaleString("es-ES");
+      document.getElementById("tierHud").textContent = `N${nextTier + 1}`;
+      drawNextPreview();
+    }
+
+    function resetGame() {
+      orbs = [];
+      score = 0;
+      currentTier = pickInitialTier();
+      nextTier = pickInitialTier();
+      dropCooldown = 0;
+      gameOver = false;
+      overflowTimer = 0;
+      document.getElementById("overlay").classList.remove("show");
+      updateHud();
+    }
+
+    function spawnOrb(x, y, tier, vx = 0, vy = 0) {
+      const t = TIERS[tier];
+      orbs.push({
+        id: Math.random(),
+        x,
+        y,
+        vx,
+        vy,
+        r: t.radius,
+        tier,
+        color: t.color,
+        merged: false
+      });
+    }
+
+    function dropCurrentOrb() {
+      if (gameOver || dropCooldown > 0) return;
+      const r = TIERS[currentTier].radius;
+      const clampedX = Math.max(LEFT_WALL + r, Math.min(RIGHT_WALL - r, dropperX));
+      spawnOrb(clampedX, DROP_LINE_Y - 24, currentTier, 0, 40);
+      currentTier = nextTier;
+      nextTier = pickInitialTier();
+      dropCooldown = 0.42;
+      updateHud();
+    }
+
+    function resolveCollisions() {
+      const subSteps = 6;
+      const subDt = 1 / 60 / subSteps;
+
+      for (let step = 0; step < subSteps; step++) {
+        for (const o of orbs) {
+          o.vy += GRAVITY * subDt;
+          o.x += o.vx * subDt;
+          o.y += o.vy * subDt;
+
+          // Paredes y suelo
+          if (o.x - o.r < LEFT_WALL) {
+            o.x = LEFT_WALL + o.r;
+            o.vx = Math.abs(o.vx) * 0.35;
+          } else if (o.x + o.r > RIGHT_WALL) {
+            o.x = RIGHT_WALL - o.r;
+            o.vx = -Math.abs(o.vx) * 0.35;
+          }
+
+          if (o.y + o.r > FLOOR_Y) {
+            o.y = FLOOR_Y - o.r;
+            o.vy = -Math.abs(o.vy) * 0.25;
+            o.vx *= 0.85;
+          }
+        }
+
+        // Colisiones entre esferas y fusión
+        for (let i = 0; i < orbs.length; i++) {
+          for (let j = i + 1; j < orbs.length; j++) {
+            const a = orbs[i];
+            const b = orbs[j];
+            if (a.merged || b.merged) continue;
+
+            const dx = b.x - a.x;
+            const dy = b.y - a.y;
+            const dist = Math.hypot(dx, dy);
+            const minDist = a.r + b.r;
+
+            if (dist > 0 && dist < minDist) {
+              // Fusión si son del mismo nivel y no superan el último nivel
+              if (a.tier === b.tier && a.tier < TIERS.length - 1) {
+                a.merged = true;
+                b.merged = true;
+                const nextT = a.tier + 1;
+                const mx = (a.x + b.x) * 0.5;
+                const my = (a.y + b.y) * 0.5;
+                score += TIERS[nextT].points;
+                if (score > best) {
+                  best = score;
+                  localStorage.setItem("suika_dark_best", String(best));
+                }
+                updateHud();
+                spawnOrb(mx, my, nextT, (a.vx + b.vx) * 0.25, -90);
+                continue;
+              }
+
+              // Separación posicional
+              const overlap = (minDist - dist) * 0.5;
+              const nx = dx / dist;
+              const ny = dy / dist;
+              a.x -= nx * overlap;
+              a.y -= ny * overlap;
+              b.x += nx * overlap;
+              b.y += ny * overlap;
+
+              // Impulso elástico suave
+              const rvx = b.vx - a.vx;
+              const rvy = b.vy - a.vy;
+              const velAlongNormal = rvx * nx + rvy * ny;
+              if (velAlongNormal < 0) {
+                const restitution = 0.22;
+                const imp = (-(1 + restitution) * velAlongNormal) * 0.5;
+                a.vx -= imp * nx;
+                a.vy -= imp * ny;
+                b.vx += imp * nx;
+                b.vy += imp * ny;
+              }
+            }
+          }
+        }
+
+        orbs = orbs.filter(o => !o.merged);
+      }
+    }
+
+    function update(dt) {
+      if (gameOver) return;
+      if (dropCooldown > 0) dropCooldown = Math.max(0, dropCooldown - dt);
+
+      resolveCollisions();
+
+      // Comprobar desbordamiento por encima de la línea límite
+      let anyAbove = false;
+      for (const o of orbs) {
+        if (o.y - o.r < DROP_LINE_Y && Math.abs(o.vy) < 140) {
+          anyAbove = true;
+          break;
+        }
+      }
+
+      if (anyAbove) {
+        overflowTimer += dt;
+        if (overflowTimer >= 1.35) {
+          gameOver = true;
+          document.getElementById("finalScoreText").textContent = `Puntuación final: ${score.toLocaleString("es-ES")}`;
+          document.getElementById("overlay").classList.add("show");
+        }
+      } else {
+        overflowTimer = 0;
+      }
+    }
+
+    function draw() {
+      const w = canvas.width;
+      const h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      // Fondo
+      ctx.fillStyle = "#090d16";
+      ctx.fillRect(0, 0, w, h);
+
+      // Línea límite superior
+      ctx.save();
+      ctx.strokeStyle = overflowTimer > 0 ? "rgba(239, 68, 68, 0.85)" : "rgba(148, 163, 184, 0.35)";
+      ctx.setLineDash([6, 6]);
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(LEFT_WALL, DROP_LINE_Y);
+      ctx.lineTo(RIGHT_WALL, DROP_LINE_Y);
+      ctx.stroke();
+      ctx.restore();
+
+      // Bordes del contenedor
+      ctx.strokeStyle = "#263248";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(LEFT_WALL, DROP_LINE_Y);
+      ctx.lineTo(LEFT_WALL, FLOOR_Y);
+      ctx.lineTo(RIGHT_WALL, FLOOR_Y);
+      ctx.lineTo(RIGHT_WALL, DROP_LINE_Y);
+      ctx.stroke();
+
+      // Guía y esfera lista para soltar
+      if (!gameOver) {
+        const curRadius = TIERS[currentTier].radius;
+        const gx = Math.max(LEFT_WALL + curRadius, Math.min(RIGHT_WALL - curRadius, dropperX));
+
+        ctx.strokeStyle = "rgba(56, 189, 248, 0.22)";
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.moveTo(gx, DROP_LINE_Y - 24);
+        ctx.lineTo(gx, FLOOR_Y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.fillStyle = TIERS[currentTier].color;
+        ctx.globalAlpha = dropCooldown > 0 ? 0.5 : 0.92;
+        ctx.beginPath();
+        ctx.arc(gx, DROP_LINE_Y - 24, curRadius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+
+      // Esferas en el contenedor
+      for (const o of orbs) {
+        ctx.fillStyle = o.color;
+        ctx.beginPath();
+        ctx.arc(o.x, o.y, o.r, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.22)";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        ctx.fillStyle = "#ffffff";
+        ctx.font = `bold ${Math.max(11, Math.round(o.r * 0.45))}px Segoe UI, sans-serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(`N${o.tier + 1}`, o.x, o.y);
+      }
+    }
+
+    let last = performance.now();
+    function loop(now) {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      update(dt);
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    canvas.addEventListener("mousemove", (e) => {
+      const rect = canvas.getBoundingClientRect();
+      dropperX = ((e.clientX - rect.left) / rect.width) * canvas.width;
+    });
+
+    canvas.addEventListener("mousedown", dropCurrentOrb);
+    document.getElementById("restartBtn").addEventListener("click", resetGame);
+    document.getElementById("playAgainBtn").addEventListener("click", resetGame);
+
+    resetGame();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>

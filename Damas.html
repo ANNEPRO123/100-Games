@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Damas</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --border: #334155;
+      --light-sq: #f1e4c9;
+      --dark-sq: #7c4d2b;
+      --dark-sq-hover: #945d36;
+      --p1: #dc2626;
+      --p1-rim: #fca5a5;
+      --p2: #1e293b;
+      --p2-rim: #cbd5e1;
+      --select: rgba(56, 189, 248, 0.55);
+      --move-dot: rgba(34, 197, 94, 0.85);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      user-select: none;
+    }
+
+    body {
+      background: radial-gradient(circle at top, #1e293b 0%, var(--bg) 72%);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      gap: 14px;
+    }
+
+    header {
+      width: 100%;
+      max-width: 560px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    header h1 {
+      font-size: 1.4rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .mode-switch {
+      display: flex;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 3px;
+      gap: 3px;
+    }
+
+    .mode-btn {
+      background: transparent;
+      color: var(--muted);
+      border: none;
+      border-radius: 7px;
+      padding: 6px 11px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .mode-btn.active {
+      background: #334155;
+      color: var(--text);
+    }
+
+    .hud-bar {
+      width: 100%;
+      max-width: 560px;
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 10px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 14px;
+    }
+
+    .side-score {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.88rem;
+      font-weight: 700;
+    }
+
+    .side-score.right {
+      justify-content: flex-end;
+    }
+
+    .mini-piece {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    .mini-piece.p1 {
+      background: var(--p1);
+      border: 2px solid var(--p1-rim);
+    }
+
+    .mini-piece.p2 {
+      background: var(--p2);
+      border: 2px solid var(--p2-rim);
+    }
+
+    .status-pill {
+      font-size: 0.86rem;
+      font-weight: 700;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.8);
+      border: 1px solid var(--border);
+      text-align: center;
+    }
+
+    .board-frame {
+      width: 100%;
+      max-width: 560px;
+      background: var(--panel);
+      border: 2px solid var(--border);
+      border-radius: 16px;
+      padding: 12px;
+      box-shadow: 0 22px 48px rgba(0, 0, 0, 0.5);
+    }
+
+    .board {
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      grid-template-rows: repeat(8, 1fr);
+      aspect-ratio: 1 / 1;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 2px solid #475569;
+    }
+
+    .square {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .square.light {
+      background: var(--light-sq);
+    }
+
+    .square.dark {
+      background: var(--dark-sq);
+      cursor: pointer;
+    }
+
+    .square.dark:hover {
+      background: var(--dark-sq-hover);
+    }
+
+    .square.selected {
+      box-shadow: inset 0 0 0 4px var(--select);
+    }
+
+    .square.valid-target::after {
+      content: "";
+      width: 30%;
+      height: 30%;
+      border-radius: 50%;
+      background: var(--move-dot);
+      box-shadow: 0 0 10px rgba(34, 197, 94, 0.8);
+      pointer-events: none;
+    }
+
+    .piece {
+      width: 76%;
+      height: 76%;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 900;
+      font-size: clamp(0.9rem, 2.5vw, 1.35rem);
+      transition: transform 0.12s ease;
+      box-shadow: 0 4px 8px rgba(0, 0, 0, 0.45), inset 0 -3px 5px rgba(0, 0, 0, 0.35);
+      pointer-events: none;
+    }
+
+    .piece.p1 {
+      background: radial-gradient(circle at 35% 30%, #f87171, var(--p1) 70%);
+      border: 3px solid var(--p1-rim);
+      color: #fef08a;
+    }
+
+    .piece.p2 {
+      background: radial-gradient(circle at 35% 30%, #475569, #0f172a 75%);
+      border: 3px solid var(--p2-rim);
+      color: #fde047;
+    }
+
+    .square.selected .piece {
+      transform: scale(1.08);
+    }
+
+    .footer-bar {
+      width: 100%;
+      max-width: 560px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .tip {
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .btns {
+      display: flex;
+      gap: 8px;
+    }
+
+    button.ctrl-btn {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 8px 13px;
+      font-size: 0.83rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    button.ctrl-btn:hover {
+      background: #334155;
+      border-color: #64748b;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>♟️ Damas</h1>
+    <div class="mode-switch">
+      <button id="mode2pBtn" class="mode-btn active">2 Jugadores</button>
+      <button id="modeAiBtn" class="mode-btn">Vs IA</button>
+    </div>
+  </header>
+
+  <section class="hud-bar">
+    <div class="side-score">
+      <span class="mini-piece p1"></span>
+      <span>Rojas: <strong id="winsP1">0</strong></span>
+    </div>
+    <div id="statusPill" class="status-pill">Turno: Rojas</div>
+    <div class="side-score right">
+      <span id="p2Name">Negras:</span>
+      <strong id="winsP2">0</strong>
+      <span class="mini-piece p2"></span>
+    </div>
+  </section>
+
+  <main class="board-frame">
+    <div id="boardEl" class="board"></div>
+  </main>
+
+  <div class="footer-bar">
+    <span class="tip">Captura obligatoria · Llega al fondo para coronar Dama (♕)</span>
+    <div class="btns">
+      <button id="resetScoreBtn" class="ctrl-btn">Limpiar marcador</button>
+      <button id="restartBtn" class="ctrl-btn">Nueva partida</button>
+    </div>
+  </div>
+
+  <script>
+    // 0 = vacía
+    // 1 = Roja normal, 2 = Roja Dama
+    // -1 = Negra normal, -2 = Negra Dama
+    const SIZE = 8;
+    const boardEl = document.getElementById("boardEl");
+    const statusPillEl = document.getElementById("statusPill");
+    const winsP1El = document.getElementById("winsP1");
+    const winsP2El = document.getElementById("winsP2");
+    const p2NameEl = document.getElementById("p2Name");
+    const mode2pBtn = document.getElementById("mode2pBtn");
+    const modeAiBtn = document.getElementById("modeAiBtn");
+
+    let board = [];
+    let turn = 1; // 1 = Rojas, -1 = Negras / IA
+    let selected = null; // { r, c }
+    let forcedPiece = null; // { r, c } cuando hay captura encadenada
+    let gameOver = false;
+    let vsAi = false;
+    let wins = { 1: 0, "-1": 0 };
+
+    function isPlayerPiece(val, player) {
+      return player === 1 ? val > 0 : val < 0;
+    }
+
+    function isKing(val) {
+      return Math.abs(val) === 2;
+    }
+
+    function createInitialBoard() {
+      const grid = Array.from({ length: SIZE }, () => Array(SIZE).fill(0));
+      for (let r = 0; r < SIZE; r++) {
+        for (let c = 0; c < SIZE; c++) {
+          if ((r + c) % 2 === 1) {
+            if (r < 3) grid[r][c] = -1; // Negras arriba
+            else if (r > 4) grid[r][c] = 1; // Rojas abajo
+          }
+        }
+      }
+      return grid;
+    }
+
+    function getCapturesForPiece(grid, r, c) {
+      const piece = grid[r][c];
+      if (!piece) return [];
+      const player = piece > 0 ? 1 : -1;
+      const king = isKing(piece);
+      const dirs = [
+        [-1, -1],
+        [-1, 1],
+        [1, -1],
+        [1, 1]
+      ];
+      const moves = [];
+
+      for (const [dr, dc] of dirs) {
+        if (!king && dr !== (player === 1 ? -1 : 1)) continue;
+        const midR = r + dr;
+        const midC = c + dc;
+        const landR = r + dr * 2;
+        const landC = c + dc * 2;
+
+        if (
+          landR >= 0 && landR < SIZE &&
+          landC >= 0 && landC < SIZE &&
+          isPlayerPiece(grid[midR][midC], -player) &&
+          grid[landR][landC] === 0
+        ) {
+          moves.push({
+            fromR: r,
+            fromC: c,
+            toR: landR,
+            toC: landC,
+            capture: { r: midR, c: midC }
+          });
+        }
+      }
+
+      return moves;
+    }
+
+    function getSimpleMovesForPiece(grid, r, c) {
+      const piece = grid[r][c];
+      if (!piece) return [];
+      const player = piece > 0 ? 1 : -1;
+      const king = isKing(piece);
+      const dirs = king
+        ? [[-1, -1], [-1, 1], [1, -1], [1, 1]]
+        : player === 1
+          ? [[-1, -1], [-1, 1]]
+          : [[1, -1], [1, 1]];
+
+      const moves = [];
+      for (const [dr, dc] of dirs) {
+        const nr = r + dr;
+        const nc = c + dc;
+        if (nr >= 0 && nr < SIZE && nc >= 0 && nc < SIZE && grid[nr][nc] === 0) {
+          moves.push({
+            fromR: r,
+            fromC: c,
+            toR: nr,
+            toC: nc,
+            capture: null
+          });
+        }
+      }
+      return moves;
+    }
+
+    function getAllLegalMoves(grid, player, lockToPiece = null) {
+      if (lockToPiece) {
+        return getCapturesForPiece(grid, lockToPiece.r, lockToPiece.c);
+      }
+
+      const allCaptures = [];
+      const allSimple = [];
+
+      for (let r = 0; r < SIZE; r++) {
+        for (let c = 0; c < SIZE; c++) {
+          if (!isPlayerPiece(grid[r][c], player)) continue;
+          allCaptures.push(...getCapturesForPiece(grid, r, c));
+          allSimple.push(...getSimpleMovesForPiece(grid, r, c));
+        }
+      }
+
+      return allCaptures.length > 0 ? allCaptures : allSimple;
+    }
+
+    function getMovesForSelected() {
+      if (!selected) return [];
+      const legal = getAllLegalMoves(board, turn, forcedPiece);
+      return legal.filter((m) => m.fromR === selected.r && m.fromC === selected.c);
+    }
+
+    function applyMove(move) {
+      let piece = board[move.fromR][move.fromC];
+      board[move.fromR][move.fromC] = 0;
+      board[move.toR][move.toC] = piece;
+
+      if (move.capture) {
+        board[move.capture.r][move.capture.c] = 0;
+      }
+
+      // Coronación
+      if (piece === 1 && move.toR === 0) {
+        piece = 2;
+        board[move.toR][move.toC] = 2;
+      } else if (piece === -1 && move.toR === SIZE - 1) {
+        piece = -2;
+        board[move.toR][move.toC] = -2;
+      }
+
+      // Comprueba si puede seguir capturando con la misma ficha
+      if (move.capture) {
+        const followUps = getCapturesForPiece(board, move.toR, move.toC);
+        if (followUps.length > 0) {
+          forcedPiece = { r: move.toR, c: move.toC };
+          selected = { r: move.toR, c: move.toC };
+          updateStatus("¡Captura múltiple! Sigue capturando con esta ficha.");
+          render();
+          if (!gameOver && vsAi && turn === -1) {
+            setTimeout(runAiTurn, 340);
+          }
+          return;
+        }
+      }
+
+      forcedPiece = null;
+      selected = null;
+      turn = turn === 1 ? -1 : 1;
+
+      const nextMoves = getAllLegalMoves(board, turn, null);
+      if (nextMoves.length === 0) {
+        gameOver = true;
+        const winner = turn === 1 ? -1 : 1;
+        wins[winner] = (wins[winner] || 0) + 1;
+        winsP1El.textContent = wins[1];
+        winsP2El.textContent = wins["-1"];
+        const winnerLabel = winner === 1 ? "Rojas" : vsAi ? "IA (Negras)" : "Negras";
+        updateStatus(`🏆 ¡Ganan las ${winnerLabel}!`);
+      } else {
+        const hasCap = nextMoves.some((m) => m.capture !== null);
+        const turnLabel = turn === 1 ? "Rojas" : vsAi ? "IA (Negras)" : "Negras";
+        updateStatus(`Turno: ${turnLabel}${hasCap ? " · Captura obligatoria" : ""}`);
+      }
+
+      render();
+
+      if (!gameOver && vsAi && turn === -1) {
+        setTimeout(runAiTurn, 360);
+      }
+    }
+
+    function runAiTurn() {
+      if (gameOver || !vsAi || turn !== -1) return;
+      const moves = getAllLegalMoves(board, -1, forcedPiece);
+      if (moves.length === 0) return;
+
+      // Prioriza capturas y coronaciones
+      const scored = moves.map((m) => {
+        let score = Math.random() * 2;
+        if (m.capture) score += 12;
+        if (m.toR === SIZE - 1 && board[m.fromR][m.fromC] === -1) score += 8;
+        return { move: m, score };
+      });
+      scored.sort((a, b) => b.score - a.score);
+      applyMove(scored[0].move);
+    }
+
+    function handleSquareClick(r, c) {
+      if (gameOver) return;
+      if (vsAi && turn === -1) return;
+
+      const movesForSel = getMovesForSelected();
+      const clickedTarget = movesForSel.find((m) => m.toR === r && m.toC === c);
+      if (clickedTarget) {
+        applyMove(clickedTarget);
+        return;
+      }
+
+      if (forcedPiece) return;
+
+      const legal = getAllLegalMoves(board, turn, null);
+      const canSelect = legal.some((m) => m.fromR === r && m.fromC === c);
+      if (canSelect) {
+        selected = selected && selected.r === r && selected.c === c ? null : { r, c };
+        render();
+      }
+    }
+
+    function updateStatus(text) {
+      statusPillEl.textContent = text;
+    }
+
+    function render() {
+      boardEl.innerHTML = "";
+      const targetMoves = getMovesForSelected();
+
+      for (let r = 0; r < SIZE; r++) {
+        for (let c = 0; c < SIZE; c++) {
+          const sq = document.createElement("div");
+          const isDark = (r + c) % 2 === 1;
+          sq.className = `square ${isDark ? "dark" : "light"}`;
+
+          if (selected && selected.r === r && selected.c === c) {
+            sq.classList.add("selected");
+          }
+
+          if (targetMoves.some((m) => m.toR === r && m.toC === c)) {
+            sq.classList.add("valid-target");
+          }
+
+          const val = board[r][c];
+          if (val !== 0) {
+            const pieceEl = document.createElement("div");
+            pieceEl.className = `piece ${val > 0 ? "p1" : "p2"}`;
+            if (isKing(val)) {
+              pieceEl.textContent = "♕";
+            }
+            sq.appendChild(pieceEl);
+          }
+
+          if (isDark) {
+            sq.addEventListener("click", () => handleSquareClick(r, c));
+          }
+
+          boardEl.appendChild(sq);
+        }
+      }
+    }
+
+    function startNewGame() {
+      board = createInitialBoard();
+      turn = 1;
+      selected = null;
+      forcedPiece = null;
+      gameOver = false;
+      updateStatus("Turno: Rojas");
+      render();
+    }
+
+    mode2pBtn.addEventListener("click", () => {
+      vsAi = false;
+      mode2pBtn.classList.add("active");
+      modeAiBtn.classList.remove("active");
+      p2NameEl.textContent = "Negras:";
+      startNewGame();
+    });
+
+    modeAiBtn.addEventListener("click", () => {
+      vsAi = true;
+      modeAiBtn.classList.add("active");
+      mode2pBtn.classList.remove("active");
+      p2NameEl.textContent = "IA:";
+      startNewGame();
+    });
+
+    document.getElementById("restartBtn").addEventListener("click", startNewGame);
+
+    document.getElementById("resetScoreBtn").addEventListener("click", () => {
+      wins = { 1: 0, "-1": 0 };
+      winsP1El.textContent = "0";
+      winsP2El.textContent = "0";
+      startNewGame();
+    });
+
+    startNewGame();
+  </script>
+</body>
+</html>

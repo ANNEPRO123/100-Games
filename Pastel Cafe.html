@@ -1,0 +1,938 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pastel Café Infinito ☕🥐</title>
+  <style>
+    :root {
+      --cream: #fff7ed;
+      --pink: #ffc8dd;
+      --mint: #b8f2e6;
+      --lavender: #e2cfea;
+      --peach: #ffd6a5;
+      --sky: #bde0fe;
+      --lemon: #fff3b0;
+      --wood-dark: #ddb892;
+      --ink: #46374a;
+      --soft: #8c7a91;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 15% 12%, #ffe5ec 0%, transparent 32%),
+        radial-gradient(circle at 85% 15%, #e0fbfc 0%, transparent 34%),
+        linear-gradient(180deg, #fff9f2 0%, #fcefe3 62%, #f4dcc4 62%, #ebd0b5 100%);
+      display: flex;
+      justify-content: center;
+      padding: 14px;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 1140px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .topbar {
+      background: rgba(255, 255, 255, 0.9);
+      border: 3px solid #f2e2f7;
+      border-radius: 24px;
+      padding: 10px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      box-shadow: 0 8px 22px rgba(130, 95, 140, 0.12);
+    }
+
+    .title-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 900;
+      font-size: 1.15rem;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .hud-pill {
+      background: #fdf7ff;
+      border: 2px solid #eedcf5;
+      border-radius: 999px;
+      padding: 6px 14px;
+      font-weight: 800;
+      font-size: 0.95rem;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn-reset {
+      border: none;
+      border-radius: 14px;
+      padding: 8px 14px;
+      font-family: inherit;
+      font-weight: 800;
+      background: linear-gradient(135deg, #ffafd2, #ff8fab);
+      color: #fff;
+      cursor: pointer;
+      box-shadow: 0 4px 10px rgba(255, 143, 171, 0.35);
+    }
+
+    .btn-reset:hover {
+      transform: translateY(-1px);
+    }
+
+    .cafe-stage {
+      background:
+        repeating-linear-gradient(
+          90deg,
+          rgba(255, 200, 221, 0.22) 0px,
+          rgba(255, 200, 221, 0.22) 48px,
+          rgba(255, 255, 255, 0.25) 48px,
+          rgba(255, 255, 255, 0.25) 96px
+        ),
+        #fffaf5;
+      border: 3px solid #f0dff5;
+      border-radius: 28px;
+      padding: 16px 16px 14px;
+      box-shadow: 0 10px 26px rgba(130, 95, 140, 0.12);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .cafe-bunting {
+      display: flex;
+      justify-content: space-around;
+      margin-bottom: 8px;
+      font-size: 1.1rem;
+      opacity: 0.85;
+    }
+
+    .slots-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+      position: relative;
+      z-index: 2;
+    }
+
+    @media (max-width: 920px) {
+      .slots-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 520px) {
+      .slots-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .client-spot {
+      background: rgba(255, 255, 255, 0.95);
+      border: 3px solid #ebd9f2;
+      border-radius: 24px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      min-height: 228px;
+      justify-content: space-between;
+      transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+    }
+
+    .client-spot.drag-over {
+      border-color: #ff70a6;
+      background: #fff0f6;
+      transform: scale(1.03);
+    }
+
+    .client-spot.empty {
+      border-style: dashed;
+      background: rgba(255, 255, 255, 0.55);
+      justify-content: center;
+      color: var(--soft);
+      font-weight: 800;
+      font-size: 0.9rem;
+    }
+
+    .bubble {
+      background: #fff;
+      border: 2.5px solid #e4d0ec;
+      border-radius: 18px;
+      padding: 6px 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 4px 10px rgba(150, 110, 165, 0.1);
+      position: relative;
+    }
+
+    .bubble::after {
+      content: "";
+      position: absolute;
+      bottom: -8px;
+      left: 50%;
+      transform: translateX(-50%);
+      border-width: 8px 8px 0;
+      border-style: solid;
+      border-color: #e4d0ec transparent transparent;
+    }
+
+    .req-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      font-size: 1.55rem;
+      line-height: 1;
+      padding: 3px 6px;
+      border-radius: 12px;
+      background: #faf4fc;
+    }
+
+    .req-item.done {
+      background: #d8f3dc;
+      opacity: 0.65;
+      transform: scale(0.92);
+    }
+
+    .req-tag {
+      font-size: 0.65rem;
+      font-weight: 900;
+      margin-top: 2px;
+      color: #52b788;
+    }
+
+    .patience-wrap {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.75rem;
+      font-weight: 900;
+    }
+
+    .patience-bar {
+      flex: 1;
+      height: 10px;
+      border-radius: 999px;
+      background: #f1e8f7;
+      overflow: hidden;
+      border: 1px solid #e2d2ee;
+    }
+
+    .patience-fill {
+      height: 100%;
+      width: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #80ed99, #ffd166, #ff5d8f);
+      transition: width 0.15s linear;
+    }
+
+    .flash-hit {
+      animation: hitShake 0.25s ease;
+      border-color: #ff4d6d !important;
+    }
+
+    @keyframes hitShake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-5px); }
+      75% { transform: translateX(5px); }
+    }
+
+    .counter-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+
+    @media (max-width: 780px) {
+      .counter-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .station {
+      background: linear-gradient(180deg, #fffdf9 0%, #f8eadc 100%);
+      border: 3px solid var(--wood-dark);
+      border-radius: 26px;
+      padding: 14px;
+      box-shadow: 0 8px 20px rgba(145, 105, 75, 0.12);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .station-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-weight: 900;
+      font-size: 0.98rem;
+    }
+
+    .regen-pill {
+      font-size: 0.75rem;
+      font-weight: 800;
+      background: #fff;
+      border: 2px solid #e6ccb2;
+      border-radius: 999px;
+      padding: 3px 10px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .regen-mini-bar {
+      width: 44px;
+      height: 6px;
+      background: #f3e5d8;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .regen-mini-fill {
+      height: 100%;
+      width: 100%;
+      background: #ff8fab;
+      transition: width 0.15s linear;
+    }
+
+    .items-tray {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 8px;
+      min-height: 76px;
+    }
+
+    @media (max-width: 460px) {
+      .items-tray {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+    }
+
+    .draggable-item {
+      background: #ffffff;
+      border: 2.5px solid #ead8ee;
+      border-radius: 18px;
+      padding: 8px 4px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      cursor: grab;
+      box-shadow: 0 4px 10px rgba(120, 90, 130, 0.08);
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+      touch-action: none;
+    }
+
+    .draggable-item:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 7px 14px rgba(120, 90, 130, 0.14);
+    }
+
+    .draggable-item.dragging-source {
+      opacity: 0.35;
+    }
+
+    .item-emoji {
+      font-size: 1.85rem;
+      line-height: 1.05;
+      pointer-events: none;
+    }
+
+    .item-label {
+      font-size: 0.7rem;
+      font-weight: 800;
+      color: var(--soft);
+      pointer-events: none;
+    }
+
+    .drag-ghost {
+      position: fixed;
+      z-index: 9999;
+      pointer-events: none;
+      font-size: 2.6rem;
+      transform: translate(-50%, -50%) scale(1.1);
+      filter: drop-shadow(0 10px 16px rgba(70, 55, 74, 0.25));
+      display: none;
+    }
+
+    .modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(70, 55, 74, 0.38);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 50;
+      padding: 16px;
+    }
+
+    .modal.show {
+      display: flex;
+    }
+
+    .modal-box {
+      background: #fff;
+      border: 3px solid var(--pink);
+      border-radius: 28px;
+      padding: 26px;
+      max-width: 360px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 18px 40px rgba(70, 55, 74, 0.22);
+    }
+
+    .modal-box h2 {
+      margin: 6px 0;
+      font-size: 1.5rem;
+    }
+
+    .modal-box p {
+      margin: 0 0 18px;
+      color: var(--soft);
+      font-weight: 700;
+    }
+
+    .btn-play {
+      width: 100%;
+      border: none;
+      border-radius: 16px;
+      padding: 12px;
+      font-family: inherit;
+      font-weight: 900;
+      font-size: 1rem;
+      background: linear-gradient(135deg, #ffafd2, #ff8fab);
+      color: #fff;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="title-group">
+        <span style="font-size: 1.5rem;">🧁</span>
+        <span>Pastel Café Infinito</span>
+      </div>
+      <div class="hud-group">
+        <div class="hud-pill" id="livesHud">❤️❤️❤️</div>
+        <div class="hud-pill">⭐ <span id="scoreHud">0</span></div>
+        <div class="hud-pill">😊 <span id="servedHud">0</span></div>
+        <button class="btn-reset" id="resetBtn">Reiniciar</button>
+      </div>
+    </header>
+
+    <section class="cafe-stage">
+      <div class="cafe-bunting">
+        <span>🚩</span><span>🏳️</span><span>🚩</span><span>🏳️</span><span>🚩</span><span>🏳️</span><span>🚩</span><span>🏳️</span><span>🚩</span>
+      </div>
+      <div class="slots-grid" id="slotsGrid"></div>
+    </section>
+
+    <section class="counter-grid">
+      <div class="station">
+        <div class="station-top">
+          <span>🥐 Panadería (Arrastra)</span>
+          <div class="regen-pill">
+            <span>🔄 <span id="breadTimerText">10s</span></span>
+            <div class="regen-mini-bar"><div class="regen-mini-fill" id="breadRegenBar"></div></div>
+          </div>
+        </div>
+        <div class="items-tray" id="breadTray"></div>
+      </div>
+
+      <div class="station">
+        <div class="station-top">
+          <span>☕ Cafetería (Arrastra)</span>
+          <div class="regen-pill">
+            <span>🔄 <span id="coffeeTimerText">10s</span></span>
+            <div class="regen-mini-bar"><div class="regen-mini-fill" id="coffeeRegenBar"></div></div>
+          </div>
+        </div>
+        <div class="items-tray" id="coffeeTray"></div>
+      </div>
+    </section>
+  </div>
+
+  <div class="drag-ghost" id="dragGhost"></div>
+
+  <div class="modal" id="gameOverModal">
+    <div class="modal-box">
+      <div style="font-size: 3rem;">😿</div>
+      <h2>¡Sin vidas!</h2>
+      <p id="finalStats">Serviste 0 clientes · 0 pts</p>
+      <button class="btn-play" id="playAgainBtn">Jugar de nuevo</button>
+    </div>
+  </div>
+
+  <script>
+    const BREADS = [
+      { id: "baguette", emoji: "🥖", label: "Baguette" },
+      { id: "croissant", emoji: "🥐", label: "Croissant" },
+      { id: "pretzel", emoji: "🥨", label: "Pretzel" },
+      { id: "pancake", emoji: "🥞", label: "Hotcake" },
+      { id: "waffle", emoji: "🧇", label: "Waffle" }
+    ];
+
+    const COFFEES = [
+      { id: "espresso", emoji: "☕", label: "Café" },
+      { id: "iced_tea", emoji: "🧋", label: "Bubble" },
+      { id: "matcha", emoji: "🍵", label: "Matcha" },
+      { id: "milkshake", emoji: "🥤", label: "Batido" },
+      { id: "juice_box", emoji: "🧃", label: "Jugo" }
+    ];
+
+    const SHIRT_COLORS = ["#ffc8dd", "#b8f2e6", "#e2cfea", "#ffd6a5", "#bde0fe", "#fff3b0"];
+    const HAT_COLORS = ["#ff8fab", "#52b788", "#9d4edd", "#f48c06", "#3a86ff", "#e09f3e"];
+    const HAT_STYLES = ["cap", "beanie", "beret", "bow", "none"];
+    const FACES = ["^ω^", "•ᴗ•", "◕‿◕", "˘‿˘", "◉‿◉", "≧◡≦"];
+    const SKIN_COLORS = ["#ffe5d9", "#ffd7ba", "#f1c27d", "#e0ac69", "#c68642"];
+
+    const MAX_PATIENCE = 30;
+    const REGEN_TIME = 10;
+    const SLOT_COUNT = 4;
+
+    let state = {
+      lives: 3,
+      score: 0,
+      served: 0,
+      gameOver: false,
+      slots: [],
+      breads: [],
+      coffees: [],
+      regenTimer: REGEN_TIME,
+      nextId: 1
+    };
+
+    let activeDrag = null;
+
+    const el = {
+      livesHud: document.getElementById("livesHud"),
+      scoreHud: document.getElementById("scoreHud"),
+      servedHud: document.getElementById("servedHud"),
+      slotsGrid: document.getElementById("slotsGrid"),
+      breadTray: document.getElementById("breadTray"),
+      coffeeTray: document.getElementById("coffeeTray"),
+      breadTimerText: document.getElementById("breadTimerText"),
+      coffeeTimerText: document.getElementById("coffeeTimerText"),
+      breadRegenBar: document.getElementById("breadRegenBar"),
+      coffeeRegenBar: document.getElementById("coffeeRegenBar"),
+      dragGhost: document.getElementById("dragGhost"),
+      gameOverModal: document.getElementById("gameOverModal"),
+      finalStats: document.getElementById("finalStats"),
+      resetBtn: document.getElementById("resetBtn"),
+      playAgainBtn: document.getElementById("playAgainBtn")
+    };
+
+    function pickRandom(arr) {
+      return arr[Math.floor(Math.random() * arr.length)];
+    }
+
+    function createRandomCharacter() {
+      return {
+        skin: pickRandom(SKIN_COLORS),
+        shirt: pickRandom(SHIRT_COLORS),
+        hatColor: pickRandom(HAT_COLORS),
+        hatStyle: pickRandom(HAT_STYLES),
+        face: pickRandom(FACES),
+        blush: pickRandom(["#ff8fab", "#ffcad4", "#f4978e"])
+      };
+    }
+
+    function createRandomOrder() {
+      const wantBread = Math.random() < 0.85;
+      const wantCoffee = Math.random() < 0.85;
+      if (!wantBread && !wantCoffee) {
+        return { bread: pickRandom(BREADS).id, coffee: null, breadDone: false, coffeeDone: true };
+      }
+      return {
+        bread: wantBread ? pickRandom(BREADS).id : null,
+        coffee: wantCoffee ? pickRandom(COFFEES).id : null,
+        breadDone: !wantBread,
+        coffeeDone: !wantCoffee
+      };
+    }
+
+    function createClient() {
+      return {
+        uid: state.nextId++,
+        char: createRandomCharacter(),
+        order: createRandomOrder(),
+        patience: MAX_PATIENCE,
+        hitAnim: false
+      };
+    }
+
+    function generateTrayItems(sourceList) {
+      return Array.from({ length: 5 }, (_, idx) => {
+        const item = pickRandom(sourceList);
+        return {
+          slotIdx: idx,
+          uid: state.nextId++,
+          kind: sourceList === BREADS ? "bread" : "coffee",
+          itemId: item.id,
+          emoji: item.emoji,
+          label: item.label
+        };
+      });
+    }
+
+    function renderCharacterSVG(c) {
+      let hatSvg = "";
+      if (c.hatStyle === "cap") {
+        hatSvg = `
+          <path d="M24 30 Q42 10 60 30 Z" fill="${c.hatColor}" stroke="#46374a" stroke-width="2.5"/>
+          <rect x="34" y="27" width="34" height="6" rx="3" fill="${c.hatColor}" stroke="#46374a" stroke-width="2.5"/>
+        `;
+      } else if (c.hatStyle === "beanie") {
+        hatSvg = `
+          <path d="M25 32 Q42 10 59 32 Z" fill="${c.hatColor}" stroke="#46374a" stroke-width="2.5"/>
+          <circle cx="42" cy="13" r="6" fill="#fff" stroke="#46374a" stroke-width="2.5"/>
+        `;
+      } else if (c.hatStyle === "beret") {
+        hatSvg = `
+          <ellipse cx="43" cy="24" rx="22" ry="9" transform="rotate(-12 43 24)" fill="${c.hatColor}" stroke="#46374a" stroke-width="2.5"/>
+        `;
+      } else if (c.hatStyle === "bow") {
+        hatSvg = `
+          <polygon points="42,24 28,16 30,30" fill="${c.hatColor}" stroke="#46374a" stroke-width="2"/>
+          <polygon points="42,24 56,16 54,30" fill="${c.hatColor}" stroke="#46374a" stroke-width="2"/>
+          <circle cx="42" cy="24" r="4" fill="#fff" stroke="#46374a" stroke-width="2"/>
+        `;
+      }
+
+      return `
+        <svg width="84" height="92" viewBox="0 0 84 92">
+          <path d="M18 90 Q20 62 42 62 Q64 62 66 90 Z" fill="${c.shirt}" stroke="#46374a" stroke-width="2.8"/>
+          <circle cx="42" cy="44" r="19" fill="${c.skin}" stroke="#46374a" stroke-width="2.8"/>
+          <ellipse cx="30" cy="48" rx="4.2" ry="2.6" fill="${c.blush}" opacity="0.75"/>
+          <ellipse cx="54" cy="48" rx="4.2" ry="2.6" fill="${c.blush}" opacity="0.75"/>
+          <text x="42" y="48" text-anchor="middle" font-size="11.5" font-weight="900" fill="#46374a">${c.face}</text>
+          ${hatSvg}
+        </svg>
+      `;
+    }
+
+    function initGame() {
+      state.lives = 3;
+      state.score = 0;
+      state.served = 0;
+      state.gameOver = false;
+      state.nextId = 1;
+      state.regenTimer = REGEN_TIME;
+      state.breads = generateTrayItems(BREADS);
+      state.coffees = generateTrayItems(COFFEES);
+      state.slots = Array.from({ length: SLOT_COUNT }, () => createClient());
+      activeDrag = null;
+      el.dragGhost.style.display = "none";
+
+      el.gameOverModal.classList.remove("show");
+      renderAll();
+    }
+
+    function updateHud() {
+      el.livesHud.textContent = "❤️".repeat(Math.max(0, state.lives)) + "🖤".repeat(Math.max(0, 3 - state.lives));
+      el.scoreHud.textContent = state.score;
+      el.servedHud.textContent = state.served;
+    }
+
+    function renderSlots() {
+      const hoveredSlot = activeDrag ? activeDrag.hoveredSlot : null;
+
+      el.slotsGrid.innerHTML = state.slots.map((client, idx) => {
+        if (!client) {
+          return `<div class="client-spot empty">✨ Llegando...</div>`;
+        }
+
+        const breadObj = client.order.bread ? BREADS.find(b => b.id === client.order.bread) : null;
+        const coffeeObj = client.order.coffee ? COFFEES.find(c => c.id === client.order.coffee) : null;
+        const pct = Math.max(0, Math.min(100, (client.patience / MAX_PATIENCE) * 100));
+        const isOver = hoveredSlot === idx;
+
+        return `
+          <div
+            class="client-spot ${client.hitAnim ? "flash-hit" : ""} ${isOver ? "drag-over" : ""}"
+            data-slot="${idx}"
+          >
+            <div class="bubble">
+              ${breadObj ? `
+                <div class="req-item ${client.order.breadDone ? "done" : ""}">
+                  <span>${breadObj.emoji}</span>
+                  <span class="req-tag">${client.order.breadDone ? "✓" : ""}</span>
+                </div>
+              ` : ""}
+              ${coffeeObj ? `
+                <div class="req-item ${client.order.coffeeDone ? "done" : ""}">
+                  <span>${coffeeObj.emoji}</span>
+                  <span class="req-tag">${client.order.coffeeDone ? "✓" : ""}</span>
+                </div>
+              ` : ""}
+            </div>
+
+            ${renderCharacterSVG(client.char)}
+
+            <div class="patience-wrap">
+              <span>${Math.ceil(client.patience)}s</span>
+              <div class="patience-bar">
+                <div class="patience-fill" style="width:${pct}%"></div>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderTray(container, items) {
+      container.innerHTML = items.map(item => {
+        const isDraggingThis = activeDrag && activeDrag.uid === item.uid;
+        return `
+          <div
+            class="draggable-item ${isDraggingThis ? "dragging-source" : ""}"
+            data-uid="${item.uid}"
+            data-kind="${item.kind}"
+            data-item-id="${item.itemId}"
+            data-emoji="${item.emoji}"
+          >
+            <span class="item-emoji">${item.emoji}</span>
+            <span class="item-label">${item.label}</span>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderRegenTimers() {
+      const sec = Math.ceil(state.regenTimer);
+      const pct = Math.max(0, Math.min(100, (state.regenTimer / REGEN_TIME) * 100));
+      el.breadTimerText.textContent = `${sec}s`;
+      el.coffeeTimerText.textContent = `${sec}s`;
+      el.breadRegenBar.style.width = `${pct}%`;
+      el.coffeeRegenBar.style.width = `${pct}%`;
+    }
+
+    function renderAll() {
+      updateHud();
+      renderSlots();
+      renderTray(el.breadTray, state.breads);
+      renderTray(el.coffeeTray, state.coffees);
+      renderRegenTimers();
+    }
+
+    /* POINTER DRAG & DROP (MOUSE + TOUCH + PEN) */
+    document.addEventListener("pointerdown", (e) => {
+      if (state.gameOver || e.button > 0) return;
+      const card = e.target.closest(".draggable-item");
+      if (!card) return;
+
+      e.preventDefault();
+      const uid = Number(card.dataset.uid);
+      const kind = card.dataset.kind;
+      const itemId = card.dataset.itemId;
+      const emoji = card.dataset.emoji;
+
+      activeDrag = {
+        uid,
+        kind,
+        itemId,
+        emoji,
+        hoveredSlot: null
+      };
+
+      el.dragGhost.textContent = emoji;
+      el.dragGhost.style.left = `${e.clientX}px`;
+      el.dragGhost.style.top = `${e.clientY}px`;
+      el.dragGhost.style.display = "block";
+
+      card.classList.add("dragging-source");
+    });
+
+    document.addEventListener("pointermove", (e) => {
+      if (!activeDrag) return;
+      el.dragGhost.style.left = `${e.clientX}px`;
+      el.dragGhost.style.top = `${e.clientY}px`;
+
+      const elementsAtPoint = document.elementsFromPoint(e.clientX, e.clientY);
+      const spot = elementsAtPoint.find(node => node.classList && node.classList.contains("client-spot"));
+      const slotIdx = spot && spot.dataset.slot !== undefined ? Number(spot.dataset.slot) : null;
+
+      if (activeDrag.hoveredSlot !== slotIdx) {
+        activeDrag.hoveredSlot = slotIdx;
+        document.querySelectorAll(".client-spot").forEach(s => {
+          s.classList.toggle("drag-over", Number(s.dataset.slot) === slotIdx);
+        });
+      }
+    });
+
+    document.addEventListener("pointerup", (e) => {
+      if (!activeDrag) return;
+
+      const elementsAtPoint = document.elementsFromPoint(e.clientX, e.clientY);
+      const spot = elementsAtPoint.find(node => node.classList && node.classList.contains("client-spot"));
+      const slotIdx = spot && spot.dataset.slot !== undefined ? Number(spot.dataset.slot) : null;
+
+      const payload = {
+        uid: activeDrag.uid,
+        kind: activeDrag.kind,
+        itemId: activeDrag.itemId,
+        emoji: activeDrag.emoji
+      };
+
+      activeDrag = null;
+      el.dragGhost.style.display = "none";
+      document.querySelectorAll(".dragging-source").forEach(c => c.classList.remove("dragging-source"));
+      document.querySelectorAll(".client-spot.drag-over").forEach(s => s.classList.remove("drag-over"));
+
+      if (slotIdx !== null) {
+        applyItemToSlot(payload, slotIdx);
+      }
+    });
+
+    /* GAMEPLAY LOGIC */
+    function consumeTrayItem(uid, kind) {
+      if (kind === "bread") {
+        state.breads = state.breads.filter(item => item.uid !== uid);
+        renderTray(el.breadTray, state.breads);
+      } else {
+        state.coffees = state.coffees.filter(item => item.uid !== uid);
+        renderTray(el.coffeeTray, state.coffees);
+      }
+    }
+
+    function applyItemToSlot(payload, slotIdx) {
+      if (state.gameOver) return;
+      const client = state.slots[slotIdx];
+      if (!client) return;
+
+      let matched = false;
+
+      if (payload.kind === "bread") {
+        if (client.order.bread === payload.itemId && !client.order.breadDone) {
+          client.order.breadDone = true;
+          matched = true;
+        }
+      } else if (payload.kind === "coffee") {
+        if (client.order.coffee === payload.itemId && !client.order.coffeeDone) {
+          client.order.coffeeDone = true;
+          matched = true;
+        }
+      }
+
+      if (matched) {
+        consumeTrayItem(payload.uid, payload.kind);
+        state.score += 25;
+
+        if (client.order.breadDone && client.order.coffeeDone) {
+          state.score += 50 + Math.ceil(client.patience * 2);
+          state.served += 1;
+          state.slots[slotIdx] = null;
+
+          setTimeout(() => {
+            if (!state.gameOver) {
+              state.slots[slotIdx] = createClient();
+              renderSlots();
+            }
+          }, 420);
+        }
+
+        updateHud();
+        renderSlots();
+      } else {
+        client.patience = Math.max(0, +(client.patience - 2).toFixed(1));
+        client.hitAnim = true;
+        renderSlots();
+        setTimeout(() => {
+          if (state.slots[slotIdx] && state.slots[slotIdx].uid === client.uid) {
+            state.slots[slotIdx].hitAnim = false;
+            renderSlots();
+          }
+        }, 260);
+
+        if (client.patience <= 0) {
+          handleClientPatienceOut(slotIdx);
+        }
+      }
+    }
+
+    function handleClientPatienceOut(slotIdx) {
+      state.lives -= 1;
+      state.slots[slotIdx] = null;
+      updateHud();
+
+      if (state.lives <= 0) {
+        state.gameOver = true;
+        el.finalStats.textContent = `Serviste ${state.served} clientes · ${state.score} pts`;
+        el.gameOverModal.classList.add("show");
+        renderSlots();
+        return;
+      }
+
+      renderSlots();
+      setTimeout(() => {
+        if (!state.gameOver) {
+          state.slots[slotIdx] = createClient();
+          renderSlots();
+        }
+      }, 450);
+    }
+
+    setInterval(() => {
+      if (state.gameOver) return;
+
+      const dt = 0.1;
+
+      state.regenTimer = Math.max(0, +(state.regenTimer - dt).toFixed(2));
+      if (state.regenTimer <= 0) {
+        state.regenTimer = REGEN_TIME;
+        state.breads = generateTrayItems(BREADS);
+        state.coffees = generateTrayItems(COFFEES);
+        renderTray(el.breadTray, state.breads);
+        renderTray(el.coffeeTray, state.coffees);
+      }
+      renderRegenTimers();
+
+      for (let i = 0; i < state.slots.length; i++) {
+        const client = state.slots[i];
+        if (!client) continue;
+        client.patience = Math.max(0, +(client.patience - dt).toFixed(2));
+        if (client.patience <= 0) {
+          handleClientPatienceOut(i);
+          if (state.gameOver) break;
+        }
+      }
+
+      if (!state.gameOver) {
+        renderSlots();
+      }
+    }, 100);
+
+    el.resetBtn.addEventListener("click", initGame);
+    el.playAgainBtn.addEventListener("click", initGame);
+
+    initGame();
+  </script>
+</body>
+</html>

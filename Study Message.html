@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Study Message</title>
+    <style>
+        :root {
+            --bg-color: #141419;
+            --container-bg: #22222b;
+            --text-color: #ffffff;
+            --accent-color: #6366f1;
+            --btn-bg: #2d2d3a;
+            --btn-hover: #3f3f52;
+        }
+
+        body {
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 20px;
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 25px;
+        }
+
+        h1.page-title {
+            margin: 0;
+            font-size: 28px;
+            color: var(--accent-color);
+            letter-spacing: 1px;
+        }
+
+        /* --- CONTENEDOR PRINCIPAL --- */
+        .main-layout {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 25px;
+            width: 100%;
+            max-width: 1100px;
+            justify-content: center;
+        }
+
+        /* --- CALCULADORA CIENTÍFICA --- */
+        .calc-container {
+            background: var(--container-bg);
+            padding: 25px;
+            border-radius: 20px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.6);
+            flex: 1;
+            min-width: 360px;
+            max-width: 480px;
+        }
+
+        #calc-screen {
+            width: 100%;
+            height: 80px;
+            background: #0d0d11;
+            color: #34d399;
+            text-align: right;
+            padding: 15px;
+            font-size: 32px;
+            border: 2px solid #333;
+            border-radius: 12px;
+            margin-bottom: 15px;
+            box-sizing: border-box;
+            font-family: monospace;
+            color: #34d399;
+        }
+
+        .calc-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 10px;
+        }
+
+        .c-btn {
+            padding: 18px 10px;
+            border-radius: 10px;
+            border: none;
+            cursor: pointer;
+            font-size: 18px;
+            font-weight: 600;
+            background: var(--btn-bg);
+            color: white;
+            transition: background 0.2s, transform 0.1s;
+        }
+
+        .c-btn:hover { background: var(--btn-hover); }
+        .c-btn:active { transform: scale(0.95); }
+
+        .btn-op { background: #3b82f6; }
+        .btn-op:hover { background: #2563eb; }
+        .btn-sci { background: #4b5563; font-size: 15px; }
+        .btn-sci:hover { background: #374151; }
+        .btn-clear { background: #ef4444; }
+        .btn-clear:hover { background: #dc2626; }
+        .btn-equal { background: var(--accent-color); grid-column: span 2; }
+        .btn-equal:hover { background: #4f46e5; }
+
+        /* --- ÁREA DE NOTAS (PAPEL) --- */
+        .notes-container {
+            flex: 1;
+            min-width: 360px;
+            background: var(--container-bg);
+            padding: 25px;
+            border-radius: 20px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.6);
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .notes-header {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .notes-top-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .notes-tools {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        /* --- TEMPORIZADOR DISEÑO COMPACTO --- */
+        .timer-box {
+            display: flex;
+            align-items: center;
+            background: #1a1a24;
+            padding: 6px 12px;
+            border-radius: 8px;
+            border: 1px solid #444;
+            gap: 10px;
+        }
+
+        #timer-display {
+            font-family: monospace;
+            font-size: 18px;
+            font-weight: bold;
+            color: #ff8a65;
+        }
+
+        .timer-btn {
+            background: #374151;
+            color: white;
+            border: none;
+            padding: 4px 8px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: bold;
+        }
+        .timer-btn:hover { background: #4b5563; }
+
+        .action-btn {
+            background: var(--accent-color);
+            color: white;
+            border: none;
+            padding: 8px 15px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: 0.2s;
+        }
+        .action-btn:hover { filter: brightness(1.2); }
+
+        #notes-paper {
+            width: 100%;
+            height: 100%;
+            min-height: 300px;
+            background: #fef08a;
+            color: #1e293b;
+            border: none;
+            border-radius: 12px;
+            padding: 20px;
+            box-sizing: border-box;
+            font-size: 18px;
+            line-height: 1.5;
+            resize: none;
+            font-family: 'Courier New', Courier, monospace;
+            box-shadow: inset 0 0 10px rgba(0,0,0,0.1);
+            transition: background 0.3s;
+        }
+
+        input[type="color"] {
+            width: 35px;
+            height: 30px;
+            border: none;
+            cursor: pointer;
+            background: none;
+        }
+
+        /* --- ÁREA DE DIBUJO --- */
+        .canvas-container {
+            width: 100%;
+            max-width: 1100px;
+            background: var(--container-bg);
+            padding: 25px;
+            border-radius: 20px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.6);
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .canvas-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        #draw-canvas {
+            background: #ffffff;
+            border-radius: 12px;
+            cursor: crosshair;
+            width: 100%;
+            height: 350px;
+            touch-action: none; /* Evita scroll en móviles al dibujar */
+        }
+
+        /* --- SECCIÓN WIKIPEDIA --- */
+        .wiki-container {
+            width: 100%;
+            max-width: 1100px;
+            background: var(--container-bg);
+            padding: 25px;
+            border-radius: 20px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.6);
+            box-sizing: border-box;
+        }
+
+        .wiki-container h2 {
+            margin-top: 0;
+            color: #34d399;
+            border-bottom: 2px solid #334155;
+            padding-bottom: 10px;
+            font-size: 20px;
+        }
+
+        .wiki-content {
+            font-size: 16px;
+            line-height: 1.7;
+            color: #cbd5e1;
+        }
+
+        .wiki-source {
+            display: inline-block;
+            margin-top: 15px;
+            color: #6366f1;
+            text-decoration: none;
+            font-size: 14px;
+        }
+        .wiki-source:hover { text-decoration: underline; }
+    </style>
+</head>
+<body>
+
+    <h1 class="page-title">✏️ Study Message</h1>
+
+    <div class="main-layout">
+        <div class="calc-container">
+            <input type="text" id="calc-screen" value="0">
+            <div class="calc-grid">
+                <button class="c-btn btn-sci" onclick="pressSci('Math.sin')">sin</button>
+                <button class="c-btn btn-sci" onclick="pressSci('Math.cos')">cos</button>
+                <button class="c-btn btn-sci" onclick="pressSci('Math.tan')">tan</button>
+                <button class="c-btn btn-sci" onclick="pressSci('Math.PI')">π</button>
+                <button class="c-btn btn-clear" onclick="clearCalc()">C</button>
+
+                <button class="c-btn btn-sci" onclick="pressSci('Math.sqrt')">√</button>
+                <button class="c-btn btn-sci" onclick="pressSci('Math.pow')">xʸ</button>
+                <button class="c-btn btn-sci" onclick="pressSci('Math.log')">ln</button>
+                <button class="c-btn btn-sci" onclick="pressSci('Math.E')">e</button>
+                <button class="c-btn btn-op" onclick="pressCalc('/')">/</button>
+
+                <button class="c-btn" onclick="pressCalc('7')">7</button>
+                <button class="c-btn" onclick="pressCalc('8')">8</button>
+                <button class="c-btn" onclick="pressCalc('9')">9</button>
+                <button class="c-btn btn-op" onclick="pressCalc('*')">*</button>
+                <button class="c-btn btn-sci" onclick="pressCalc('(')">(</button>
+
+                <button class="c-btn" onclick="pressCalc('4')">4</button>
+                <button class="c-btn" onclick="pressCalc('5')">5</button>
+                <button class="c-btn" onclick="pressCalc('6')">6</button>
+                <button class="c-btn btn-op" onclick="pressCalc('-')">-</button>
+                <button class="c-btn btn-sci" onclick="pressCalc(')')">)</button>
+
+                <button class="c-btn" onclick="pressCalc('1')">1</button>
+                <button class="c-btn" onclick="pressCalc('2')">2</button>
+                <button class="c-btn" onclick="pressCalc('3')">3</button>
+                <button class="c-btn btn-op" onclick="pressCalc('+')">+</button>
+                <button class="c-btn btn-sci" onclick="backspace()">⌫</button>
+
+                <button class="c-btn" style="grid-column: span 2;" onclick="pressCalc('0')">0</button>
+                <button class="c-btn" onclick="pressCalc('.')">.</button>
+                <button class="c-btn btn-equal" onclick="calculate()">=</button>
+            </div>
+        </div>
+
+        <div class="notes-container">
+            <div class="notes-header">
+                <div class="notes-top-bar">
+                    <h3 style="margin:0;">Bloc de Notas</h3>
+                    
+                    <div class="timer-box">
+                        <span id="timer-display">25:00</span>
+                        <button class="timer-btn" id="timer-toggle-btn" onclick="toggleTimer()">▶</button>
+                        <button class="timer-btn" onclick="resetTimer()">🔄</button>
+                    </div>
+
+                    <div class="notes-tools">
+                        <label style="font-size: 13px; color:#aaa;">Fondo:</label>
+                        <input type="color" id="paperColor" value="#fef08a" oninput="changePaperColor(this.value)">
+                        <button class="action-btn" onclick="copyNotes()">📋 Copiar Texto</button>
+                    </div>
+                </div>
+            </div>
+            <textarea id="notes-paper" placeholder="Escribe lo que quieras aquí..."></textarea>
+        </div>
+    </div>
+
+    <div class="canvas-container">
+        <div class="canvas-header">
+            <h3 style="margin:0; color:#ffb74d;">🎨 Pizarra para Dibujar (Solo Negro)</h3>
+            <button class="action-btn" style="background:#ef4444;" onclick="clearCanvas()">🗑️ Limpiar Hoja</button>
+        </div>
+        <canvas id="draw-canvas"></canvas>
+    </div>
+
+    <div class="wiki-container">
+        <h2>¿Qué es la matemática?</h2>
+        <div class="wiki-content">
+            Las <b>matemáticas</b> o la <b>matemática</b> es una ciencia formal que, partiendo de axiomas y siguiendo el razonamiento lógico, estudia las propiedades, estructuras abstractas y relaciones entre entidades abstractas como números, figuras geométricas, iconos, glifos o símbolos en general.<br><br>
+            Se emplea en casi todos los campos del conocimiento humano, desde las ciencias naturales, la ingeniería, la medicina y las ciencias sociales, hasta disciplinas aparentemente desvinculadas como la música o el arte. Las matemáticas aplicadas, rama de las matemáticas destinada a la aplicación del conocimiento matemático a otros ámbitos, inspiran y hacen uso de nuevos descubrimientos matemáticos y, en ocasiones, conducen al desarrollo de disciplinas completamente nuevas.
+        </div>
+        <a class="wiki-source" href="https://es.wikipedia.org/wiki/Matem%C3%A1ticas" target="_blank">Ver artículo completo en Wikipedia ↗</a>
+    </div>
+
+    <script>
+        let screen = document.getElementById('calc-screen');
+
+        function pressCalc(val) {
+            if (screen.value === '0' && val !== '.') {
+                screen.value = val;
+            } else {
+                screen.value += val;
+            }
+        }
+
+        function pressSci(func) {
+            if (func === 'Math.PI' || func === 'Math.E') {
+                if (screen.value === '0') screen.value = '';
+                screen.value += func;
+            } else if (func === 'Math.pow') {
+                screen.value += '**';
+            } else {
+                if (screen.value === '0') screen.value = '';
+                screen.value += func + '(';
+            }
+        }
+
+        function clearCalc() {
+            screen.value = '0';
+        }
+
+        function backspace() {
+            if (screen.value.length > 1) {
+                screen.value = screen.value.slice(0, -1);
+            } else {
+                screen.value = '0';
+            }
+        }
+
+        function calculate() {
+            try {
+                let expression = screen.value;
+                
+                // TRADUCCIÓN AUTOMÁTICA EXTRA: Si el usuario escribe palabras en vez de métodos directos, los parseamos
+                expression = expression.replace(/sin\(/g, 'Math.sin(');
+                expression = expression.replace(/cos\(/g, 'Math.cos(');
+                expression = expression.replace(/tan\(/g, 'Math.tan(');
+                expression = expression.replace(/log\(/g, 'Math.log(');
+                expression = expression.replace(/ln\(/g, 'Math.log(');
+                expression = expression.replace(/sqrt\(/g, 'Math.sqrt(');
+                expression = expression.replace(/pi/gi, 'Math.PI');
+                expression = expression.replace(/e/g, 'Math.E');
+
+                let result = eval(expression);
+                if (result === undefined || isNaN(result)) throw new Error();
+                screen.value = Number(result.toFixed(8)).toString();
+            } catch (error) {
+                screen.value = 'Error';
+                setTimeout(clearCalc, 1500);
+            }
+        }
+
+        /* --- TEMPORIZADOR DE 25 MINUTOS Y ALARMA --- */
+        let timerInterval = null;
+        let timeRemaining = 25 * 60; // 25 minutos en segundos
+        let isPaused = true;
+
+        function updateTimerDisplay() {
+            let minutes = Math.floor(timeRemaining / 60);
+            let seconds = timeRemaining % 60;
+            document.getElementById('timer-display').innerText = 
+                `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+        }
+
+        function toggleTimer() {
+            const btn = document.getElementById('timer-toggle-btn');
+            if (isPaused) {
+                isPaused = false;
+                btn.innerText = "⏸";
+                timerInterval = setInterval(() => {
+                    if (timeRemaining > 0) {
+                        timeRemaining--;
+                        updateTimerDisplay();
+                    } else {
+                        clearInterval(timerInterval);
+                        playAlarm();
+                        resetTimer();
+                    }
+                }, 1000);
+            } else {
+                isPaused = true;
+                btn.innerText = "▶";
+                clearInterval(timerInterval);
+            }
+        }
+
+        function resetTimer() {
+            clearInterval(timerInterval);
+            timeRemaining = 25 * 60;
+            isPaused = true;
+            document.getElementById('timer-toggle-btn').innerText = "▶";
+            updateTimerDisplay();
+        }
+
+        function playAlarm() {
+            // Genera un sonido de alarma sintético usando la Web Audio API
+            try {
+                let context = new (window.AudioContext || window.webkitAudioContext)();
+                let osc = context.createOscillator();
+                let gain = context.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(880, context.currentTime); // Nota La alta
+                gain.gain.setValueAtTime(0.5, context.currentTime);
+                osc.connect(gain);
+                gain.connect(context.destination);
+                osc.start();
+                // Parar después de 1.5 segundos
+                setTimeout(() => osc.stop(), 1500);
+                alert("⏰ ¡Tiempo terminado! Descansa un poco.");
+            } catch (e) {
+                alert("⏰ ¡Tiempo terminado!");
+            }
+        }
+
+        /* --- FUNCIONES DE NOTAS --- */
+        function changePaperColor(color) {
+            document.getElementById('notes-paper').style.backgroundColor = color;
+        }
+
+        function copyNotes() {
+            const paper = document.getElementById('notes-paper');
+            if (paper.value.trim() === "") return;
+            paper.select();
+            navigator.clipboard.writeText(paper.value);
+            
+            const btn = document.querySelector('.action-btn');
+            const originalText = btn.innerText;
+            btn.innerText = "¡Copiado! ✓";
+            setTimeout(() => btn.innerText = originalText, 1500);
+        }
+
+        /* --- PIZARRA DE DIBUJO --- */
+        const canvas = document.getElementById('draw-canvas');
+        const ctx = canvas.getContext('2d');
+        let drawing = false;
+
+        // Ajustar tamaño del área de dibujo internamente
+        function resizeCanvas() {
+            canvas.width = canvas.offsetWidth;
+            canvas.height = canvas.offsetHeight;
+            ctx.lineCap = 'round';
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = '#000000'; // Solo Negro
+        }
+
+        window.addEventListener('load', resizeCanvas);
+        window.addEventListener('resize', resizeCanvas);
+
+        function startDrawing(e) {
+            drawing = true;
+            draw(e);
+        }
+
+        function stopDrawing() {
+            drawing = false;
+            ctx.beginPath();
+        }
+
+        function draw(e) {
+            if (!drawing) return;
+            e.preventDefault();
+
+            // Obtener coordenadas correctas de ratón o toque
+            const rect = canvas.getBoundingClientRect();
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+            
+            const x = clientX - rect.left;
+            const y = clientY - rect.top;
+
+            ctx.lineTo(x, y);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(x, y);
+        }
+
+        canvas.addEventListener('mousedown', startDrawing);
+        canvas.addEventListener('mousemove', draw);
+        canvas.addEventListener('mouseup', stopDrawing);
+        canvas.addEventListener('mouseleave', stopDrawing);
+
+        canvas.addEventListener('touchstart', startDrawing);
+        canvas.addEventListener('touchmove', draw);
+        canvas.addEventListener('touchend', stopDrawing);
+
+        function clearCanvas() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+    </script>
+</body>
+</html>

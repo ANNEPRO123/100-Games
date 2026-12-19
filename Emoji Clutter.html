@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Emoji Clutter</title>
+  <style>
+    :root {
+      --bg: #080d1a;
+      --panel: #10192e;
+      --panel-2: #172442;
+      --border: #253966;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --gold: #facc15;
+      --ok: #22c55e;
+      --danger: #f43f5e;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      user-select: none;
+    }
+
+    body {
+      background: radial-gradient(circle at top, #16284d 0%, var(--bg) 74%);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 14px;
+      gap: 12px;
+    }
+
+    header {
+      width: 100%;
+      max-width: 900px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    header h1 {
+      font-size: 1.45rem;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    button.btn {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 13px;
+      font-size: 0.82rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    button.btn:hover:not(:disabled) {
+      border-color: var(--accent);
+      background: #1f325c;
+    }
+
+    button.btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    button.btn.primary {
+      background: #0284c7;
+      border-color: var(--accent);
+    }
+
+    .card {
+      width: 100%;
+      max-width: 900px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 12px;
+      box-shadow: 0 22px 50px rgba(0, 0, 0, 0.52);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .hud {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 4px 8px;
+      font-size: 0.88rem;
+      font-weight: 800;
+    }
+
+    .hud strong {
+      color: var(--gold);
+    }
+
+    .hud .time.low strong {
+      color: var(--danger);
+    }
+
+    .canvas-wrap {
+      border-radius: 12px;
+      overflow: hidden;
+      border: 2px solid #223561;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      background: #0b1224;
+      cursor: pointer;
+      touch-action: none;
+    }
+
+    .hint {
+      font-size: 0.78rem;
+      color: var(--muted);
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>🌀 Emoji Clutter</h1>
+    <div class="controls">
+      <button id="shuffleBtn" class="btn">🔀 Shuffle (3)</button>
+      <button id="restartBtn" class="btn primary">🔄 New Game</button>
+    </div>
+  </header>
+
+  <main class="card">
+    <div class="hud">
+      <span>Round: <strong id="roundVal">1</strong></span>
+      <span>Pairs Left: <strong id="pairsVal">0</strong></span>
+      <span>Score: <strong id="scoreVal">0</strong> · Streak: <strong id="streakVal">0x</strong></span>
+      <span class="time" id="timeWrap">Time: <strong id="timeVal">60.0s</strong></span>
+    </div>
+
+    <div class="canvas-wrap">
+      <canvas id="clutterCanvas" width="860" height="500"></canvas>
+    </div>
+
+    <div class="hint">
+      Find and click matching pairs of emojis buried in the clutter · Fast matches build streaks and add bonus time
+    </div>
+  </main>
+
+  <script>
+    const canvas = document.getElementById("clutterCanvas");
+    const ctx = canvas.getContext("2d");
+
+    const roundValEl = document.getElementById("roundVal");
+    const pairsValEl = document.getElementById("pairsVal");
+    const scoreValEl = document.getElementById("scoreVal");
+    const streakValEl = document.getElementById("streakVal");
+    const timeValEl = document.getElementById("timeVal");
+    const timeWrapEl = document.getElementById("timeWrap");
+    const shuffleBtn = document.getElementById("shuffleBtn");
+    const restartBtn = document.getElementById("restartBtn");
+
+    const EMOJI_POOL = [
+      "🍕", "🍔", "🌮", "🍣", "🍩", "🍓", "🍉", "🥑", "🍦", "🥐",
+      "🐶", "🐱", "🦊", "🐼", "🐸", "🐙", "🦄", "🦖", "🐝", "🦋",
+      "🚀", "🛸", "⚓", "🎸", "🎮", "💎", "🔮", "🧭", "🎈", "👑",
+      "🌵", "🌈", "🔥", "⚡", "❄️", "🌙", "☀️", "🍀", "🍄", "🎃"
+    ];
+
+    const HIT_RADIUS = 24;
+
+    let round = 1;
+    let score = 0;
+    let streak = 0;
+    let timeLeft = 60;
+    let shufflesLeft = 3;
+    let gameOver = false;
+    let roundTransition = false;
+
+    // Each item: { id, emoji, x, y, rot, scale, isPair, matched }
+    let items = [];
+    let selectedId = null;
+    let flashWrong = null; // { aId, bId, timer }
+    let popEffects = []; // { x, y, text, timer }
+
+    function shuffleArray(arr) {
+      const copy = arr.slice();
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function scatterPosition() {
+      const padX = 42;
+      const padY = 42;
+      return {
+        x: padX + Math.random() * (canvas.width - padX * 2),
+        y: padY + Math.random() * (canvas.height - padY * 2),
+        rot: (Math.random() - 0.5) * 0.75,
+        scale: 0.92 + Math.random() * 0.22
+      };
+    }
+
+    function buildRound(rNum) {
+      round = rNum;
+      roundTransition = false;
+      selectedId = null;
+      flashWrong = null;
+
+      const pairCount = Math.min(14, 7 + rNum);
+      const distractorCount = Math.min(56, 22 + rNum * 6);
+
+      const shuffledPool = shuffleArray(EMOJI_POOL);
+      const pairEmojis = shuffledPool.slice(0, pairCount);
+      const distractorEmojis = shuffledPool.slice(pairCount);
+
+      items = [];
+      let nextId = 1;
+
+      for (const em of pairEmojis) {
+        for (let k = 0; k < 2; k++) {
+          const pos = scatterPosition();
+          items.push({
+            id: nextId++,
+            emoji: em,
+            x: pos.x,
+            y: pos.y,
+            rot: pos.rot,
+            scale: pos.scale,
+            isPair: true,
+            matched: false
+          });
+        }
+      }
+
+      for (let i = 0; i < distractorCount; i++) {
+        const em = distractorEmojis[i % distractorEmojis.length];
+        const pos = scatterPosition();
+        items.push({
+          id: nextId++,
+          emoji: em,
+          x: pos.x,
+          y: pos.y,
+          rot: pos.rot,
+          scale: pos.scale,
+          isPair: false,
+          matched: false
+        });
+      }
+
+      // Shuffle draw/click order so pairs mix naturally with clutter
+      items = shuffleArray(items);
+      updateHud();
+    }
+
+    function startNewGame() {
+      score = 0;
+      streak = 0;
+      timeLeft = 60;
+      shufflesLeft = 3;
+      gameOver = false;
+      popEffects = [];
+      buildRound(1);
+    }
+
+    function countUnmatchedPairs() {
+      const unmatchedPairItems = items.filter((it) => it.isPair && !it.matched).length;
+      return Math.floor(unmatchedPairItems / 2);
+    }
+
+    function updateHud() {
+      roundValEl.textContent = round;
+      pairsValEl.textContent = countUnmatchedPairs();
+      scoreValEl.textContent = score;
+      streakValEl.textContent = `${streak}x`;
+      timeValEl.textContent = `${Math.max(0, timeLeft).toFixed(1)}s`;
+      timeWrapEl.classList.toggle("low", timeLeft <= 10);
+      shuffleBtn.textContent = `🔀 Shuffle (${shufflesLeft})`;
+      shuffleBtn.disabled = shufflesLeft <= 0 || gameOver || roundTransition;
+    }
+
+    function shufflePositions() {
+      if (shufflesLeft <= 0 || gameOver || roundTransition) return;
+      shufflesLeft--;
+      selectedId = null;
+      for (const it of items) {
+        if (it.matched) continue;
+        const pos = scatterPosition();
+        it.x = pos.x;
+        it.y = pos.y;
+        it.rot = pos.rot;
+      }
+      items = shuffleArray(items);
+      updateHud();
+    }
+
+    function getCanvasPos(e) {
+      const rect = canvas.getBoundingClientRect();
+      return {
+        x: ((e.clientX - rect.left) / rect.width) * canvas.width,
+        y: ((e.clientY - rect.top) / rect.height) * canvas.height
+      };
+    }
+
+    function hitItemAt(px, py) {
+      // Iterate from top-most drawn item to bottom-most
+      for (let i = items.length - 1; i >= 0; i--) {
+        const it = items[i];
+        if (it.matched) continue;
+        const dist = Math.hypot(px - it.x, py - it.y);
+        if (dist <= HIT_RADIUS) {
+          return it;
+        }
+      }
+      return null;
+    }
+
+    canvas.addEventListener("pointerdown", (e) => {
+      if (gameOver) {
+        startNewGame();
+        return;
+      }
+      if (roundTransition) return;
+
+      const pt = getCanvasPos(e);
+      const clicked = hitItemAt(pt.x, pt.y);
+      if (!clicked) {
+        selectedId = null;
+        return;
+      }
+
+      // Bring clicked item to front for clear visual feedback
+      const idx = items.indexOf(clicked);
+      if (idx !== -1) {
+        items.splice(idx, 1);
+        items.push(clicked);
+      }
+
+      if (selectedId === null) {
+        selectedId = clicked.id;
+        return;
+      }
+
+      if (selectedId === clicked.id) {
+        selectedId = null;
+        return;
+      }
+
+      const first = items.find((it) => it.id === selectedId);
+      selectedId = null;
+
+      if (first && !first.matched && first.isPair && clicked.isPair && first.emoji === clicked.emoji) {
+        first.matched = true;
+        clicked.matched = true;
+        streak++;
+        const gained = 100 + Math.min(250, (streak - 1) * 25);
+        score += gained;
+        timeLeft = Math.min(99, timeLeft + 1.8);
+
+        popEffects.push({
+          x: clicked.x,
+          y: clicked.y - 12,
+          text: `+${gained} (+1.8s)`,
+          timer: 0.85
+        });
+
+        updateHud();
+
+        if (countUnmatchedPairs() === 0) {
+          roundTransition = true;
+          score += Math.ceil(timeLeft) * 10;
+          timeLeft = Math.min(99, timeLeft + 12);
+          updateHud();
+          setTimeout(() => {
+            if (!gameOver) buildRound(round + 1);
+          }, 650);
+        }
+      } else {
+        streak = 0;
+        flashWrong = {
+          aId: first ? first.id : null,
+          bId: clicked.id,
+          timer: 0.35
+        };
+        updateHud();
+      }
+    });
+
+    shuffleBtn.addEventListener("click", shufflePositions);
+    restartBtn.addEventListener("click", startNewGame);
+
+    function update(dt) {
+      if (!gameOver && !roundTransition) {
+        timeLeft -= dt;
+        if (timeLeft <= 0) {
+          timeLeft = 0;
+          gameOver = true;
+        }
+        updateHud();
+      }
+
+      if (flashWrong) {
+        flashWrong.timer -= dt;
+        if (flashWrong.timer <= 0) flashWrong = null;
+      }
+
+      for (let i = popEffects.length - 1; i >= 0; i--) {
+        popEffects[i].timer -= dt;
+        popEffects[i].y -= 28 * dt;
+        if (popEffects[i].timer <= 0) {
+          popEffects.splice(i, 1);
+        }
+      }
+    }
+
+    function render() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Subtle background grid
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.06)";
+      ctx.lineWidth = 1;
+      for (let x = 0; x <= canvas.width; x += 40) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, canvas.height);
+        ctx.stroke();
+      }
+      for (let y = 0; y <= canvas.height; y += 40) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(canvas.width, y);
+        ctx.stroke();
+      }
+
+      for (const it of items) {
+        if (it.matched) continue;
+        const isSel = it.id === selectedId;
+        const isWrong = flashWrong && (it.id === flashWrong.aId || it.id === flashWrong.bId);
+
+        ctx.save();
+        ctx.translate(it.x, it.y);
+
+        if (isSel || isWrong) {
+          ctx.beginPath();
+          ctx.arc(0, 0, 23, 0, Math.PI * 2);
+          ctx.fillStyle = isWrong ? "rgba(244, 63, 94, 0.26)" : "rgba(250, 204, 21, 0.25)";
+          ctx.fill();
+          ctx.lineWidth = 2.5;
+          ctx.strokeStyle = isWrong ? "#f43f5e" : "#facc15";
+          ctx.stroke();
+        }
+
+        ctx.rotate(it.rot);
+        ctx.scale(it.scale * (isSel ? 1.12 : 1), it.scale * (isSel ? 1.12 : 1));
+        ctx.font = "32px system-ui, 'Apple Color Emoji', 'Segoe UI Emoji', sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(it.emoji, 0, 2);
+        ctx.restore();
+      }
+
+      for (const p of popEffects) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, Math.min(1, p.timer / 0.85));
+        ctx.fillStyle = "#86efac";
+        ctx.font = "900 14px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(p.text, p.x, p.y);
+        ctx.restore();
+      }
+
+      if (roundTransition && !gameOver) {
+        ctx.save();
+        ctx.fillStyle = "rgba(8, 13, 26, 0.68)";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = "#fef08a";
+        ctx.font = "900 28px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(`Round ${round} Cleared! +12s`, canvas.width / 2, canvas.height / 2);
+        ctx.restore();
+      }
+
+      if (gameOver) {
+        ctx.save();
+        ctx.fillStyle = "rgba(8, 13, 26, 0.82)";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = "#fca5a5";
+        ctx.font = "900 30px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("Time's Up!", canvas.width / 2, canvas.height / 2 - 14);
+        ctx.fillStyle = "#f8fafc";
+        ctx.font = "800 16px system-ui, sans-serif";
+        ctx.fillText(`Final Score: ${score} · Reached Round ${round}`, canvas.width / 2, canvas.height / 2 + 18);
+        ctx.fillStyle = "#7dd3fc";
+        ctx.font = "700 14px system-ui, sans-serif";
+        ctx.fillText("Click anywhere to play again", canvas.width / 2, canvas.height / 2 + 46);
+        ctx.restore();
+      }
+    }
+
+    startNewGame();
+
+    let lastTime = performance.now();
+    function loop(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      update(dt);
+      render();
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>

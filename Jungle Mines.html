@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Emoji Jungle Mines</title>
+    <style>
+        body {
+            margin: 0;
+            background: #0b140d;
+            color: white;
+            font-family: 'Segoe UI', sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            user-select: none;
+        }
+
+        #ui-superior {
+            width: 420px;
+            display: flex;
+            justify-content: space-between;
+            background: #142418;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 15px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.6);
+            border: 1px solid #27442f;
+            box-sizing: border-box;
+            font-size: 18px;
+            font-weight: bold;
+        }
+
+        #tiempo { color: #ff3366; }
+        #puntos { color: #00ffcc; }
+        #vidas { color: #ffcc00; }
+
+        #tablero {
+            display: grid;
+            grid-template-columns: repeat(6, 65px);
+            grid-template-rows: repeat(6, 65px);
+            gap: 6px;
+            background: #080f0a;
+            padding: 12px;
+            border-radius: 12px;
+            border: 3px solid #27442f;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.8);
+        }
+
+        .casilla {
+            background: #1b3322;
+            border-radius: 8px;
+            font-size: 32px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            border: 1px solid #27442f;
+            font-weight: bold;
+        }
+
+        .revelada {
+            background: #2d2f33 !important;
+            cursor: default;
+            border-color: #444;
+        }
+
+        .numero-pista {
+            font-size: 24px;
+            color: #ffcc00;
+            font-family: monospace;
+        }
+
+        .overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100vw; height: 100vh;
+            background: rgba(5, 10, 5, 0.96);
+            z-index: 100;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+        }
+
+        .overlay h1 { font-size: 45px; margin-bottom: 10px; }
+        #overlay-ganar { color: #00ffcc; }
+        #overlay-perder { color: #ff3366; }
+
+        button {
+            background: #27442f; color: white; border: 1px solid #00ffcc;
+            padding: 12px 30px; font-size: 18px; border-radius: 5px;
+            cursor: pointer; margin-top: 20px; font-weight: bold;
+        }
+        button:hover { background: #386143; }
+    </style>
+</head>
+<body>
+
+    <div id="ui-superior">
+        <div>⏱️ <span id="tiempo">03:00</span></div>
+        <div>❤️ <span id="vidas">❤️❤️❤️</span></div>
+        <div>🏆 <span id="puntos">0</span> / 5,000</div>
+    </div>
+
+    <div id="tablero"></div>
+
+    <div id="overlay-ganar" class="overlay">
+        <h1>🌴 ¡SUPERASTE LA JUNGLA! 🏆</h1>
+        <p>Encontraste los tesoros y sumaste 5,000 puntos limpios.</p>
+        <button onclick="location.reload()">Siguiente Mapa</button>
+    </div>
+
+    <div id="overlay-perder" class="overlay">
+        <h1>💥 CAÍSTE EN LAS TRAMPAS 💥</h1>
+        <p id="motivo-derrota">Te quedaste sin recursos en la selva.</p>
+        <button onclick="location.reload()">Reintentar exploración</button>
+    </div>
+
+    <script>
+        const FILAS = 6;
+        const COLUMNAS = 6;
+        const TOTAL_FUEGOS = 7; // Cantidad de trampas ocultas
+
+        let tableroMatrix = []; 
+        let visibleMatrix = [];
+        let puntos = 0;
+        let vidas = 3;
+        let racha = 0;
+        let tiempoRestante = 180; // 3 minutos
+        let juegoActivo = true;
+
+        function iniciarJuego() {
+            const tableroHtml = document.getElementById('tablero');
+            tableroHtml.innerHTML = '';
+            
+            // Inicializar matrices vacías
+            tableroMatrix = Array(FILAS).fill(null).map(() => Array(COLUMNAS).fill(''));
+            visibleMatrix = Array(FILAS).fill(null).map(() => Array(COLUMNAS).fill(false));
+
+            // Colocar Fuegos (Trampas)
+            let fuegosColocados = 0;
+            while (fuegosColocados < TOTAL_FUEGOS) {
+                let f = Math.floor(Math.random() * FILAS);
+                let c = Math.floor(Math.random() * COLUMNAS);
+                if (tableroMatrix[f][c] === '') {
+                    tableroMatrix[f][c] = '🔥';
+                    fuegosColocados++;
+                }
+            }
+
+            // Colocar Tesoros: Coronas (👑) y Escudos (🛡️)
+            let objetosEspeciales = ['👑', '👑', '🛡️', '🛡️', '🛡️', '🛡️'];
+            objetosEspeciales.forEach(objeto => {
+                let colocado = false;
+                while (!colocado) {
+                    let f = Math.floor(Math.random() * FILAS);
+                    let c = Math.floor(Math.random() * COLUMNAS);
+                    if (tableroMatrix[f][c] === '') {
+                        tableroMatrix[f][c] = objeto;
+                        colocado = true;
+                    }
+                }
+            });
+
+            // Llenar el resto con Caras Felices que calculan fuegos adyacentes
+            for (let f = 0; f < FILAS; f++) {
+                for (let c = 0; c < COLUMNAS; c++) {
+                    if (tableroMatrix[f][c] === '') {
+                        let numFuegos = contarFuegosAdyacentes(f, c);
+                        tableroMatrix[f][c] = numFuegos > 0 ? numFuegos : '😀';
+                    }
+
+                    // Renderizar botones cubiertos de hierba
+                    const div = document.createElement('div');
+                    div.className = 'casilla';
+                    div.id = `${f}-${c}`;
+                    div.innerText = '🌿';
+                    div.onclick = () => descubrirCasilla(f, c, div);
+                    tableroHtml.appendChild(div);
+                }
+            }
+
+            setInterval(bucleTiempo, 1000);
+        }
+
+        function contarFuegosAdyacentes(f, c) {
+            let conteo = 0;
+            for (let i = -1; i <= 1; i++) {
+                for (let j = -1; j <= 1; j++) {
+                    if (f+i >= 0 && f+i < FILAS && c+j >= 0 && c+j < COLUMNAS) {
+                        if (tableroMatrix[f+i][c+j] === '🔥') conteo++;
+                    }
+                }
+            }
+            return conteo;
+        }
+
+        function descubrirCasilla(f, c, el) {
+            if (!juegoActivo || visibleMatrix[f][c]) return;
+
+            visibleMatrix[f][c] = true;
+            el.classList.add('revelada');
+            let contenido = tableroMatrix[f][c];
+
+            if (contenido === '🔥') {
+                el.innerText = '🔥';
+                vidas--;
+                racha = 0;
+                puntos -= 500;
+                if (puntos < 0) puntos = 0;
+                actualizarUI();
+                
+                if (vidas <= 0) terminarJuego(false, "Te quedaste sin vidas por las explosiones.");
+            } 
+            else {
+                racha++;
+                if (contenido === '👑') {
+                    puntos += 300;
+                    el.innerText = '👑';
+                } else if (contenido === '🛡️') {
+                    puntos += 150;
+                    el.innerText = '🛡️';
+                } else if (typeof contenido === 'number') {
+                    el.innerText = contenido;
+                    el.classList.add('numero-pista');
+                    puntos += 50;
+                } else {
+                    el.innerText = '😀';
+                    puntos += 50;
+                }
+
+                // Evaluar Racha de 3 seguidas libres de fuego
+                if (racha === 3) {
+                    puntos += 150; // Bono de racha
+                    racha = 0;
+                }
+
+                actualizarUI();
+
+                if (puntos >= 5000) terminarJuego(true);
+            }
+        }
+
+        function actualizarUI() {
+            document.getElementById('puntos').innerText = puntos.toLocaleString();
+            document.getElementById('vidas').innerText = '❤️'.repeat(vidas) + '🖤'.repeat(3 - vidas);
+        }
+
+        function bucleTiempo() {
+            if (!juegoActivo) return;
+            tiempoRestante--;
+
+            let mins = Math.floor(tiempoRestante / 60).toString().padStart(2, '0');
+            let segs = (tiempoRestante % 60).toString().padStart(2, '0');
+            document.getElementById('tiempo').innerText = `${mins}:${segs}`;
+
+            if (tiempoRestante <= 0) terminarJuego(false, "El tiempo se agotó en la jungla.");
+        }
+
+        function terminarJuego(ganado, motivo = "") {
+            juegoActivo = false;
+            if (ganado) {
+                document.getElementById('overlay-ganar').style.display = 'flex';
+            } else {
+                document.getElementById('motivo-derrota').innerText = motivo;
+                document.getElementById('overlay-perder').style.display = 'flex';
+                // Revelar todo el mapa al perder
+                for(let f=0; f<FILAS; f++){
+                    for(let c=0; c<COLUMNAS; c++){
+                        document.getElementById(`${f}-${c}`).innerText = tableroMatrix[f][c];
+                    }
+                }
+            }
+        }
+
+        window.onload = iniciarJuego;
+    </script>
+</body>
+</html>

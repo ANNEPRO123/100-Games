@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Emoji Dash 🏃‍♂️</title>
+    <style>
+        body {
+            background-color: #1a1a1a;
+            color: white;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            overflow: hidden;
+        }
+
+        #game-container {
+            position: relative;
+        }
+
+        canvas {
+            background-color: #0076ffff; /* El fondo azul que pediste */
+            border: 4px solid white;
+            border-radius: 10px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+
+        .controls {
+            margin-top: 15px;
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            background: #2a2a2a;
+            padding: 10px 20px;
+            border-radius: 8px;
+        }
+
+        input {
+            width: 60px;
+            padding: 5px;
+            font-size: 16px;
+            text-align: center;
+            border-radius: 5px;
+            border: none;
+        }
+
+        label {
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <canvas id="gameCanvas" width="800" height="400"></canvas>
+    </div>
+
+    <div class="controls">
+        <label for="speedInput">⚡ Velocidad (Prueba 100!):</label>
+        <input type="number" id="speedInput" value="15" min="5" max="200">
+        <span>| Usa las flechas ⬆️ y ⬇️ para moverte</span>
+    </div>
+
+    <script>
+        const canvas = document.getElementById("gameCanvas");
+        const ctx = canvas.getContext("2d");
+        const speedInput = document.getElementById("speedInput");
+
+        // Configuración de carriles (Arriba y Abajo)
+        const laneY = {
+            top: 130,
+            bottom: 270
+        };
+
+        // Estado del jugador
+        let player = {
+            x: 80,
+            y: laneY.bottom,
+            currentLane: 'bottom',
+            size: 40,
+            emoji: '😄',
+            lives: 3,
+            invincible: false,
+            invincibleTimer: 0
+        };
+
+        // Obstáculos y Puntuación
+        let obstacles = [];
+        let actualScore = 0;
+        // Cargar High Score de la memoria interna (LocalStorage)
+        let highScore = localStorage.getItem("emojiHighScore") ? parseInt(localStorage.getItem("emojiHighScore")) : 0;
+        
+        let gameSpeed = parseInt(speedInput.value);
+        let spawnTimer = 0;
+        let gameOver = false;
+
+        // Escuchar la cajita de velocidad
+        speedInput.addEventListener("input", () => {
+            let val = parseInt(speedInput.value);
+            if (!isNaN(val) && val > 0) {
+                gameSpeed = val;
+            }
+        });
+
+        // Controles por teclado
+        window.addEventListener("keydown", (e) => {
+            if (gameOver && e.key === " ") {
+                resetGame();
+                return;
+            }
+            
+            if (e.key === "ArrowUp") {
+                player.currentLane = 'top';
+                player.y = laneY.top;
+            } else if (e.key === "ArrowDown") {
+                player.currentLane = 'bottom';
+                player.y = laneY.bottom;
+            }
+        });
+
+        function spawnObstacle() {
+            // Decidir al azar si sale arriba o abajo
+            const lane = Math.random() > 0.5 ? 'top' : 'bottom';
+            obstacles.push({
+                x: canvas.width,
+                y: laneY[lane],
+                size: 35,
+                lane: lane,
+                passed: false
+            });
+        }
+
+        function resetGame() {
+            player.lives = 3;
+            player.currentLane = 'bottom';
+            player.y = laneY.bottom;
+            player.invincible = false;
+            obstacles = [];
+            actualScore = 0;
+            gameOver = false;
+            loop();
+        }
+
+        // Bucle principal del juego
+        function loop() {
+            if (gameOver) return;
+
+            // 1. LIMPIAR PANTALLA
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // 2. DIBUJAR LÍNEAS DE CARRILES (Para guía visual)
+            ctx.strokeStyle = "rgba(255,255,255,0.2)";
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.moveTo(0, laneY.top + 15); ctx.lineTo(canvas.width, laneY.top + 15);
+            ctx.moveTo(0, laneY.bottom + 15); ctx.lineTo(canvas.width, laneY.bottom + 15);
+            ctx.stroke();
+
+            // 3. ACTUALIZAR Y DIBUJAR JUGADOR
+            if (player.invincible) {
+                player.invincibleTimer--;
+                if (player.invincibleTimer <= 0) player.invincible = false;
+                // Efecto parpadeo si es invencible
+                if (Math.floor(player.invincibleTimer / 5) % 2 === 0) {
+                    ctx.font = `${player.size}px Arial`;
+                    ctx.fillText(player.emoji, player.x, player.y);
+                }
+            } else {
+                ctx.font = `${player.size}px Arial`;
+                ctx.fillText(player.emoji, player.x, player.y);
+            }
+
+            // 4. GENERAR OBSTÁCULOS (Frecuencia adaptada a la velocidad para que no sea imposible)
+            spawnTimer += gameSpeed;
+            let spawnThreshold = Math.max(1200, 3000 - (gameSpeed * 10)); 
+            if (spawnTimer >= spawnThreshold) {
+                spawnObstacle();
+                spawnTimer = 0;
+            }
+
+            // 5. MOVER Y DIBUJAR OBSTÁCULOS
+            // Ajustamos la velocidad real basándonos en tu número de la caja (con un multiplicador cómodo)
+            let currentVelocity = gameSpeed * 0.4; 
+
+            for (let i = obstacles.length - 1; i >= 0; i--) {
+                let obs = obstacles[i];
+                obs.x -= currentVelocity;
+
+                // Dibujar Pincho usando emoji de triángulo rojo
+                ctx.font = `${obs.size}px Arial`;
+                ctx.fillText("🔺", obs.x, obs.y);
+
+                // Sumar puntos si lo esquivas
+                if (!obs.passed && obs.x < player.x) {
+                    actualScore += 100;
+                    obs.passed = true;
+                    if (actualScore > highScore) {
+                        highScore = actualScore;
+                        localStorage.setItem("emojiHighScore", highScore); // Guardar en memoria interna
+                    }
+                }
+
+                // Detectar Colisión
+                if (!player.invincible && obs.lane === player.currentLane && Math.abs(obs.x - player.x) < 30) {
+                    player.lives--;
+                    player.invincible = true;
+                    player.invincibleTimer = 60; // 1 segundo de inmunidad
+                    
+                    if (player.lives <= 0) {
+                        gameOver = true;
+                    }
+                }
+
+                // Borrar obstáculos que salen de la pantalla
+                if (obs.x < -50) {
+                    obstacles.splice(i, 1);
+                }
+            }
+
+            // 6. DIBUJAR INTERFAZ (Vidas y Marcadores)
+            // Vidas (Corazones)
+            let hearts = "";
+            for(let i=0; i<player.lives; i++) hearts += "❤️ ";
+            ctx.font = "24px Arial";
+            ctx.fillStyle = "white";
+            ctx.fillText(hearts, 20, 40);
+
+            // Scores
+            ctx.textAlign = "right";
+            ctx.fillText(`Actual Score: ${actualScore}`, canvas.width - 20, 40);
+            ctx.fillText(`High Score: ${highScore}`, canvas.width - 20, 75);
+            ctx.textAlign = "left"; // reset
+
+            // PANTALLA DE GAME OVER
+            if (gameOver) {
+                ctx.fillStyle = "rgba(0, 0, 0, 0.75)";
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                ctx.fillStyle = "white";
+                ctx.font = "bold 40px Arial";
+                ctx.textAlign = "center";
+                ctx.fillText("💥 ¡GAME OVER! 💥", canvas.width / 2, canvas.height / 2 - 20);
+                ctx.font = "20px Arial";
+                ctx.fillText(`Puntuación final: ${actualScore}`, canvas.width / 2, canvas.height / 2 + 20);
+                ctx.fillText("Presiona ESPACIO para volver a jugar", canvas.width / 2, canvas.height / 2 + 60);
+                ctx.textAlign = "left";
+            }
+
+            requestAnimationFrame(loop);
+        }
+
+        // Arrancar el juego por primera vez
+        loop();
+    </script>
+</body>
+</html>

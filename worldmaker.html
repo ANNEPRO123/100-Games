@@ -1,0 +1,1140 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Constructor de Mundos 3D en Primera Persona</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --panel: rgba(17, 23, 34, 0.86);
+      --panel-solid: #111722;
+      --border: rgba(255, 255, 255, 0.12);
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --accent: #38bdf8;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+
+    body {
+      margin: 0;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    }
+
+    #viewport {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      display: block;
+    }
+
+    /* Mira central */
+    .crosshair {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      width: 16px;
+      height: 16px;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .crosshair::before,
+    .crosshair::after {
+      content: "";
+      position: absolute;
+      background: rgba(255, 255, 255, 0.85);
+      box-shadow: 0 0 4px rgba(0, 0, 0, 0.8);
+    }
+
+    .crosshair::before {
+      left: 7px;
+      top: 0;
+      width: 2px;
+      height: 16px;
+    }
+
+    .crosshair::after {
+      top: 7px;
+      left: 0;
+      width: 16px;
+      height: 2px;
+    }
+
+    /* HUD superior */
+    .hud-top {
+      position: fixed;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      pointer-events: none;
+      z-index: 15;
+    }
+
+    .pill {
+      pointer-events: auto;
+      background: var(--panel);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 8px 12px;
+      font-size: 0.82rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    }
+
+    .btn {
+      pointer-events: auto;
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.12s ease, border-color 0.12s ease;
+    }
+
+    .btn:hover {
+      background: rgba(255, 255, 255, 0.16);
+      border-color: rgba(255, 255, 255, 0.28);
+    }
+
+    .btn-accent {
+      background: rgba(56, 189, 248, 0.2);
+      border-color: var(--accent);
+      color: #e0f2fe;
+    }
+
+    /* Inventario inferior */
+    .inventory-dock {
+      position: fixed;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      max-width: calc(100vw - 20px);
+      background: var(--panel);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 15;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+    }
+
+    .inv-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+    }
+
+    .item-btn {
+      flex: 0 0 auto;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid transparent;
+      border-radius: 10px;
+      padding: 6px 10px;
+      color: var(--text);
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.12s ease;
+    }
+
+    .item-btn:hover {
+      background: rgba(255, 255, 255, 0.11);
+    }
+
+    .item-btn.active {
+      background: rgba(56, 189, 248, 0.22);
+      border-color: var(--accent);
+      color: #f0f9ff;
+    }
+
+    .inv-extras {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .color-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .swatch {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.35);
+      cursor: pointer;
+      padding: 0;
+      transition: transform 0.1s ease;
+    }
+
+    .swatch.active {
+      transform: scale(1.18);
+      border-color: #ffffff;
+      box-shadow: 0 0 0 2px var(--accent);
+    }
+
+    input[type="color"] {
+      width: 26px;
+      height: 22px;
+      border: none;
+      background: transparent;
+      cursor: pointer;
+      padding: 0;
+    }
+
+    /* Overlay inicial */
+    .lock-banner {
+      position: fixed;
+      inset: 0;
+      background: rgba(8, 11, 18, 0.65);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 25;
+      padding: 16px;
+    }
+
+    .lock-banner.hidden {
+      display: none;
+    }
+
+    .lock-card {
+      max-width: 470px;
+      background: var(--panel-solid);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 22px;
+      text-align: center;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7);
+    }
+
+    .lock-card h2 {
+      margin: 0 0 8px;
+      font-size: 1.25rem;
+    }
+
+    .lock-card p {
+      margin: 0 0 14px;
+      color: var(--muted);
+      font-size: 0.88rem;
+      line-height: 1.45;
+    }
+
+    .controls-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px 12px;
+      text-align: left;
+      font-size: 0.8rem;
+      background: rgba(255, 255, 255, 0.04);
+      padding: 10px 12px;
+      border-radius: 10px;
+      margin-bottom: 16px;
+    }
+
+    .toast {
+      position: fixed;
+      top: 62px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(17, 23, 34, 0.92);
+      border: 1px solid var(--border);
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+      z-index: 20;
+    }
+
+    .toast.show {
+      opacity: 1;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="viewport"></canvas>
+  <div class="crosshair"></div>
+  <div class="toast" id="toast"></div>
+
+  <div class="hud-top">
+    <div class="pill">
+      <span>Objeto: <strong id="hudItem">Pared</strong></span>
+      <span>·</span>
+      <span>Rotación: <strong id="hudRot">0°</strong></span>
+      <span>·</span>
+      <span id="hudLockStatus" style="color:#9ca3af;">Clic en escena para mirar</span>
+    </div>
+
+    <div class="pill">
+      <button class="btn btn-accent" id="enterPlayBtn" type="button">Mirar con ratón</button>
+      <button class="btn" id="rotateBtn" type="button">Rotar (R)</button>
+      <button class="btn" id="saveWorldBtn" type="button">Guardar</button>
+      <button class="btn" id="loadWorldBtn" type="button">Cargar</button>
+      <button class="btn" id="clearWorldBtn" type="button">Limpiar</button>
+    </div>
+  </div>
+
+  <div class="inventory-dock" id="inventoryDock">
+    <div class="inv-row" id="itemButtons">
+      <button class="item-btn active" data-item="wall">🧱 Pared</button>
+      <button class="item-btn" data-item="floor">🟫 Techo / Piso</button>
+      <button class="item-btn" data-item="door">🚪 Puerta</button>
+      <button class="item-btn" data-item="table">🪵 Mesa</button>
+      <button class="item-btn" data-item="chair">🪑 Silla</button>
+      <button class="item-btn" data-item="mountain">⛰️ Montaña</button>
+      <button class="item-btn" data-item="tree">🌲 Árbol</button>
+      <button class="item-btn" data-item="lamp">💡 Lámpara</button>
+      <button class="item-btn" data-item="eraser">🧹 Borrador</button>
+    </div>
+
+    <div class="inv-extras">
+      <div class="color-group">
+        <span>Color:</span>
+        <button class="swatch active" data-color="#cbd5e1" style="background:#cbd5e1;"></button>
+        <button class="swatch" data-color="#ef4444" style="background:#ef4444;"></button>
+        <button class="swatch" data-color="#3b82f6" style="background:#3b82f6;"></button>
+        <button class="swatch" data-color="#22c55e" style="background:#22c55e;"></button>
+        <button class="swatch" data-color="#eab308" style="background:#eab308;"></button>
+        <button class="swatch" data-color="#a855f7" style="background:#a855f7;"></button>
+        <button class="swatch" data-color="#92400e" style="background:#92400e;"></button>
+        <input type="color" id="customColor" value="#cbd5e1" title="Color personalizado" />
+      </div>
+      <div>
+        <strong>Clic izq:</strong> Colocar/Borrar · <strong>Clic der / Space:</strong> Saltar · <strong>E / Clic en puerta:</strong> Abrir/Cerrar
+      </div>
+    </div>
+  </div>
+
+  <div class="lock-banner" id="lockBanner">
+    <div class="lock-card">
+      <h2>Mundo 3D en Primera Persona</h2>
+      <p>Explora y construye tu propio mundo en 3D con muebles, estructuras, montañas y colores.</p>
+      <div class="controls-grid">
+        <div><strong>W A S D:</strong> Caminar</div>
+        <div><strong>Ratón:</strong> Mover cámara</div>
+        <div><strong>Space / Clic der:</strong> Saltar</div>
+        <div><strong>Clic izq:</strong> Colocar o borrar</div>
+        <div><strong>R / Rueda:</strong> Rotar objeto</div>
+        <div><strong>E:</strong> Abrir/cerrar puerta</div>
+      </div>
+      <button class="btn btn-accent" id="startBtn" type="button" style="padding:10px 18px; font-size:0.9rem;">
+        Comenzar a construir
+      </button>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from "https://esm.sh/three@0.169.0";
+
+    const canvas = document.getElementById("viewport");
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x69a7e8);
+    scene.fog = new THREE.FogExp2(0x69a7e8, 0.011);
+
+    const camera = new THREE.PerspectiveCamera(
+      72,
+      window.innerWidth / window.innerHeight,
+      0.1,
+      220
+    );
+    camera.rotation.order = "YXZ";
+
+    // Iluminación
+    const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x3f6212, 0.85);
+    scene.add(hemiLight);
+
+    const sunLight = new THREE.DirectionalLight(0xfffbeb, 1.35);
+    sunLight.position.set(28, 45, 22);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.set(2048, 2048);
+    sunLight.shadow.camera.near = 5;
+    sunLight.shadow.camera.far = 140;
+    const d = 45;
+    sunLight.shadow.camera.left = -d;
+    sunLight.shadow.camera.right = d;
+    sunLight.shadow.camera.top = d;
+    sunLight.shadow.camera.bottom = -d;
+    scene.add(sunLight);
+
+    // Suelo base y cuadrícula
+    const GROUND_SIZE = 80;
+    const groundMat = new THREE.MeshStandardMaterial({
+      color: 0x3b7a3c,
+      roughness: 0.9,
+      metalness: 0.05
+    });
+    const groundMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(GROUND_SIZE, GROUND_SIZE),
+      groundMat
+    );
+    groundMesh.rotation.x = -Math.PI / 2;
+    groundMesh.receiveShadow = true;
+    groundMesh.userData.isGround = true;
+    scene.add(groundMesh);
+
+    const gridHelper = new THREE.GridHelper(GROUND_SIZE, GROUND_SIZE / 2, 0xffffff, 0xffffff);
+    gridHelper.position.y = 0.01;
+    gridHelper.material.opacity = 0.14;
+    gridHelper.material.transparent = true;
+    scene.add(gridHelper);
+
+    // Estado de construcción y jugador
+    const GRID_STEP = 2;
+    const placedObjects = []; // { id, type, color, x, y, z, rot, open, mesh, box }
+    let nextId = 1;
+
+    let selectedItem = "wall";
+    let selectedColor = "#cbd5e1";
+    let currentRot = 0; // 0, 1, 2, 3 -> * 90°
+
+    const player = {
+      pos: new THREE.Vector3(0, 1.75, 10),
+      vel: new THREE.Vector3(0, 0, 0),
+      height: 1.75,
+      radius: 0.45,
+      onGround: false,
+      yaw: 0,
+      pitch: 0
+    };
+
+    const keys = new Set();
+    let isPointerLocked = false;
+    let isDraggingLook = false;
+    let lastMouse = { x: 0, y: 0 };
+
+    // UI referencias
+    const hudItem = document.getElementById("hudItem");
+    const hudRot = document.getElementById("hudRot");
+    const hudLockStatus = document.getElementById("hudLockStatus");
+    const lockBanner = document.getElementById("lockBanner");
+    const toastEl = document.getElementById("toast");
+
+    const ITEM_LABELS = {
+      wall: "Pared",
+      floor: "Techo / Piso",
+      door: "Puerta",
+      table: "Mesa",
+      chair: "Silla",
+      mountain: "Montaña",
+      tree: "Árbol",
+      lamp: "Lámpara",
+      eraser: "Borrador"
+    };
+
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add("show");
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => toastEl.classList.remove("show"), 1700);
+    }
+
+    function updateHud() {
+      hudItem.textContent = ITEM_LABELS[selectedItem] || selectedItem;
+      hudRot.textContent = `${(currentRot * 90) % 360}°`;
+      hudLockStatus.textContent = isPointerLocked ? "Cámara activa (ESC para liberar)" : "Clic en escena para mirar";
+    }
+
+    // Construcción de geometrías 3D para cada objeto
+    function createObjectMesh(type, colorHex, open = false) {
+      const group = new THREE.Group();
+      const mainMat = new THREE.MeshStandardMaterial({
+        color: new THREE.Color(colorHex),
+        roughness: 0.72,
+        metalness: 0.08
+      });
+      const woodAccentMat = new THREE.MeshStandardMaterial({
+        color: new THREE.Color(colorHex).multiplyScalar(0.75),
+        roughness: 0.85
+      });
+
+      const markSelectable = (obj) => {
+        obj.traverse((child) => {
+          if (child.isMesh) {
+            child.castShadow = true;
+            child.receiveShadow = true;
+            child.userData.parentObj = group;
+          }
+        });
+      };
+
+      if (type === "wall") {
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(2, 2.6, 0.3), mainMat);
+        mesh.position.y = 1.3;
+        group.add(mesh);
+      } else if (type === "floor") {
+        // Útil tanto como piso elevado como techo
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(2, 0.25, 2), mainMat);
+        mesh.position.y = 0.125;
+        group.add(mesh);
+      } else if (type === "door") {
+        const frameMat = woodAccentMat;
+        const leftPost = new THREE.Mesh(new THREE.BoxGeometry(0.16, 2.5, 0.34), frameMat);
+        leftPost.position.set(-0.92, 1.25, 0);
+        const rightPost = new THREE.Mesh(new THREE.BoxGeometry(0.16, 2.5, 0.34), frameMat);
+        rightPost.position.set(0.92, 1.25, 0);
+        const topHeader = new THREE.Mesh(new THREE.BoxGeometry(2, 0.2, 0.34), frameMat);
+        topHeader.position.set(0, 2.4, 0);
+
+        const hinge = new THREE.Group();
+        hinge.position.set(-0.84, 0, 0);
+        const leaf = new THREE.Mesh(new THREE.BoxGeometry(1.68, 2.28, 0.14), mainMat);
+        leaf.position.set(0.84, 1.14, 0);
+        const knob = new THREE.Mesh(
+          new THREE.SphereGeometry(0.07, 10, 10),
+          new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.7, roughness: 0.25 })
+        );
+        knob.position.set(1.48, 1.05, 0.11);
+        hinge.add(leaf, knob);
+        hinge.rotation.y = open ? Math.PI * 0.55 : 0;
+        group.userData.hinge = hinge;
+
+        group.add(leftPost, rightPost, topHeader, hinge);
+      } else if (type === "table") {
+        const top = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.14, 1.2), mainMat);
+        top.position.y = 0.92;
+        group.add(top);
+
+        const legGeo = new THREE.BoxGeometry(0.12, 0.88, 0.12);
+        const offsets = [
+          [-0.78, 0.44, -0.48],
+          [0.78, 0.44, -0.48],
+          [-0.78, 0.44, 0.48],
+          [0.78, 0.44, 0.48]
+        ];
+        offsets.forEach(([lx, ly, lz]) => {
+          const leg = new THREE.Mesh(legGeo, woodAccentMat);
+          leg.position.set(lx, ly, lz);
+          group.add(leg);
+        });
+      } else if (type === "chair") {
+        const seat = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.1, 0.85), mainMat);
+        seat.position.y = 0.52;
+        const back = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.75, 0.1), mainMat);
+        back.position.set(0, 0.92, -0.37);
+        group.add(seat, back);
+
+        const legGeo = new THREE.BoxGeometry(0.09, 0.5, 0.09);
+        const offsets = [
+          [-0.36, 0.25, -0.36],
+          [0.36, 0.25, -0.36],
+          [-0.36, 0.25, 0.36],
+          [0.36, 0.25, 0.36]
+        ];
+        offsets.forEach(([lx, ly, lz]) => {
+          const leg = new THREE.Mesh(legGeo, woodAccentMat);
+          leg.position.set(lx, ly, lz);
+          group.add(leg);
+        });
+      } else if (type === "mountain") {
+        const base = new THREE.Mesh(new THREE.ConeGeometry(2.8, 3.6, 7), mainMat);
+        base.position.y = 1.8;
+        const peak = new THREE.Mesh(
+          new THREE.ConeGeometry(1.15, 1.4, 7),
+          new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.8 })
+        );
+        peak.position.y = 2.95;
+        group.add(base, peak);
+      } else if (type === "tree") {
+        const trunk = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.22, 0.32, 1.5, 8),
+          new THREE.MeshStandardMaterial({ color: 0x6b4423, roughness: 0.9 })
+        );
+        trunk.position.y = 0.75;
+        const crown1 = new THREE.Mesh(new THREE.ConeGeometry(1.25, 2.0, 8), mainMat);
+        crown1.position.y = 2.1;
+        const crown2 = new THREE.Mesh(new THREE.ConeGeometry(0.95, 1.6, 8), mainMat);
+        crown2.position.y = 3.1;
+        group.add(trunk, crown1, crown2);
+      } else if (type === "lamp") {
+        const pole = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.07, 0.1, 2.4, 8),
+          woodAccentMat
+        );
+        pole.position.y = 1.2;
+        const bulb = new THREE.Mesh(
+          new THREE.SphereGeometry(0.28, 12, 12),
+          new THREE.MeshStandardMaterial({
+            color: new THREE.Color(colorHex),
+            emissive: new THREE.Color(colorHex),
+            emissiveIntensity: 1.1
+          })
+        );
+        bulb.position.y = 2.52;
+        group.add(pole, bulb);
+      }
+
+      markSelectable(group);
+      return group;
+    }
+
+    function snapCoord(v) {
+      return Math.round(v / GRID_STEP) * GRID_STEP;
+    }
+
+    function addWorldObject(type, color, x, y, z, rot = 0, open = false, recordId = null) {
+      const mesh = createObjectMesh(type, color, open);
+      mesh.position.set(x, y, z);
+      mesh.rotation.y = rot * (Math.PI / 2);
+      scene.add(mesh);
+
+      const box = new THREE.Box3().setFromObject(mesh);
+      const objRecord = {
+        id: recordId ?? nextId++,
+        type,
+        color,
+        x,
+        y,
+        z,
+        rot,
+        open,
+        mesh,
+        box
+      };
+      mesh.userData.record = objRecord;
+      placedObjects.push(objRecord);
+      return objRecord;
+    }
+
+    function removeWorldObject(record) {
+      const idx = placedObjects.indexOf(record);
+      if (idx === -1) return;
+      scene.remove(record.mesh);
+      record.mesh.traverse((c) => {
+        if (c.isMesh) {
+          c.geometry.dispose();
+          if (Array.isArray(c.material)) c.material.forEach((m) => m.dispose());
+          else c.material.dispose();
+        }
+      });
+      placedObjects.splice(idx, 1);
+    }
+
+    function toggleDoor(record) {
+      if (record.type !== "door") return;
+      record.open = !record.open;
+      const hinge = record.mesh.userData.hinge;
+      if (hinge) {
+        hinge.rotation.y = record.open ? Math.PI * 0.55 : 0;
+      }
+      showToast(record.open ? "Puerta abierta" : "Puerta cerrada");
+    }
+
+    // Fantasma de previsualización
+    const ghostGroup = new THREE.Group();
+    const ghostMat = new THREE.MeshBasicMaterial({
+      color: 0x38bdf8,
+      wireframe: true,
+      transparent: true,
+      opacity: 0.55
+    });
+    const ghostBoxMesh = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2), ghostMat);
+    ghostGroup.add(ghostBoxMesh);
+    scene.add(ghostGroup);
+
+    const raycaster = new THREE.Raycaster();
+
+    function getAimTarget() {
+      raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+      const targets = [groundMesh, ...placedObjects.map((o) => o.mesh)];
+      const hits = raycaster.intersectObjects(targets, true);
+      if (!hits.length) return null;
+
+      const hit = hits[0];
+      if (hit.distance > 18) return null;
+
+      let record = null;
+      let curr = hit.object;
+      while (curr) {
+        if (curr.userData && curr.userData.record) {
+          record = curr.userData.record;
+          break;
+        }
+        curr = curr.parent;
+      }
+
+      const normal = hit.face ? hit.face.normal.clone() : new THREE.Vector3(0, 1, 0);
+      if (record) {
+        normal.transformDirection(record.mesh.matrixWorld);
+      }
+
+      // Calcular posición de colocación
+      let px = snapCoord(hit.point.x + normal.x * 0.8);
+      let pz = snapCoord(hit.point.z + normal.z * 0.8);
+      let py = 0;
+
+      if (selectedItem === "floor") {
+        // Si apunta arriba en una pared/objeto, permite crear techo
+        if (normal.y > 0.5 && record) {
+          py = Math.max(0, Number(record.box.max.y.toFixed(2)));
+          px = snapCoord(hit.point.x);
+          pz = snapCoord(hit.point.z);
+        } else if (normal.y < -0.5 && record) {
+          py = Math.max(0, Number((record.box.min.y - 0.25).toFixed(2)));
+          px = snapCoord(hit.point.x);
+          pz = snapCoord(hit.point.z);
+        } else if (hit.point.y > 1.2) {
+          py = snapCoord(hit.point.y);
+          px = snapCoord(hit.point.x);
+          pz = snapCoord(hit.point.z);
+        } else {
+          py = 0;
+        }
+      } else if (record && normal.y > 0.65) {
+        py = Math.max(0, Number(record.box.max.y.toFixed(2)));
+        px = snapCoord(hit.point.x);
+        pz = snapCoord(hit.point.z);
+      } else {
+        py = 0;
+      }
+
+      px = Math.max(-GROUND_SIZE / 2 + 2, Math.min(GROUND_SIZE / 2 - 2, px));
+      pz = Math.max(-GROUND_SIZE / 2 + 2, Math.min(GROUND_SIZE / 2 - 2, pz));
+
+      return { hit, record, pos: new THREE.Vector3(px, py, pz) };
+    }
+
+    function updateGhost() {
+      const aim = getAimTarget();
+      if (!aim) {
+        ghostGroup.visible = false;
+        return;
+      }
+      ghostGroup.visible = true;
+      if (selectedItem === "eraser" && aim.record) {
+        const size = new THREE.Vector3();
+        const center = new THREE.Vector3();
+        aim.record.box.getSize(size);
+        aim.record.box.getCenter(center);
+        ghostGroup.position.copy(center);
+        ghostGroup.rotation.set(0, 0, 0);
+        ghostBoxMesh.scale.set(Math.max(0.4, size.x), Math.max(0.4, size.y), Math.max(0.4, size.z));
+        ghostMat.color.setHex(0xef4444);
+      } else {
+        ghostGroup.position.set(aim.pos.x, aim.pos.y + 1, aim.pos.z);
+        ghostGroup.rotation.set(0, currentRot * (Math.PI / 2), 0);
+        ghostBoxMesh.scale.set(1, 1, 1);
+        ghostMat.color.setHex(selectedItem === "eraser" ? 0xef4444 : 0x38bdf8);
+      }
+    }
+
+    function handlePrimaryAction() {
+      const aim = getAimTarget();
+      if (!aim) return;
+
+      if (selectedItem === "eraser") {
+        if (aim.record) {
+          removeWorldObject(aim.record);
+          showToast("Objeto eliminado");
+        }
+        return;
+      }
+
+      // Evitar colocar encima del jugador si bloquea su cuerpo
+      const testMesh = createObjectMesh(selectedItem, selectedColor, false);
+      testMesh.position.copy(aim.pos);
+      testMesh.rotation.y = currentRot * (Math.PI / 2);
+      const testBox = new THREE.Box3().setFromObject(testMesh);
+      const playerBox = new THREE.Box3(
+        new THREE.Vector3(player.pos.x - player.radius, player.pos.y - player.height, player.pos.z - player.radius),
+        new THREE.Vector3(player.pos.x + player.radius, player.pos.y + 0.1, player.pos.z + player.radius)
+      );
+
+      const solidTypes = ["wall", "door", "table", "chair", "mountain", "tree", "lamp"];
+      if (solidTypes.includes(selectedItem) && testBox.intersectsBox(playerBox)) {
+        showToast("Muévete un poco para colocar ahí");
+        return;
+      }
+
+      addWorldObject(selectedItem, selectedColor, aim.pos.x, aim.pos.y, aim.pos.z, currentRot, false);
+    }
+
+    function handleInteractDoor() {
+      const aim = getAimTarget();
+      if (aim && aim.record && aim.record.type === "door") {
+        toggleDoor(aim.record);
+      }
+    }
+
+    function jumpPlayer() {
+      if (player.onGround) {
+        player.vel.y = 7.6;
+        player.onGround = false;
+      }
+    }
+
+    // Colisiones y física del jugador
+    function resolveHorizontalCollisions(nextPos) {
+      const solidTypes = ["wall", "door", "table", "chair", "mountain", "tree", "lamp"];
+      for (const obj of placedObjects) {
+        if (!solidTypes.includes(obj.type)) continue;
+        // Si es puerta abierta, permitir pasar
+        if (obj.type === "door" && obj.open) continue;
+
+        const feetY = nextPos.y - player.height;
+        const headY = nextPos.y + 0.05;
+        if (headY <= obj.box.min.y || feetY >= obj.box.max.y - 0.15) continue;
+
+        const closestX = Math.max(obj.box.min.x, Math.min(nextPos.x, obj.box.max.x));
+        const closestZ = Math.max(obj.box.min.z, Math.min(nextPos.z, obj.box.max.z));
+        const dx = nextPos.x - closestX;
+        const dz = nextPos.z - closestZ;
+        const distSq = dx * dx + dz * dz;
+
+        if (distSq < player.radius * player.radius) {
+          const dist = Math.sqrt(distSq) || 0.001;
+          const overlap = player.radius - dist;
+          nextPos.x += (dx / dist) * overlap;
+          nextPos.z += (dz / dist) * overlap;
+        }
+      }
+
+      const limit = GROUND_SIZE / 2 - 1;
+      nextPos.x = Math.max(-limit, Math.min(limit, nextPos.x));
+      nextPos.z = Math.max(-limit, Math.min(limit, nextPos.z));
+    }
+
+    function updatePlayer(dt) {
+      // Dirección forward/right en plano XZ
+      const forward = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
+      const right = new THREE.Vector3(Math.cos(player.yaw), 0, -Math.sin(player.yaw));
+
+      const moveDir = new THREE.Vector3();
+      if (keys.has("KeyW") || keys.has("ArrowUp")) moveDir.add(forward);
+      if (keys.has("KeyS") || keys.has("ArrowDown")) moveDir.sub(forward);
+      if (keys.has("KeyD") || keys.has("ArrowRight")) moveDir.add(right);
+      if (keys.has("KeyA") || keys.has("ArrowLeft")) moveDir.sub(right);
+
+      if (moveDir.lengthSq() > 0) moveDir.normalize();
+
+      const speed = keys.has("ShiftLeft") || keys.has("ShiftRight") ? 9.5 : 6.2;
+      player.vel.x = moveDir.x * speed;
+      player.vel.z = moveDir.z * speed;
+
+      // Gravedad
+      player.vel.y -= 20.0 * dt;
+
+      const nextPos = player.pos.clone();
+      nextPos.x += player.vel.x * dt;
+      nextPos.z += player.vel.z * dt;
+      resolveHorizontalCollisions(nextPos);
+
+      nextPos.y += player.vel.y * dt;
+
+      // Altura del suelo o superficies (pisos, mesas, sillas, montañas)
+      let supportY = 0;
+      const walkableTypes = ["floor", "table", "chair", "mountain"];
+      for (const obj of placedObjects) {
+        if (!walkableTypes.includes(obj.type)) continue;
+        const pad = 0.25;
+        if (
+          nextPos.x >= obj.box.min.x - pad &&
+          nextPos.x <= obj.box.max.x + pad &&
+          nextPos.z >= obj.box.min.z - pad &&
+          nextPos.z <= obj.box.max.z + pad
+        ) {
+          const topY = obj.box.max.y;
+          const prevFeet = player.pos.y - player.height;
+          if (topY <= prevFeet + 0.35 && topY > supportY) {
+            supportY = topY;
+          }
+        }
+      }
+
+      const nextFeet = nextPos.y - player.height;
+      if (nextFeet <= supportY && player.vel.y <= 0) {
+        nextPos.y = supportY + player.height;
+        player.vel.y = 0;
+        player.onGround = true;
+      } else {
+        player.onGround = false;
+      }
+
+      player.pos.copy(nextPos);
+      camera.position.copy(player.pos);
+      camera.rotation.y = player.yaw;
+      camera.rotation.x = player.pitch;
+    }
+
+    // Controles de cámara, ratón y teclado
+    function requestLookLock() {
+      if (canvas.requestPointerLock) {
+        canvas.requestPointerLock();
+      }
+    }
+
+    document.addEventListener("pointerlockchange", () => {
+      isPointerLocked = document.pointerLockElement === canvas;
+      updateHud();
+    });
+
+    document.getElementById("startBtn").addEventListener("click", () => {
+      lockBanner.classList.add("hidden");
+      requestLookLock();
+    });
+
+    document.getElementById("enterPlayBtn").addEventListener("click", () => {
+      lockBanner.classList.add("hidden");
+      requestLookLock();
+    });
+
+    canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+
+    canvas.addEventListener("mousedown", (e) => {
+      if (e.button === 2) {
+        // Clic derecho: saltar
+        e.preventDefault();
+        jumpPlayer();
+        return;
+      }
+
+      if (e.button === 0) {
+        if (!isPointerLocked) {
+          requestLookLock();
+          isDraggingLook = true;
+          lastMouse = { x: e.clientX, y: e.clientY };
+        }
+        // Si apunta a una puerta, alterna abrir/cerrar; si no, coloca/borra
+        const aim = getAimTarget();
+        if (aim && aim.record && aim.record.type === "door" && selectedItem !== "eraser") {
+          toggleDoor(aim.record);
+        } else {
+          handlePrimaryAction();
+        }
+      }
+    });
+
+    window.addEventListener("mouseup", () => {
+      isDraggingLook = false;
+    });
+
+    window.addEventListener("mousemove", (e) => {
+      const sens = 0.0022;
+      if (isPointerLocked) {
+        player.yaw -= e.movementX * sens;
+        player.pitch -= e.movementY * sens;
+      } else if (isDraggingLook) {
+        const dx = e.clientX - lastMouse.x;
+        const dy = e.clientY - lastMouse.y;
+        lastMouse = { x: e.clientX, y: e.clientY };
+        player.yaw -= dx * sens * 1.4;
+        player.pitch -= dy * sens * 1.4;
+      }
+      const maxPitch = Math.PI / 2 - 0.04;
+      player.pitch = Math.max(-maxPitch, Math.min(maxPitch, player.pitch));
+    });
+
+    window.addEventListener("wheel", (e) => {
+      currentRot = (currentRot + (e.deltaY > 0 ? 1 : 3)) % 4;
+      updateHud();
+    });
+
+    window.addEventListener("keydown", (e) => {
+      keys.add(e.code);
+      if (e.code === "Space") {
+        e.preventDefault();
+        jumpPlayer();
+      } else if (e.code === "KeyR") {
+        currentRot = (currentRot + 1) % 4;
+        updateHud();
+        showToast(`Rotación: ${(currentRot * 90) % 360}°`);
+      } else if (e.code === "KeyE") {
+        handleInteractDoor();
+      } else if (e.code === "Backspace" || e.code === "Delete") {
+        const aim = getAimTarget();
+        if (aim && aim.record) {
+          removeWorldObject(aim.record);
+          showToast("Objeto eliminado");
+        }
+      }
+    });
+
+    window.addEventListener("keyup", (e) => {
+      keys.delete(e.code);
+    });
+
+    // Botones de inventario y colores
+    document.querySelectorAll(".item-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".item-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        selectedItem = btn.dataset.item;
+        updateHud();
+      });
+    });
+
+    const customColorInput = document.getElementById("customColor");
+    document.querySelectorAll(".swatch").forEach((sw) => {
+      sw.addEventListener("click", () => {
+        document.querySelectorAll(".swatch").forEach((s) => s.classList.remove("active"));
+        sw.classList.add("active");
+        selectedColor = sw.dataset.color;
+        customColorInput.value = selectedColor;
+      });
+    });
+
+    customColorInput.addEventListener("input", (e) => {
+      document.querySelectorAll(".swatch").forEach((s) => s.classList.remove("active"));
+      selectedColor = e.target.value;
+    });
+
+    document.getElementById("rotateBtn").addEventListener("click", () => {
+      currentRot = (currentRot + 1) % 4;
+      updateHud();
+    });
+
+    // Guardar, cargar y limpiar mundo en localStorage
+    const STORAGE_KEY = "mundo_3d_fp_guardado_v1";
+
+    function saveWorld() {
+      const data = placedObjects.map((o) => ({
+        type: o.type,
+        color: o.color,
+        x: o.x,
+        y: o.y,
+        z: o.z,
+        rot: o.rot,
+        open: o.open
+      }));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      showToast(`Mundo guardado (${data.length} objetos)`);
+    }
+
+    function clearWorld() {
+      while (placedObjects.length) {
+        removeWorldObject(placedObjects[placedObjects.length - 1]);
+      }
+    }
+
+    function loadWorld() {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return false;
+      try {
+        const data = JSON.parse(raw);
+        clearWorld();
+        data.forEach((item) => {
+          addWorldObject(item.type, item.color, item.x, item.y, item.z, item.rot, item.open);
+        });
+        showToast("Mundo cargado");
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
+
+    document.getElementById("saveWorldBtn").addEventListener("click", saveWorld);
+    document.getElementById("loadWorldBtn").addEventListener("click", () => {
+      if (!loadWorld()) showToast("No hay ningún mundo guardado");
+    });
+    document.getElementById("clearWorldBtn").addEventListener("click", () => {
+      clearWorld();
+      showToast("Mundo limpiado");
+    });
+
+    // Escena inicial de ejemplo
+    function buildStarterScene() {
+      // Cabaña pequeña con paredes, puerta, techo, mesa y silla
+      addWorldObject("wall", "#cbd5e1", -2, 0, -4, 0);
+      addWorldObject("wall", "#cbd5e1", 0, 0, -4, 0);
+      addWorldObject("wall", "#cbd5e1", 2, 0, -4, 0);
+
+      addWorldObject("wall", "#cbd5e1", -2, 0, -2, 1);
+      addWorldObject("wall", "#cbd5e1", -2, 0, 0, 1);
+
+      addWorldObject("wall", "#cbd5e1", 2, 0, -2, 1);
+      addWorldObject("door", "#92400e", 2, 0, 0, 1, false);
+
+      addWorldObject("wall", "#cbd5e1", -2, 0, 2, 0);
+      addWorldObject("wall", "#cbd5e1", 0, 0, 2, 0);
+      addWorldObject("wall", "#cbd5e1", 2, 0, 2, 0);
+
+      // Techo sobre la cabaña
+      for (let gx = -2; gx <= 2; gx += 2) {
+        for (let gz = -4; gz <= 2; gz += 2) {
+          addWorldObject("floor", "#92400e", gx, 2.6, gz, 0);
+        }
+      }
+
+      // Muebles dentro
+      addWorldObject("table", "#92400e", 0, 0, -1, 0);
+      addWorldObject("chair", "#eab308", -1.2, 0, -1, 1);
+      addWorldObject("chair", "#3b82f6", 1.2, 0, -1, 3);
+
+      // Montañas y árboles alrededor
+      addWorldObject("mountain", "#64748b", -12, 0, -14, 0);
+      addWorldObject("mountain", "#475569", -6, 0, -16, 1);
+      addWorldObject("mountain", "#64748b", 12, 0, -12, 2);
+      addWorldObject("tree", "#22c55e", 7, 0, -4, 0);
+      addWorldObject("tree", "#22c55e", -8, 0, 4, 1);
+      addWorldObject("lamp", "#eab308", 5, 0, 2, 0);
+    }
+
+    buildStarterScene();
+    updateHud();
+
+    window.addEventListener("resize", () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // Bucle principal
+    let prevTime = performance.now();
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, (now - prevTime) / 1000);
+      prevTime = now;
+
+      updatePlayer(dt);
+      updateGhost();
+      renderer.render(scene, camera);
+    }
+
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>

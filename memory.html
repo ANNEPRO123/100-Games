@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Juego de Memoria</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: #0f131a;
+      color: #f3f4f6;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      padding: 16px;
+      gap: 14px;
+    }
+
+    .top-bar {
+      width: 540px;
+      max-width: 100%;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      background: #181e29;
+      border: 1px solid #2b3548;
+      border-radius: 12px;
+      padding: 12px 16px;
+    }
+
+    .stats {
+      display: flex;
+      gap: 18px;
+      font-size: 14px;
+      color: #cbd5e1;
+    }
+
+    .stats strong {
+      color: #38bdf8;
+      font-size: 16px;
+    }
+
+    .controls {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    select, button {
+      background: #222b3b;
+      color: #f3f4f6;
+      border: 1px solid #384660;
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    button.primary {
+      background: #22c55e;
+      color: #052e16;
+      border-color: #22c55e;
+    }
+
+    button.primary:hover {
+      background: #4ade80;
+    }
+
+    .board-wrap {
+      position: relative;
+      width: 540px;
+      max-width: 100%;
+    }
+
+    .grid {
+      display: grid;
+      gap: 10px;
+      width: 100%;
+    }
+
+    .grid.g4x4 {
+      grid-template-columns: repeat(4, 1fr);
+    }
+
+    .grid.g6x4 {
+      grid-template-columns: repeat(6, 1fr);
+    }
+
+    .grid.g6x6 {
+      grid-template-columns: repeat(6, 1fr);
+      gap: 8px;
+    }
+
+    .card {
+      aspect-ratio: 1 / 1;
+      perspective: 800px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .card-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      transform-style: preserve-3d;
+      transition: transform 0.35s ease;
+    }
+
+    .card.flipped .card-inner,
+    .card.matched .card-inner {
+      transform: rotateY(180deg);
+    }
+
+    .face {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      border: 2px solid #2b3548;
+    }
+
+    .front {
+      background: linear-gradient(145deg, #1d2636, #141a26);
+      color: #64748b;
+      font-size: clamp(18px, 3.2vw, 28px);
+    }
+
+    .card:hover:not(.flipped):not(.matched) .front {
+      border-color: #38bdf8;
+      color: #93c5fd;
+    }
+
+    .back {
+      background: #1e293b;
+      transform: rotateY(180deg);
+      font-size: clamp(20px, 4.2vw, 36px);
+    }
+
+    .card.matched .back {
+      background: #132a22;
+      border-color: #22c55e;
+    }
+
+    .win-banner {
+      display: none;
+      width: 540px;
+      max-width: 100%;
+      background: #132a22;
+      border: 1px solid #22c55e;
+      border-radius: 12px;
+      padding: 14px 18px;
+      text-align: center;
+      color: #dcfce7;
+      font-size: 14px;
+    }
+
+    .win-banner.visible {
+      display: block;
+    }
+
+    .win-banner strong {
+      font-size: 16px;
+      display: block;
+      margin-bottom: 4px;
+      color: #4ade80;
+    }
+  </style>
+</head>
+<body>
+  <div class="top-bar">
+    <div class="stats">
+      <div>Movimientos: <strong id="moves">0</strong></div>
+      <div>Parejas: <strong id="pairs">0/8</strong></div>
+      <div>Tiempo: <strong id="timer">00:00</strong></div>
+      <div>Mejor: <strong id="best">-</strong></div>
+    </div>
+
+    <div class="controls">
+      <select id="difficulty" aria-label="Dificultad">
+        <option value="4x4">4×4 (8 parejas)</option>
+        <option value="6x4">6×4 (12 parejas)</option>
+        <option value="6x6">6×6 (18 parejas)</option>
+      </select>
+      <button id="restartBtn" class="primary" type="button">Reiniciar</button>
+    </div>
+  </div>
+
+  <div class="board-wrap">
+    <div id="grid" class="grid g4x4"></div>
+  </div>
+
+  <div id="winBanner" class="win-banner">
+    <strong id="winTitle">¡Completaste el tablero!</strong>
+    <span id="winSummary"></span>
+  </div>
+
+  <script>
+    const SYMBOLS = [
+      "🚀", "🎯", "🎲", "🧩", "⚡", "🔥",
+      "💎", "🎧", "🛸", "🌵", "🍕", "🏆",
+      "⚓", "🦊", "🌈", "🔑", "🪐", "🎸"
+    ];
+
+    const gridEl = document.getElementById("grid");
+    const movesEl = document.getElementById("moves");
+    const pairsEl = document.getElementById("pairs");
+    const timerEl = document.getElementById("timer");
+    const bestEl = document.getElementById("best");
+    const difficultyEl = document.getElementById("difficulty");
+    const restartBtn = document.getElementById("restartBtn");
+    const winBanner = document.getElementById("winBanner");
+    const winTitle = document.getElementById("winTitle");
+    const winSummary = document.getElementById("winSummary");
+
+    let firstCard = null;
+    let secondCard = null;
+    let lockBoard = false;
+    let moves = 0;
+    let matchedPairs = 0;
+    let totalPairs = 8;
+    let seconds = 0;
+    let timerInterval = null;
+    let gameStarted = false;
+
+    function getBestKey(mode) {
+      return `memory_best_${mode}`;
+    }
+
+    function formatTime(totalSec) {
+      const m = String(Math.floor(totalSec / 60)).padStart(2, "0");
+      const s = String(totalSec % 60).padStart(2, "0");
+      return `${m}:${s}`;
+    }
+
+    function loadBest(mode) {
+      const raw = localStorage.getItem(getBestKey(mode));
+      if (!raw) {
+        bestEl.textContent = "-";
+        return null;
+      }
+      try {
+        const parsed = JSON.parse(raw);
+        bestEl.textContent = `${parsed.moves} mov · ${formatTime(parsed.seconds)}`;
+        return parsed;
+      } catch {
+        bestEl.textContent = "-";
+        return null;
+      }
+    }
+
+    function saveBestIfBetter(mode, currentMoves, currentSeconds) {
+      const prev = loadBest(mode);
+      const isBetter =
+        !prev ||
+        currentMoves < prev.moves ||
+        (currentMoves === prev.moves && currentSeconds < prev.seconds);
+
+      if (isBetter) {
+        const record = { moves: currentMoves, seconds: currentSeconds };
+        localStorage.setItem(getBestKey(mode), JSON.stringify(record));
+        bestEl.textContent = `${currentMoves} mov · ${formatTime(currentSeconds)}`;
+        return true;
+      }
+      return false;
+    }
+
+    function startTimer() {
+      if (timerInterval) return;
+      timerInterval = setInterval(() => {
+        seconds += 1;
+        timerEl.textContent = formatTime(seconds);
+      }, 1000);
+    }
+
+    function stopTimer() {
+      clearInterval(timerInterval);
+      timerInterval = null;
+    }
+
+    function shuffle(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function initGame() {
+      stopTimer();
+      const mode = difficultyEl.value;
+      const [cols, rows] = mode.split("x").map(Number);
+      totalPairs = (cols * rows) / 2;
+
+      firstCard = null;
+      secondCard = null;
+      lockBoard = false;
+      moves = 0;
+      matchedPairs = 0;
+      seconds = 0;
+      gameStarted = false;
+
+      movesEl.textContent = "0";
+      pairsEl.textContent = `0/${totalPairs}`;
+      timerEl.textContent = "00:00";
+      winBanner.classList.remove("visible");
+      loadBest(mode);
+
+      gridEl.className = `grid g${mode}`;
+      gridEl.innerHTML = "";
+
+      const chosen = SYMBOLS.slice(0, totalPairs);
+      const deck = shuffle([...chosen, ...chosen]);
+
+      deck.forEach((symbol) => {
+        const card = document.createElement("div");
+        card.className = "card";
+        card.dataset.symbol = symbol;
+
+        card.innerHTML = `
+          <div class="card-inner">
+            <div class="face front">?</div>
+            <div class="face back">${symbol}</div>
+          </div>
+        `;
+
+        card.addEventListener("click", () => handleCardClick(card));
+        gridEl.appendChild(card);
+      });
+    }
+
+    function handleCardClick(card) {
+      if (lockBoard) return;
+      if (card === firstCard) return;
+      if (card.classList.contains("matched")) return;
+
+      if (!gameStarted) {
+        gameStarted = true;
+        startTimer();
+      }
+
+      card.classList.add("flipped");
+
+      if (!firstCard) {
+        firstCard = card;
+        return;
+      }
+
+      secondCard = card;
+      moves += 1;
+      movesEl.textContent = String(moves);
+
+      checkMatch();
+    }
+
+    function checkMatch() {
+      const isMatch = firstCard.dataset.symbol === secondCard.dataset.symbol;
+
+      if (isMatch) {
+        firstCard.classList.add("matched");
+        secondCard.classList.add("matched");
+        matchedPairs += 1;
+        pairsEl.textContent = `${matchedPairs}/${totalPairs}`;
+        resetTurn();
+
+        if (matchedPairs === totalPairs) {
+          stopTimer();
+          const mode = difficultyEl.value;
+          const isNewBest = saveBestIfBetter(mode, moves, seconds);
+          winTitle.textContent = isNewBest
+            ? "¡Nuevo récord personal!"
+            : "¡Completaste el tablero!";
+          winSummary.textContent = `Terminaste en ${moves} movimientos y ${formatTime(seconds)}.`;
+          winBanner.classList.add("visible");
+        }
+      } else {
+        lockBoard = true;
+        setTimeout(() => {
+          firstCard.classList.remove("flipped");
+          secondCard.classList.remove("flipped");
+          resetTurn();
+        }, 750);
+      }
+    }
+
+    function resetTurn() {
+      firstCard = null;
+      secondCard = null;
+      lockBoard = false;
+    }
+
+    difficultyEl.addEventListener("change", initGame);
+    restartBtn.addEventListener("click", initGame);
+
+    initGame();
+  </script>
+</body>
+</html>

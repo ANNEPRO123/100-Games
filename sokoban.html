@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sokoban Retro</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: #0c1017;
+      color: #f3f4f6;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      padding: 16px;
+      gap: 12px;
+    }
+
+    .top-bar {
+      width: 460px;
+      max-width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      background: #151b26;
+      border: 1px solid #293448;
+      border-radius: 10px;
+      padding: 10px 14px;
+    }
+
+    select, button {
+      background: #212b3a;
+      color: #f3f4f6;
+      border: 1px solid #374760;
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    button.primary {
+      background: #4ade80;
+      color: #052e16;
+      border-color: #4ade80;
+    }
+
+    button.primary:hover {
+      background: #86efac;
+    }
+
+    .hud {
+      width: 460px;
+      max-width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      background: #151b26;
+      border: 1px solid #293448;
+      border-radius: 10px;
+      padding: 10px 16px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .hud div strong {
+      color: #38bdf8;
+      font-size: 16px;
+    }
+
+    .board-wrapper {
+      width: 460px;
+      max-width: 100%;
+      background: #151b26;
+      border: 2px solid #293448;
+      border-radius: 14px;
+      padding: 14px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.58);
+    }
+
+    .grid {
+      display: grid;
+      gap: 2px;
+    }
+
+    .tile {
+      border-radius: 5px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 900;
+      user-select: none;
+    }
+
+    .tile.wall {
+      background: #334155;
+      border: 1px solid #475569;
+    }
+
+    .tile.floor {
+      background: #0b1018;
+    }
+
+    .tile.goal {
+      background: #0b1018;
+      box-shadow: inset 0 0 0 2px rgba(250, 204, 21, 0.55);
+    }
+
+    .tile.box {
+      background: #b45309;
+      color: #fef3c7;
+      border: 1px solid #f59e0b;
+    }
+
+    .tile.box-on-goal {
+      background: #15803d;
+      color: #dcfce7;
+      border: 1px solid #4ade80;
+    }
+
+    .tile.player {
+      background: #2563eb;
+      color: #eff6ff;
+      border: 1px solid #93c5fd;
+    }
+
+    .status {
+      font-size: 14px;
+      font-weight: 700;
+      color: #e2e8f0;
+      min-height: 20px;
+      text-align: center;
+    }
+
+    .controls-hint {
+      font-size: 12.5px;
+      color: #9ca3af;
+      text-align: center;
+      line-height: 1.45;
+    }
+  </style>
+</head>
+<body>
+  <div class="top-bar">
+    <select id="levelSelect" aria-label="Nivel">
+      <option value="0">Nivel 1</option>
+      <option value="1">Nivel 2</option>
+      <option value="2">Nivel 3</option>
+      <option value="3">Nivel 4</option>
+    </select>
+    <div style="display:flex; gap:8px;">
+      <button id="undoBtn" type="button">Deshacer (Z)</button>
+      <button id="resetBtn" class="primary" type="button">Reiniciar (R)</button>
+    </div>
+  </div>
+
+  <div class="hud">
+    <div>Movimientos: <strong id="moves">0</strong></div>
+    <div>Cajas listas: <strong id="placed">0 / 0</strong></div>
+  </div>
+
+  <div id="status" class="status">Lleva todas las cajas a los bordes dorados.</div>
+
+  <div class="board-wrapper">
+    <div id="grid" class="grid"></div>
+  </div>
+
+  <p class="controls-hint">
+    Mover y empujar: <strong>Flechas o WASD</strong> · Deshacer: <strong>Z</strong> · Reiniciar: <strong>R</strong>
+  </p>
+
+  <script>
+    // # pared, . objetivo, $ caja, @ jugador, ' ' suelo
+    const LEVELS = [
+      [
+        "######",
+        "#    #",
+        "# $. #",
+        "#  @ #",
+        "#    #",
+        "######"
+      ],
+      [
+        "#######",
+        "#     #",
+        "# .$. #",
+        "#  $  #",
+        "# .@. #",
+        "#     #",
+        "#######"
+      ],
+      [
+        "########",
+        "#      #",
+        "# .$$. #",
+        "#  ..  #",
+        "#  $$  #",
+        "#  .@  #",
+        "#      #",
+        "########"
+      ],
+      [
+        "########",
+        "#  .   #",
+        "#  $$  #",
+        "###  ###",
+        "# .  . #",
+        "#  $$  #",
+        "#  .@  #",
+        "########"
+      ]
+    ];
+
+    const gridEl = document.getElementById("grid");
+    const levelSelect = document.getElementById("levelSelect");
+    const undoBtn = document.getElementById("undoBtn");
+    const resetBtn = document.getElementById("resetBtn");
+    const movesEl = document.getElementById("moves");
+    const placedEl = document.getElementById("placed");
+    const statusEl = document.getElementById("status");
+
+    let walls = [];
+    let goals = new Set();
+    let boxes = [];
+    let player = { r: 1, c: 1 };
+    let history = [];
+    let moves = 0;
+    let levelSolved = false;
+
+    function cloneState() {
+      return {
+        player: { r: player.r, c: player.c },
+        boxes: boxes.map((b) => ({ r: b.r, c: b.c })),
+        moves
+      };
+    }
+
+    function restoreState(snap) {
+      player = { r: snap.player.r, c: snap.player.c };
+      boxes = snap.boxes.map((b) => ({ r: b.r, c: b.c }));
+      moves = snap.moves;
+      levelSolved = false;
+    }
+
+    function loadLevel(idx) {
+      const safeIdx = Math.max(0, Math.min(LEVELS.length - 1, idx));
+      levelSelect.value = String(safeIdx);
+      const raw = LEVELS[safeIdx];
+      const rows = raw.length;
+      const cols = Math.max(...raw.map((line) => line.length));
+
+      walls = Array.from({ length: rows }, () => Array(cols).fill(false));
+      goals = new Set();
+      boxes = [];
+      history = [];
+      moves = 0;
+      levelSolved = false;
+
+      for (let r = 0; r < rows; r++) {
+        const line = raw[r].padEnd(cols, " ");
+        for (let c = 0; c < cols; c++) {
+          const ch = line[c];
+          if (ch === "#") walls[r][c] = true;
+          else if (ch === ".") goals.add(`${r},${c}`);
+          else if (ch === "$") boxes.push({ r, c });
+          else if (ch === "@") player = { r, c };
+        }
+      }
+
+      statusEl.textContent = "Lleva todas las cajas a los bordes dorados.";
+      render();
+    }
+
+    function getBoxAt(r, c) {
+      return boxes.find((b) => b.r === r && b.c === c) || null;
+    }
+
+    function countPlacedBoxes() {
+      let ok = 0;
+      for (const b of boxes) {
+        if (goals.has(`${b.r},${b.c}`)) ok += 1;
+      }
+      return ok;
+    }
+
+    function tryMove(dr, dc) {
+      if (levelSolved) return;
+      const nr = player.r + dr;
+      const nc = player.c + dc;
+      if (!walls[nr] || walls[nr][nc]) return;
+
+      const box = getBoxAt(nr, nc);
+      if (box) {
+        const br = nr + dr;
+        const bc = nc + dc;
+        if (!walls[br] || walls[br][bc] || getBoxAt(br, bc)) return;
+        history.push(cloneState());
+        box.r = br;
+        box.c = bc;
+      } else {
+        history.push(cloneState());
+      }
+
+      player.r = nr;
+      player.c = nc;
+      moves += 1;
+
+      const placed = countPlacedBoxes();
+      if (boxes.length > 0 && placed === boxes.length) {
+        levelSolved = true;
+        const curIdx = Number(levelSelect.value);
+        if (curIdx + 1 < LEVELS.length) {
+          statusEl.textContent = `¡Nivel ${curIdx + 1} completado en ${moves} movimientos!`;
+          setTimeout(() => {
+            if (levelSolved && Number(levelSelect.value) === curIdx) {
+              loadLevel(curIdx + 1);
+            }
+          }, 950);
+        } else {
+          statusEl.textContent = `¡Completaste todos los niveles en ${moves} movimientos!`;
+        }
+      }
+
+      render();
+    }
+
+    function render() {
+      const rows = walls.length;
+      const cols = walls[0] ? walls[0].length : 1;
+      const maxSize = 420;
+      const tileSize = Math.max(32, Math.floor((maxSize - (cols - 1) * 2) / cols));
+
+      gridEl.style.gridTemplateColumns = `repeat(${cols}, ${tileSize}px)`;
+      gridEl.style.width = `${tileSize * cols + (cols - 1) * 2}px`;
+      gridEl.innerHTML = "";
+
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const div = document.createElement("div");
+          div.className = "tile";
+          div.style.width = `${tileSize}px`;
+          div.style.height = `${tileSize}px`;
+          div.style.fontSize = `${Math.floor(tileSize * 0.5)}px`;
+
+          const isGoal = goals.has(`${r},${c}`);
+          const hasBox = Boolean(getBoxAt(r, c));
+          const isPlayer = player.r === r && player.c === c;
+
+          if (walls[r][c]) {
+            div.classList.add("wall");
+          } else if (isPlayer) {
+            div.classList.add("player");
+            div.textContent = "☺";
+          } else if (hasBox) {
+            div.classList.add(isGoal ? "box-on-goal" : "box");
+            div.textContent = "▣";
+          } else if (isGoal) {
+            div.classList.add("goal");
+            div.textContent = "·";
+          } else {
+            div.classList.add("floor");
+          }
+
+          gridEl.appendChild(div);
+        }
+      }
+
+      movesEl.textContent = String(moves);
+      placedEl.textContent = `${countPlacedBoxes()} / ${boxes.length}`;
+    }
+
+    levelSelect.addEventListener("change", () => loadLevel(Number(levelSelect.value)));
+
+    undoBtn.addEventListener("click", () => {
+      if (history.length === 0) return;
+      const prev = history.pop();
+      restoreState(prev);
+      statusEl.textContent = "Movimiento deshecho.";
+      render();
+    });
+
+    resetBtn.addEventListener("click", () => loadLevel(Number(levelSelect.value)));
+
+    document.addEventListener("keydown", (e) => {
+      const k = e.key.toLowerCase();
+      if (["arrowup", "arrowdown", "arrowleft", "arrowright"].includes(k)) {
+        e.preventDefault();
+      }
+      if (k === "arrowup" || k === "w") tryMove(-1, 0);
+      else if (k === "arrowdown" || k === "s") tryMove(1, 0);
+      else if (k === "arrowleft" || k === "a") tryMove(0, -1);
+      else if (k === "arrowright" || k === "d") tryMove(0, 1);
+      else if (k === "z") undoBtn.click();
+      else if (k === "r") loadLevel(Number(levelSelect.value));
+    });
+
+    loadLevel(0);
+  </script>
+</body>
+</html>

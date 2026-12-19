@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Knife Hit</title>
+  <style>
+    :root {
+      --bg: #0c0a09;
+      --panel: #1c1917;
+      --border: #38322e;
+      --text: #fafaf9;
+      --muted: #a8a29e;
+      --accent: #f97316;
+      --apple: #ef4444;
+      --gold: #facc15;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      user-select: none;
+    }
+
+    body {
+      background: radial-gradient(circle at top, #29201a 0%, var(--bg) 72%);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 14px;
+      gap: 12px;
+    }
+
+    header {
+      width: 100%;
+      max-width: 720px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    header h1 {
+      font-size: 1.4rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .hud-stats {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      font-size: 0.88rem;
+      font-weight: 800;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      padding: 7px 14px;
+      border-radius: 10px;
+    }
+
+    .hud-stats strong {
+      color: var(--gold);
+    }
+
+    .game-shell {
+      width: 100%;
+      max-width: 720px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 12px;
+      box-shadow: 0 22px 50px rgba(0, 0, 0, 0.55);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 2px 6px;
+      font-size: 0.88rem;
+      font-weight: 800;
+    }
+
+    .stage-badge {
+      color: #fdba74;
+    }
+
+    .knives-left {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 1rem;
+    }
+
+    .canvas-wrap {
+      position: relative;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 2px solid #2e2824;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      background: #14100d;
+      cursor: pointer;
+      touch-action: none;
+    }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(12, 10, 9, 0.78);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      text-align: center;
+      padding: 20px;
+    }
+
+    .overlay.hidden {
+      display: none;
+    }
+
+    .overlay h2 {
+      font-size: 1.65rem;
+      color: #fed7aa;
+    }
+
+    .overlay p {
+      color: var(--muted);
+      font-size: 0.92rem;
+      max-width: 390px;
+    }
+
+    button.btn {
+      background: #ea580c;
+      color: #ffffff;
+      border: 1px solid #fb923c;
+      border-radius: 9px;
+      padding: 9px 18px;
+      font-size: 0.88rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    button.btn:hover {
+      background: #f97316;
+    }
+
+    .hint {
+      font-size: 0.78rem;
+      color: var(--muted);
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>🗡️ Knife Hit</h1>
+    <div class="hud-stats">
+      <span>Puntos: <strong id="scoreVal">0</strong></span>
+      <span>🍎 <strong id="applesVal">0</strong></span>
+      <span>Récord: <strong id="bestVal">0</strong></span>
+    </div>
+  </header>
+
+  <main class="game-shell">
+    <div class="top-bar">
+      <span id="stageBadge" class="stage-badge">Etapa 1</span>
+      <div id="knivesLeft" class="knives-left"></div>
+    </div>
+
+    <div class="canvas-wrap">
+      <canvas id="gameCanvas" width="640" height="540"></canvas>
+      <div id="overlay" class="overlay">
+        <h2 id="overlayTitle">Knife Hit</h2>
+        <p id="overlayDesc">Clava todos los cuchillos en el tronco giratorio sin golpear otros cuchillos. Recoge manzanas para sumar puntos extra.</p>
+        <button id="startBtn" class="btn">▶ Jugar</button>
+      </div>
+    </div>
+
+    <div class="hint">
+      Clic / Toque / Espacio / Flecha Arriba: lanzar cuchillo
+    </div>
+  </main>
+
+  <script>
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+
+    const scoreValEl = document.getElementById("scoreVal");
+    const applesValEl = document.getElementById("applesVal");
+    const bestValEl = document.getElementById("bestVal");
+    const stageBadgeEl = document.getElementById("stageBadge");
+    const knivesLeftEl = document.getElementById("knivesLeft");
+    const overlayEl = document.getElementById("overlay");
+    const overlayTitleEl = document.getElementById("overlayTitle");
+    const overlayDescEl = document.getElementById("overlayDesc");
+    const startBtn = document.getElementById("startBtn");
+
+    const LOG_X = canvas.width / 2;
+    const LOG_Y = 185;
+    const LOG_RADIUS = 74;
+    const READY_Y = 445;
+    const KNIFE_SPEED = 1480;
+    const KNIFE_LEN = 56;
+
+    let phase = "menu"; // "menu" | "playing" | "gameover"
+    let score = 0;
+    let apples = 0;
+    let bestScore = Number(localStorage.getItem("knife_hit_best_v1") || "0");
+    let stage = 1;
+
+    let logAngle = 0;
+    let logAngularVel = 2.1;
+    let wobbleOffset = 0;
+    let wobbleVel = 0;
+
+    let knivesRemaining = 6;
+    let flyingKnife = null; // { y, vy }
+    let bouncedKnife = null; // { x, y, vx, vy, angle, vAngle, alpha }
+    let stuckKnives = []; // ángulos relativos al tronco (0 = hacia abajo)
+    let stuckApples = []; // { angle, collected }
+    let particles = [];
+    let stageClearTimer = 0;
+
+    function normalizeAngle(a) {
+      const twoPi = Math.PI * 2;
+      return ((a % twoPi) + twoPi) % twoPi;
+    }
+
+    function angleDiff(a, b) {
+      const twoPi = Math.PI * 2;
+      let d = normalizeAngle(a - b);
+      if (d > Math.PI) d -= twoPi;
+      return Math.abs(d);
+    }
+
+    function updateHud() {
+      scoreValEl.textContent = score;
+      applesValEl.textContent = apples;
+      if (score > bestScore) {
+        bestScore = score;
+        localStorage.setItem("knife_hit_best_v1", String(bestScore));
+      }
+      bestValEl.textContent = bestScore;
+
+      const isBoss = stage % 5 === 0;
+      stageBadgeEl.textContent = isBoss ? `Etapa ${stage} · JEFE` : `Etapa ${stage}`;
+
+      knivesLeftEl.innerHTML = "";
+      for (let i = 0; i < knivesRemaining; i++) {
+        const span = document.createElement("span");
+        span.textContent = "🗡️";
+        knivesLeftEl.appendChild(span);
+      }
+    }
+
+    function setupStage(stageNum) {
+      stage = stageNum;
+      const isBoss = stage % 5 === 0;
+      knivesRemaining = Math.min(12, 5 + stage);
+      flyingKnife = null;
+      bouncedKnife = null;
+      stuckKnives = [];
+      stuckApples = [];
+
+      const baseSpeed = isBoss ? 2.65 : 1.95 + Math.min(1.6, stage * 0.14);
+      const dir = stage % 2 === 0 ? -1 : 1;
+      logAngularVel = baseSpeed * dir;
+
+      // Cuchillos ya clavados inicialmente en el tronco
+      const initialCount = isBoss ? Math.min(5, 2 + Math.floor(stage / 3)) : Math.min(3, Math.floor(stage / 2));
+      for (let i = 0; i < initialCount; i++) {
+        stuckKnives.push((i * Math.PI * 2) / initialCount + 0.35);
+      }
+
+      // Manzanas colocadas en ángulos libres del tronco
+      const appleCount = Math.random() < 0.75 ? 1 + (Math.random() < 0.35 ? 1 : 0) : 0;
+      for (let i = 0; i < appleCount; i++) {
+        let candidate = Math.random() * Math.PI * 2;
+        for (let tries = 0; tries < 10; tries++) {
+          const conflict = stuckKnives.some((k) => angleDiff(k, candidate) < 0.38);
+          if (!conflict) break;
+          candidate = normalizeAngle(candidate + 0.65);
+        }
+        stuckApples.push({ angle: candidate, collected: false });
+      }
+
+      updateHud();
+    }
+
+    function startGame() {
+      phase = "playing";
+      score = 0;
+      apples = 0;
+      logAngle = 0;
+      wobbleOffset = 0;
+      wobbleVel = 0;
+      particles = [];
+      overlayEl.classList.add("hidden");
+      setupStage(1);
+    }
+
+    function triggerGameOver() {
+      phase = "gameover";
+      updateHud();
+      overlayTitleEl.textContent = "¡Cuchillo rebotado!";
+      overlayDescEl.textContent = `Llegaste a la Etapa ${stage} con ${score} puntos y ${apples} manzanas.`;
+      startBtn.textContent = "Intentar de nuevo";
+      overlayEl.classList.remove("hidden");
+    }
+
+    function spawnSparks(x, y, color, count = 14) {
+      for (let i = 0; i < count; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 80 + Math.random() * 240;
+        particles.push({
+          x,
+          y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd,
+          r: 2.5 + Math.random() * 3.5,
+          color,
+          life: 0.45
+        });
+      }
+    }
+
+    function throwKnife() {
+      if (phase !== "playing") return;
+      if (stageClearTimer > 0) return;
+      if (flyingKnife || knivesRemaining <= 0) return;
+
+      knivesRemaining--;
+      flyingKnife = {
+        y: READY_Y,
+        vy: -KNIFE_SPEED
+      };
+      updateHud();
+    }
+
+    function update(dt) {
+      for (const p of particles) {
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vy += 480 * dt;
+        p.life -= dt;
+      }
+      particles = particles.filter((p) => p.life > 0);
+
+      if (bouncedKnife) {
+        bouncedKnife.vy += 1500 * dt;
+        bouncedKnife.x += bouncedKnife.vx * dt;
+        bouncedKnife.y += bouncedKnife.vy * dt;
+        bouncedKnife.angle += bouncedKnife.vAngle * dt;
+        bouncedKnife.alpha -= dt * 1.4;
+        if (bouncedKnife.alpha <= 0) bouncedKnife = null;
+      }
+
+      if (phase !== "playing") return;
+
+      // Oscilación sutil de velocidad en jefes o etapas altas
+      const isBoss = stage % 5 === 0;
+      if (isBoss && Math.random() < dt * 1.4) {
+        const sign = Math.sign(logAngularVel) || 1;
+        logAngularVel = sign * (2.2 + Math.random() * 1.4);
+      }
+
+      logAngle = normalizeAngle(logAngle + logAngularVel * dt);
+
+      // Rebote elástico del tronco al recibir impacto
+      const springK = 260;
+      const damping = 16;
+      const accel = -springK * wobbleOffset - damping * wobbleVel;
+      wobbleVel += accel * dt;
+      wobbleOffset += wobbleVel * dt;
+
+      if (stageClearTimer > 0) {
+        stageClearTimer -= dt;
+        if (stageClearTimer <= 0) {
+          setupStage(stage + 1);
+        }
+        return;
+      }
+
+      if (flyingKnife) {
+        flyingKnife.y += flyingKnife.vy * dt;
+        const tipY = flyingKnife.y - KNIFE_LEN * 0.5;
+        const hitSurfaceY = LOG_Y + LOG_RADIUS + Math.max(0, wobbleOffset);
+
+        if (tipY <= hitSurfaceY) {
+          // El cuchillo apunta hacia arriba desde el centro del tronco -> ángulo relativo = normalizeAngle(-logAngle)
+          // En coordenadas de pantalla: ángulo 0 = derecha, PI/2 = abajo, PI = izquierda, 3PI/2 = arriba.
+          // La punta del cuchillo entra por la parte inferior del tronco (ángulo PI/2 en pantalla).
+          const impactRelativeAngle = normalizeAngle(Math.PI / 2 - logAngle);
+
+          // Comprueba colisión contra cuchillos ya clavados
+          const hitExisting = stuckKnives.some((kAng) => angleDiff(kAng, impactRelativeAngle) < 0.14);
+
+          if (hitExisting) {
+            spawnSparks(LOG_X, hitSurfaceY, "#facc15", 18);
+            bouncedKnife = {
+              x: LOG_X,
+              y: hitSurfaceY + 12,
+              vx: (Math.random() < 0.5 ? -1 : 1) * 190,
+              vy: 280,
+              angle: 0.4,
+              vAngle: 9,
+              alpha: 1
+            };
+            flyingKnife = null;
+            triggerGameOver();
+            return;
+          }
+
+          // Comprueba si recoge alguna manzana
+          for (const app of stuckApples) {
+            if (!app.collected && angleDiff(app.angle, impactRelativeAngle) < 0.24) {
+              app.collected = true;
+              apples++;
+              score += 15;
+              const worldA = logAngle + app.angle;
+              const ax = LOG_X + Math.cos(worldA) * (LOG_RADIUS + 20);
+              const ay = LOG_Y + Math.sin(worldA) * (LOG_RADIUS + 20);
+              spawnSparks(ax, ay, "#ef4444", 12);
+            }
+          }
+
+          stuckKnives.push(impactRelativeAngle);
+          flyingKnife = null;
+          wobbleVel = 68;
+          score += 10;
+          updateHud();
+          spawnSparks(LOG_X, hitSurfaceY, "#e2e8f0", 8);
+
+          // Si ya no quedan cuchillos por lanzar, etapa superada
+          if (knivesRemaining === 0) {
+            score += 25 * stage;
+            updateHud();
+            stageClearTimer = 0.65;
+          }
+        }
+      }
+    }
+
+    function drawSingleKnife(x, y, angle, length = KNIFE_LEN) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+
+      // Hoja metálica (apunta hacia -Y local)
+      ctx.fillStyle = "#e2e8f0";
+      ctx.beginPath();
+      ctx.moveTo(0, -length * 0.52);
+      ctx.lineTo(6, -length * 0.05);
+      ctx.lineTo(-6, -length * 0.05);
+      ctx.closePath();
+      ctx.fill();
+
+      // Guarda
+      ctx.fillStyle = "#f97316";
+      ctx.fillRect(-9, -length * 0.05, 18, 5);
+
+      // Mango
+      ctx.fillStyle = "#44403c";
+      ctx.fillRect(-4.5, 0, 9, length * 0.44);
+
+      ctx.restore();
+    }
+
+    function drawApple(x, y) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.fillStyle = "#ef4444";
+      ctx.beginPath();
+      ctx.arc(-4, 0, 8, 0, Math.PI * 2);
+      ctx.arc(4, 0, 8, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = "#78350f";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(0, -7);
+      ctx.lineTo(2, -13);
+      ctx.stroke();
+
+      ctx.fillStyle = "#22c55e";
+      ctx.beginPath();
+      ctx.ellipse(5, -11, 5, 2.5, -0.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function render() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Fondo oscuro cálido
+      const bgGrad = ctx.createRadialGradient(LOG_X, LOG_Y, 30, LOG_X, LOG_Y + 90, 380);
+      bgGrad.addColorStop(0, "#261c15");
+      bgGrad.addColorStop(1, "#120e0b");
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      const ly = LOG_Y + wobbleOffset;
+
+      // Dibuja cuchillos clavados en el tronco (detrás o alrededor del borde)
+      for (const relAng of stuckKnives) {
+        const worldAng = logAngle + relAng;
+        const kx = LOG_X + Math.cos(worldAng) * (LOG_RADIUS + 18);
+        const ky = ly + Math.sin(worldAng) * (LOG_RADIUS + 18);
+        // Rotación para que la punta apunte hacia el centro del tronco
+        drawSingleKnife(kx, ky, worldAng - Math.PI / 2);
+      }
+
+      // Dibuja manzanas en el tronco
+      for (const app of stuckApples) {
+        if (app.collected) continue;
+        const worldAng = logAngle + app.angle;
+        const ax = LOG_X + Math.cos(worldAng) * (LOG_RADIUS + 18);
+        const ay = ly + Math.sin(worldAng) * (LOG_RADIUS + 18);
+        drawApple(ax, ay);
+      }
+
+      // Tronco giratorio
+      ctx.save();
+      ctx.translate(LOG_X, ly);
+      ctx.rotate(logAngle);
+
+      const isBoss = stage % 5 === 0;
+      ctx.beginPath();
+      ctx.arc(0, 0, LOG_RADIUS, 0, Math.PI * 2);
+      ctx.fillStyle = isBoss ? "#7c2d12" : "#92400e";
+      ctx.fill();
+      ctx.lineWidth = 6;
+      ctx.strokeStyle = isBoss ? "#fb923c" : "#451a03";
+      ctx.stroke();
+
+      // Anillos de madera
+      ctx.strokeStyle = "rgba(254, 243, 199, 0.22)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, LOG_RADIUS * 0.65, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(0, 0, LOG_RADIUS * 0.32, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Marca giratoria para notar el sentido del giro
+      ctx.fillStyle = "#fde68a";
+      ctx.beginPath();
+      ctx.arc(LOG_RADIUS * 0.48, 0, 5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+
+      // Cuchillo en vuelo o listo para lanzar
+      if (flyingKnife) {
+        drawSingleKnife(LOG_X, flyingKnife.y, 0);
+      } else if (phase === "playing" && knivesRemaining > 0 && stageClearTimer <= 0) {
+        drawSingleKnife(LOG_X, READY_Y, 0);
+      }
+
+      if (bouncedKnife) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, bouncedKnife.alpha);
+        drawSingleKnife(bouncedKnife.x, bouncedKnife.y, bouncedKnife.angle);
+        ctx.restore();
+      }
+
+      for (const p of particles) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, p.life * 2);
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      if (stageClearTimer > 0) {
+        ctx.save();
+        ctx.font = "900 24px system-ui, sans-serif";
+        ctx.fillStyle = "#fde047";
+        ctx.textAlign = "center";
+        ctx.fillText(`¡Etapa ${stage} superada!`, LOG_X, LOG_Y + LOG_RADIUS + 85);
+        ctx.restore();
+      }
+    }
+
+    startBtn.addEventListener("click", startGame);
+
+    canvas.addEventListener("pointerdown", () => {
+      if (phase === "playing") throwKnife();
+    });
+
+    window.addEventListener("keydown", (e) => {
+      const k = e.key.toLowerCase();
+      if (k === " " || e.code === "Space" || k === "arrowup" || k === "w") {
+        e.preventDefault();
+        if (phase === "playing") throwKnife();
+        else startGame();
+      }
+    });
+
+    updateHud();
+
+    let lastTime = performance.now();
+    function loop(now) {
+      const dt = Math.min(0.033, (now - lastTime) / 1000);
+      lastTime = now;
+      update(dt);
+      render();
+      requestAnimationFrame(loop);
+    }
+
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>

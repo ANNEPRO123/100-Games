@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Piano Interactivo</title>
+  <style>
+    :root {
+      --bg: #121418;
+      --panel: #1d2129;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --accent: #38bdf8;
+      --white-key: #ffffff;
+      --white-key-active: #dbeafe;
+      --black-key: #1f242d;
+      --black-key-active: #0284c7;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1.5rem;
+      padding: 1.25rem;
+      background: radial-gradient(circle at top, #1f2532, var(--bg));
+      color: var(--text);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 1rem;
+      background: var(--panel);
+      padding: 0.85rem 1.25rem;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.35);
+    }
+
+    label {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+
+    select, input[type="range"] {
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    select {
+      background: #121418;
+      color: var(--text);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 6px;
+      padding: 0.35rem 0.6rem;
+      font-size: 0.9rem;
+    }
+
+    .piano-shell {
+      background: #0d0f13;
+      padding: 1.25rem 1.25rem 1.5rem;
+      border-radius: 16px;
+      border-top: 6px solid var(--accent);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+      max-width: 100%;
+      overflow-x: auto;
+    }
+
+    .piano {
+      position: relative;
+      display: flex;
+      height: 240px;
+      width: max-content;
+    }
+
+    .key-white {
+      position: relative;
+      width: 58px;
+      height: 100%;
+      background: linear-gradient(to bottom, #f8fafc 0%, var(--white-key) 85%, #e2e8f0 100%);
+      border: 1px solid #cbd5e1;
+      border-bottom-width: 5px;
+      border-radius: 0 0 8px 8px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      align-items: center;
+      padding-bottom: 0.75rem;
+      color: #1e293b;
+      transition: transform 0.05s ease, background 0.05s ease;
+    }
+
+    .key-white.active {
+      background: linear-gradient(to bottom, #bfdbfe 0%, var(--white-key-active) 100%);
+      transform: translateY(2px);
+      border-bottom-width: 2px;
+    }
+
+    .key-black {
+      position: absolute;
+      top: 0;
+      width: 38px;
+      height: 62%;
+      background: linear-gradient(to bottom, #2d3543 0%, var(--black-key) 75%, #090b0e 100%);
+      border: 1px solid #090b0e;
+      border-bottom-width: 5px;
+      border-radius: 0 0 6px 6px;
+      cursor: pointer;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      align-items: center;
+      padding-bottom: 0.6rem;
+      color: #e5e7eb;
+      font-size: 0.75rem;
+      transition: transform 0.05s ease, background 0.05s ease;
+    }
+
+    .key-black.active {
+      background: linear-gradient(to bottom, #38bdf8 0%, var(--black-key-active) 100%);
+      transform: translateY(2px);
+      border-bottom-width: 2px;
+    }
+
+    .note-name {
+      font-weight: 700;
+      font-size: 0.85rem;
+    }
+
+    .kbd-hint {
+      margin-top: 0.2rem;
+      font-size: 0.7rem;
+      opacity: 0.65;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    .hint {
+      font-size: 0.85rem;
+      color: var(--muted);
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="controls">
+    <label>
+      Timbre:
+      <select id="waveform">
+        <option value="triangle" selected>Piano suave (Triangle)</option>
+        <option value="sine">Puro (Sine)</option>
+        <option value="sawtooth">Brillante (Sawtooth)</option>
+        <option value="square">Retro (Square)</option>
+      </select>
+    </label>
+
+    <label>
+      Volumen:
+      <input id="volume" type="range" min="0" max="1" step="0.01" value="0.35" />
+    </label>
+  </div>
+
+  <div class="piano-shell">
+    <div class="piano" id="piano"></div>
+  </div>
+
+  <p class="hint">
+    Toca con el ratón, pantalla táctil o tu teclado: <strong>A S D F G H J K</strong> (blancas) y <strong>W E T Y U</strong> (negras).
+  </p>
+
+  <script>
+    const NOTES = [
+      { note: "C4",  freq: 261.63, type: "white", key: "a" },
+      { note: "C#4", freq: 277.18, type: "black", key: "w", afterWhiteIndex: 0 },
+      { note: "D4",  freq: 293.66, type: "white", key: "s" },
+      { note: "D#4", freq: 311.13, type: "black", key: "e", afterWhiteIndex: 1 },
+      { note: "E4",  freq: 329.63, type: "white", key: "d" },
+      { note: "F4",  freq: 349.23, type: "white", key: "f" },
+      { note: "F#4", freq: 369.99, type: "black", key: "t", afterWhiteIndex: 3 },
+      { note: "G4",  freq: 392.00, type: "white", key: "g" },
+      { note: "G#4", freq: 415.30, type: "black", key: "y", afterWhiteIndex: 4 },
+      { note: "A4",  freq: 440.00, type: "white", key: "h" },
+      { note: "A#4", freq: 466.16, type: "black", key: "u", afterWhiteIndex: 5 },
+      { note: "B4",  freq: 493.88, type: "white", key: "j" },
+      { note: "C5",  freq: 523.25, type: "white", key: "k" }
+    ];
+
+    const WHITE_WIDTH = 58;
+    const BLACK_WIDTH = 38;
+
+    const pianoEl = document.getElementById("piano");
+    const waveformEl = document.getElementById("waveform");
+    const volumeEl = document.getElementById("volume");
+
+    let audioCtx = null;
+    const activeVoices = new Map();
+    const keyElements = new Map();
+
+    function ensureAudioContext() {
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AudioContextClass();
+      }
+      if (audioCtx.state === "suspended") {
+        audioCtx.resume();
+      }
+    }
+
+    function startNote(noteObj) {
+      ensureAudioContext();
+      if (activeVoices.has(noteObj.note)) return;
+
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      const maxGain = parseFloat(volumeEl.value);
+
+      osc.type = waveformEl.value;
+      osc.frequency.setValueAtTime(noteObj.freq, now);
+
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(Math.max(maxGain, 0.001), now + 0.015);
+
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+
+      activeVoices.set(noteObj.note, { osc, gain });
+
+      const el = keyElements.get(noteObj.note);
+      if (el) el.classList.add("active");
+    }
+
+    function stopNote(noteName) {
+      const voice = activeVoices.get(noteName);
+      if (!voice || !audioCtx) return;
+
+      const now = audioCtx.currentTime;
+      voice.gain.gain.cancelScheduledValues(now);
+      voice.gain.gain.setValueAtTime(Math.max(voice.gain.gain.value, 0.0001), now);
+      voice.gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.08);
+      voice.osc.stop(now + 0.09);
+
+      activeVoices.delete(noteName);
+
+      const el = keyElements.get(noteName);
+      if (el) el.classList.remove("active");
+    }
+
+    function renderPiano() {
+      const whiteNotes = NOTES.filter((n) => n.type === "white");
+      pianoEl.style.width = `${whiteNotes.length * WHITE_WIDTH}px`;
+
+      whiteNotes.forEach((n) => {
+        const keyEl = document.createElement("button");
+        keyEl.type = "button";
+        keyEl.className = "key-white";
+        keyEl.dataset.note = n.note;
+        keyEl.innerHTML = `<span class="note-name">${n.note}</span><span class="kbd-hint">${n.key.toUpperCase()}</span>`;
+        attachPointerEvents(keyEl, n);
+        pianoEl.appendChild(keyEl);
+        keyElements.set(n.note, keyEl);
+      });
+
+      NOTES.filter((n) => n.type === "black").forEach((n) => {
+        const keyEl = document.createElement("button");
+        keyEl.type = "button";
+        keyEl.className = "key-black";
+        keyEl.dataset.note = n.note;
+        keyEl.style.left = `${(n.afterWhiteIndex + 1) * WHITE_WIDTH - BLACK_WIDTH / 2}px`;
+        keyEl.innerHTML = `<span class="note-name">${n.note.replace("4", "")}</span><span class="kbd-hint">${n.key.toUpperCase()}</span>`;
+        attachPointerEvents(keyEl, n);
+        pianoEl.appendChild(keyEl);
+        keyElements.set(n.note, keyEl);
+      });
+    }
+
+    function attachPointerEvents(el, noteObj) {
+      el.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        el.setPointerCapture(e.pointerId);
+        startNote(noteObj);
+      });
+
+      const release = () => stopNote(noteObj.note);
+      el.addEventListener("pointerup", release);
+      el.addEventListener("pointercancel", release);
+      el.addEventListener("lostpointercapture", release);
+    }
+
+    const keyToNote = new Map(NOTES.map((n) => [n.key.toLowerCase(), n]));
+
+    window.addEventListener("keydown", (e) => {
+      if (e.repeat) return;
+      const noteObj = keyToNote.get(e.key.toLowerCase());
+      if (noteObj) startNote(noteObj);
+    });
+
+    window.addEventListener("keyup", (e) => {
+      const noteObj = keyToNote.get(e.key.toLowerCase());
+      if (noteObj) stopNote(noteObj.note);
+    });
+
+    window.addEventListener("blur", () => {
+      Array.from(activeVoices.keys()).forEach(stopNote);
+    });
+
+    renderPiano();
+  </script>
+</body>
+</html>

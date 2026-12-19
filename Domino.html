@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dominó</title>
+  <style>
+    :root {
+      --bg: #0c1612;
+      --felt: #132b21;
+      --panel: #19382b;
+      --border: #2b5c47;
+      --text: #f0fdf4;
+      --muted: #86efac;
+      --gold: #facc15;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      user-select: none;
+    }
+
+    body {
+      background: radial-gradient(circle at top, #1d4233 0%, var(--bg) 75%);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 14px;
+      gap: 12px;
+    }
+
+    header {
+      width: 100%;
+      max-width: 960px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    header h1 {
+      font-size: 1.45rem;
+    }
+
+    .top-controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.85rem;
+      font-weight: 800;
+    }
+
+    .pill {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 13px;
+    }
+
+    .pill strong {
+      color: var(--gold);
+    }
+
+    button.btn {
+      background: #1f4d3a;
+      color: var(--text);
+      border: 1px solid #3c8264;
+      border-radius: 8px;
+      padding: 7px 14px;
+      font-size: 0.82rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    button.btn:hover:not(:disabled) {
+      background: #28634b;
+    }
+
+    button.btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .board-card {
+      width: 100%;
+      max-width: 960px;
+      background: var(--felt);
+      border: 2px solid var(--border);
+      border-radius: 18px;
+      padding: 12px;
+      box-shadow: 0 24px 55px rgba(0, 0, 0, 0.55);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .hud {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 4px 8px;
+      font-size: 0.88rem;
+      font-weight: 800;
+    }
+
+    .hud strong {
+      color: var(--gold);
+    }
+
+    .canvas-wrap {
+      border-radius: 12px;
+      overflow: hidden;
+      border: 2px solid #24523e;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      background: #0e241b;
+      cursor: pointer;
+      touch-action: none;
+    }
+
+    .hint {
+      font-size: 0.78rem;
+      color: var(--muted);
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>🁣 Dominó</h1>
+    <div class="top-controls">
+      <span class="pill">Tú: <strong id="playerScore">0</strong> · IA: <strong id="aiScore">0</strong></span>
+      <button id="drawBoneyardBtn" class="btn">➕ Robar pozo</button>
+      <button id="newGameBtn" class="btn">🔄 Nueva partida</button>
+    </div>
+  </header>
+
+  <main class="board-card">
+    <div class="hud">
+      <span id="statusLabel">Tu turno</span>
+      <span>Pozo: <strong id="boneyardCount">14</strong></span>
+      <span>Fichas IA: <strong id="aiCount">7</strong></span>
+    </div>
+
+    <div class="canvas-wrap">
+      <canvas id="dominoCanvas" width="920" height="520"></canvas>
+    </div>
+
+    <div class="hint">
+      Haz clic en una ficha de tu mano para colocarla (si encaja en ambos extremos, elige izquierda o derecha) · O roba del pozo
+    </div>
+  </main>
+
+  <script>
+    const canvas = document.getElementById("dominoCanvas");
+    const ctx = canvas.getContext("2d");
+
+    const playerScoreEl = document.getElementById("playerScore");
+    const aiScoreEl = document.getElementById("aiScore");
+    const drawBoneyardBtn = document.getElementById("drawBoneyardBtn");
+    const newGameBtn = document.getElementById("newGameBtn");
+    const statusLabelEl = document.getElementById("statusLabel");
+    const boneyardCountEl = document.getElementById("boneyardCount");
+    const aiCountEl = document.getElementById("aiCount");
+
+    let boneyard = [];
+    let playerHand = [];
+    let aiHand = [];
+    // Cada ficha colocada en cadena: { left: number, right: number }
+    let chain = [];
+    let turn = "player"; // "player" | "ai"
+    let gameOver = false;
+    let playerScore = 0;
+    let aiScore = 0;
+    let aiTimer = 0;
+
+    // Si una ficha encaja en ambos lados, pedimos al jugador elegir lado
+    let pendingChoice = null; // { handIdx, tile, leftRect, rightRect }
+    let playerTileRects = [];
+
+    function createDoubleSixSet() {
+      const tiles = [];
+      for (let a = 0; a <= 6; a++) {
+        for (let b = a; b <= 6; b++) {
+          tiles.push({ a, b });
+        }
+      }
+      for (let i = tiles.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [tiles[i], tiles[j]] = [tiles[j], tiles[i]];
+      }
+      return tiles;
+    }
+
+    function startNewGame() {
+      const set = createDoubleSixSet();
+      playerHand = set.splice(0, 7);
+      aiHand = set.splice(0, 7);
+      boneyard = set;
+      chain = [];
+      turn = "player";
+      gameOver = false;
+      pendingChoice = null;
+      aiTimer = 0.7;
+      statusLabelEl.textContent = "Tu turno — coloca una ficha o roba del pozo";
+      updateHud();
+    }
+
+    function getOpenEnds() {
+      if (chain.length === 0) return { leftEnd: null, rightEnd: null };
+      return {
+        leftEnd: chain[0].left,
+        rightEnd: chain[chain.length - 1].right
+      };
+    }
+
+    function canFitLeft(tile, leftEnd) {
+      if (leftEnd === null) return true;
+      return tile.a === leftEnd || tile.b === leftEnd;
+    }
+
+    function canFitRight(tile, rightEnd) {
+      if (rightEnd === null) return true;
+      return tile.a === rightEnd || tile.b === rightEnd;
+    }
+
+    function placeTileOnSide(tile, side) {
+      if (chain.length === 0) {
+        chain.push({ left: tile.a, right: tile.b });
+        return true;
+      }
+
+      const { leftEnd, rightEnd } = getOpenEnds();
+      if (side === "left") {
+        if (tile.b === leftEnd) chain.unshift({ left: tile.a, right: tile.b });
+        else if (tile.a === leftEnd) chain.unshift({ left: tile.b, right: tile.a });
+        else return false;
+        return true;
+      } else {
+        if (tile.a === rightEnd) chain.push({ left: tile.a, right: tile.b });
+        else if (tile.b === rightEnd) chain.push({ left: tile.b, right: tile.a });
+        else return false;
+        return true;
+      }
+    }
+
+    function handPipSum(hand) {
+      return hand.reduce((acc, t) => acc + t.a + t.b, 0);
+    }
+
+    function checkEndConditions() {
+      if (playerHand.length === 0) {
+        gameOver = true;
+        playerScore += handPipSum(aiHand);
+        statusLabelEl.textContent = "¡Ganaste la ronda! 🎉";
+        updateHud();
+        return true;
+      }
+      if (aiHand.length === 0) {
+        gameOver = true;
+        aiScore += handPipSum(playerHand);
+        statusLabelEl.textContent = "La IA ganó la ronda.";
+        updateHud();
+        return true;
+      }
+
+      // Comprobar bloqueo total (nadie puede jugar y el pozo está vacío)
+      if (boneyard.length === 0) {
+        const { leftEnd, rightEnd } = getOpenEnds();
+        const pCan = playerHand.some((t) => canFitLeft(t, leftEnd) || canFitRight(t, rightEnd));
+        const aiCan = aiHand.some((t) => canFitLeft(t, leftEnd) || canFitRight(t, rightEnd));
+        if (!pCan && !aiCan) {
+          gameOver = true;
+          const pSum = handPipSum(playerHand);
+          const aiSum = handPipSum(aiHand);
+          if (pSum < aiSum) {
+            playerScore += aiSum - pSum;
+            statusLabelEl.textContent = `Juego cerrado: ganas por menos puntos (${pSum} vs ${aiSum}).`;
+          } else if (aiSum < pSum) {
+            aiScore += pSum - aiSum;
+            statusLabelEl.textContent = `Juego cerrado: gana la IA (${aiSum} vs ${pSum}).`;
+          } else {
+            statusLabelEl.textContent = `Juego cerrado: empate (${pSum} pts).`;
+          }
+          updateHud();
+          return true;
+        }
+      }
+      return false;
+    }
+
+    function playHumanTileAt(idx) {
+      if (gameOver || turn !== "player" || pendingChoice) return;
+      const tile = playerHand[idx];
+      const { leftEnd, rightEnd } = getOpenEnds();
+
+      const fitsL = canFitLeft(tile, leftEnd);
+      const fitsR = canFitRight(tile, rightEnd);
+
+      if (!fitsL && !fitsR) {
+        statusLabelEl.textContent = "Esa ficha no encaja en ningún extremo.";
+        return;
+      }
+
+      if (chain.length === 0 || (fitsL && !fitsR)) {
+        playerHand.splice(idx, 1);
+        placeTileOnSide(tile, "left");
+        if (!checkEndConditions()) {
+          turn = "ai";
+          aiTimer = 0.75;
+          statusLabelEl.textContent = "Turno de la IA...";
+          updateHud();
+        }
+      } else if (fitsR && !fitsL) {
+        playerHand.splice(idx, 1);
+        placeTileOnSide(tile, "right");
+        if (!checkEndConditions()) {
+          turn = "ai";
+          aiTimer = 0.75;
+          statusLabelEl.textContent = "Turno de la IA...";
+          updateHud();
+        }
+      } else {
+        // Encaja en ambos extremos
+        pendingChoice = {
+          handIdx: idx,
+          tile,
+          leftRect: { x: canvas.width / 2 - 140, y: 230, w: 120, h: 40 },
+          rightRect: { x: canvas.width / 2 + 20, y: 230, w: 120, h: 40 }
+        };
+        statusLabelEl.textContent = "¿En qué extremo quieres colocar la ficha?";
+      }
+    }
+
+    function drawFromBoneyardForHuman() {
+      if (gameOver || turn !== "player" || pendingChoice) return;
+      if (boneyard.length === 0) {
+        statusLabelEl.textContent = "El pozo está vacío · Pasa turno a la IA.";
+        turn = "ai";
+        aiTimer = 0.7;
+        updateHud();
+        return;
+      }
+
+      const drawn = boneyard.pop();
+      playerHand.push(drawn);
+      statusLabelEl.textContent = `Robaste [${drawn.a}|${drawn.b}].`;
+      updateHud();
+    }
+
+    function runAiTurn() {
+      if (gameOver || turn !== "ai") return;
+      const { leftEnd, rightEnd } = getOpenEnds();
+
+      while (true) {
+        const idx = aiHand.findIndex((t) => canFitLeft(t, leftEnd) || canFitRight(t, rightEnd));
+        if (idx !== -1) {
+          const [tile] = aiHand.splice(idx, 1);
+          if (canFitRight(tile, rightEnd)) placeTileOnSide(tile, "right");
+          else placeTileOnSide(tile, "left");
+
+          if (!checkEndConditions()) {
+            turn = "player";
+            statusLabelEl.textContent = "Tu turno";
+            updateHud();
+          }
+          return;
+        }
+
+        if (boneyard.length > 0) {
+          aiHand.push(boneyard.pop());
+          updateHud();
+        } else {
+          if (!checkEndConditions()) {
+            turn = "player";
+            statusLabelEl.textContent = "La IA pasó · Tu turno";
+            updateHud();
+          }
+          return;
+        }
+      }
+    }
+
+    function updateHud() {
+      playerScoreEl.textContent = playerScore;
+      aiScoreEl.textContent = aiScore;
+      boneyardCountEl.textContent = boneyard.length;
+      aiCountEl.textContent = aiHand.length;
+      drawBoneyardBtn.disabled = gameOver || turn !== "player" || Boolean(pendingChoice);
+    }
+
+    function update(dt) {
+      if (gameOver) return;
+      if (turn === "ai") {
+        aiTimer -= dt;
+        if (aiTimer <= 0) {
+          runAiTurn();
+        }
+      }
+    }
+
+    function getCanvasPos(e) {
+      const rect = canvas.getBoundingClientRect();
+      return {
+        x: ((e.clientX - rect.left) / rect.width) * canvas.width,
+        y: ((e.clientY - rect.top) / rect.height) * canvas.height
+      };
+    }
+
+    canvas.addEventListener("pointerdown", (e) => {
+      if (gameOver) {
+        startNewGame();
+        return;
+      }
+      const pt = getCanvasPos(e);
+
+      if (pendingChoice) {
+        const { handIdx, tile, leftRect, rightRect } = pendingChoice;
+        if (pt.x >= leftRect.x && pt.x <= leftRect.x + leftRect.w && pt.y >= leftRect.y && pt.y <= leftRect.y + leftRect.h) {
+          pendingChoice = null;
+          playerHand.splice(handIdx, 1);
+          placeTileOnSide(tile, "left");
+          if (!checkEndConditions()) {
+            turn = "ai";
+            aiTimer = 0.75;
+            statusLabelEl.textContent = "Turno de la IA...";
+            updateHud();
+          }
+          return;
+        }
+        if (pt.x >= rightRect.x && pt.x <= rightRect.x + rightRect.w && pt.y >= rightRect.y && pt.y <= rightRect.y + rightRect.h) {
+          pendingChoice = null;
+          playerHand.splice(handIdx, 1);
+          placeTileOnSide(tile, "right");
+          if (!checkEndConditions()) {
+            turn = "ai";
+            aiTimer = 0.75;
+            statusLabelEl.textContent = "Turno de la IA...";
+            updateHud();
+          }
+          return;
+        }
+        pendingChoice = null;
+        return;
+      }
+
+      if (turn !== "player") return;
+
+      for (let i = 0; i < playerTileRects.length; i++) {
+        const r = playerTileRects[i];
+        if (pt.x >= r.x && pt.x <= r.x + r.w && pt.y >= r.y && pt.y <= r.y + r.h) {
+          playHumanTileAt(i);
+          return;
+        }
+      }
+    });
+
+    drawBoneyardBtn.addEventListener("click", drawFromBoneyardForHuman);
+    newGameBtn.addEventListener("click", startNewGame);
+
+    const PIP_COORDS = {
+      1: [[0, 0]],
+      2: [[-0.24, -0.24], [0.24, 0.24]],
+      3: [[-0.24, -0.24], [0, 0], [0.24, 0.24]],
+      4: [[-0.24, -0.24], [0.24, -0.24], [-0.24, 0.24], [0.24, 0.24]],
+      5: [[-0.24, -0.24], [0.24, -0.24], [0, 0], [-0.24, 0.24], [0.24, 0.24]],
+      6: [[-0.24, -0.26], [0.24, -0.26], [-0.24, 0], [0.24, 0], [-0.24, 0.26], [0.24, 0.26]]
+    };
+
+    function drawHalfPips(val, cx, cy, size, horizontal) {
+      const pts = PIP_COORDS[val] || [];
+      ctx.fillStyle = "#0f172a";
+      for (const [nx, ny] of pts) {
+        const px = horizontal ? cx + nx * size : cx + ny * size * 0.85;
+        const py = horizontal ? cy + ny * size * 0.85 : cy + nx * size;
+        ctx.beginPath();
+        ctx.arc(px, py, Math.max(2.3, size * 0.08), 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    function drawDominoTile(a, b, x, y, w, h, horizontal = true, highlight = false) {
+      ctx.save();
+      ctx.fillStyle = "#fefce8";
+      ctx.strokeStyle = highlight ? "#facc15" : "#334155";
+      ctx.lineWidth = highlight ? 3 : 2;
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, h, 7);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.strokeStyle = "#475569";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      if (horizontal) {
+        const midX = x + w / 2;
+        ctx.moveTo(midX, y + 6);
+        ctx.lineTo(midX, y + h - 6);
+        ctx.stroke();
+        drawHalfPips(a, x + w * 0.25, y + h / 2, Math.min(w * 0.5, h), true);
+        drawHalfPips(b, x + w * 0.75, y + h / 2, Math.min(w * 0.5, h), true);
+      } else {
+        const midY = y + h / 2;
+        ctx.moveTo(x + 6, midY);
+        ctx.lineTo(x + w - 6, midY);
+        ctx.stroke();
+        drawHalfPips(a, x + w / 2, y + h * 0.25, Math.min(w, h * 0.5), false);
+        drawHalfPips(b, x + w / 2, y + h * 0.75, Math.min(w, h * 0.5), false);
+      }
+      ctx.restore();
+    }
+
+    function drawHiddenTile(x, y, w, h) {
+      ctx.save();
+      ctx.fillStyle = "#1e3a8a";
+      ctx.strokeStyle = "#93c5fd";
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, h, 6);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function render() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Fichas ocultas de la IA arriba
+      const aiW = 34;
+      const aiH = 56;
+      const aiGap = 10;
+      const aiTotalW = aiHand.length * aiW + Math.max(0, aiHand.length - 1) * aiGap;
+      const aiStartX = (canvas.width - aiTotalW) / 2;
+      for (let i = 0; i < aiHand.length; i++) {
+        drawHiddenTile(aiStartX + i * (aiW + aiGap), 22, aiW, aiH);
+      }
+
+      // Cadena central de fichas colocadas
+      const tileW = 64;
+      const tileH = 34;
+      const gap = 6;
+      if (chain.length > 0) {
+        const maxPerRow = 11;
+        const rows = [];
+        for (let i = 0; i < chain.length; i += maxPerRow) {
+          rows.push(chain.slice(i, i + maxPerRow));
+        }
+
+        const blockH = rows.length * tileH + (rows.length - 1) * 14;
+        const startY = (canvas.height - blockH) / 2 - 12;
+
+        rows.forEach((rowTiles, rIdx) => {
+          const rowW = rowTiles.length * tileW + (rowTiles.length - 1) * gap;
+          const startX = (canvas.width - rowW) / 2;
+          const y = startY + rIdx * (tileH + 14);
+          rowTiles.forEach((t, cIdx) => {
+            drawDominoTile(t.left, t.right, startX + cIdx * (tileW + gap), y, tileW, tileH, true, false);
+          });
+        });
+      } else {
+        ctx.fillStyle = "rgba(134, 239, 172, 0.45)";
+        ctx.font = "700 16px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("Mesa vacía — coloca la primera ficha", canvas.width / 2, canvas.height / 2 - 10);
+      }
+
+      // Mano del jugador abajo
+      const { leftEnd, rightEnd } = getOpenEnds();
+      const pW = 46;
+      const pH = 78;
+      const pGap = 12;
+      const pTotalW = playerHand.length * pW + Math.max(0, playerHand.length - 1) * pGap;
+      const pStartX = (canvas.width - pTotalW) / 2;
+      const pY = canvas.height - pH - 22;
+
+      playerTileRects = [];
+      for (let i = 0; i < playerHand.length; i++) {
+        const t = playerHand[i];
+        const fits = turn === "player" && !gameOver && (canFitLeft(t, leftEnd) || canFitRight(t, rightEnd));
+        const x = pStartX + i * (pW + pGap);
+        const y = fits ? pY - 8 : pY;
+        drawDominoTile(t.a, t.b, x, y, pW, pH, false, fits);
+        playerTileRects.push({ x, y, w: pW, h: pH });
+      }
+
+      // Selector de extremo izquierdo o derecho si aplica
+      if (pendingChoice) {
+        const { leftRect, rightRect, tile } = pendingChoice;
+        ctx.save();
+        ctx.fillStyle = "rgba(12, 22, 18, 0.78)";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        ctx.fillStyle = "#fef08a";
+        ctx.font = "800 18px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(`Colocar [${tile.a}|${tile.b}] en:`, canvas.width / 2, leftRect.y - 16);
+
+        for (const [box, txt] of [
+          [leftRect, `← Izquierda (${leftEnd})`],
+          [rightRect, `Derecha (${rightEnd}) →`]
+        ]) {
+          ctx.fillStyle = "#1d4ed8";
+          ctx.strokeStyle = "#93c5fd";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.roundRect(box.x, box.y, box.w, box.h, 8);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = "#ffffff";
+          ctx.font = "800 13px system-ui, sans-serif";
+          ctx.fillText(txt, box.x + box.w / 2, box.y + box.h / 2 + 4);
+        }
+        ctx.restore();
+      }
+
+      if (gameOver) {
+        ctx.save();
+        ctx.fillStyle = "rgba(12, 22, 18, 0.76)";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = "#fef08a";
+        ctx.font = "900 26px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(statusLabelEl.textContent, canvas.width / 2, canvas.height / 2 - 8);
+        ctx.fillStyle = "#e2e8f0";
+        ctx.font = "700 15px system-ui, sans-serif";
+        ctx.fillText("Haz clic para jugar otra ronda", canvas.width / 2, canvas.height / 2 + 22);
+        ctx.restore();
+      }
+    }
+
+    startNewGame();
+
+    let lastTime = performance.now();
+    function loop(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      update(dt);
+      render();
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>

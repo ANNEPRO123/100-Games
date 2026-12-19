@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mini Restaurant Game 🍽️</title>
+    <style>
+        body {
+            background-color: #1a110b;
+            color: white;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            overflow: hidden;
+        }
+        canvas {
+            border: 6px solid #2e1a0f;
+            border-radius: 16px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.8);
+            transition: background-color 0.5s;
+        }
+        .instructions {
+            margin-top: 15px;
+            background: #26170e;
+            padding: 12px 25px;
+            border-radius: 10px;
+            font-size: 14px;
+            border: 2px solid #3d2416;
+            text-align: center;
+        }
+        .highlight { color: #ffd700; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+    <canvas id="restaurantCanvas" width="950" height="550"></canvas>
+    
+    <div class="instructions">
+        🏃‍♂️ <b>Moverse:</b> Flechas del teclado | 🛒 <span class="highlight">Presiona "S" con puntos suficientes para abrir la TIENDA</span><br>
+        🖐️ <b>Puestos listos:</b> Camina hacia cualquier puesto para recoger la comida ya hecha. ¡Se cocina otra sola!
+    </div>
+
+    <script>
+        const canvas = document.getElementById("restaurantCanvas");
+        const ctx = canvas.getContext("2d");
+
+        // Estados del juego
+        let score = 0;
+        let highScore = localStorage.getItem("miniRestHighScore") ? parseInt(localStorage.getItem("miniRestHighScore")) : 0;
+        let lives = 3;
+        let gameOver = false;
+        let showStore = false;
+        let improvementsAvailable = 0;
+        let lastScoreMilestone = 0;
+
+        // Estética
+        let themeColor = "#d19452"; 
+        let themeTableColor = "#7c3f12";
+
+        // Ajustes de Mejoras
+        let customerWaitTime = 1200; 
+        let customerWaitTimerActive = 0;
+        let fastCookingTimerActive = 0;
+
+        // Mesero
+        let waiter = { x: 475, y: 380, size: 35, speed: 5.5, holding: null };
+
+        // Los 5 Puestos Fijos (Separados por emoji individual)
+        let kitchens = [
+            { id: 1, x: 120, y: 220, w: 80, h: 60, name: "Pizza", food: '🍕', ready: true, progress: 0 },
+            { id: 2, x: 295, y: 220, w: 80, h: 60, name: "Burguer", food: '🍔', ready: true, progress: 0 },
+            { id: 3, x: 470, y: 220, w: 80, h: 60, name: "Fries", food: '🍟', ready: true, progress: 0 },
+            { id: 4, x: 645, y: 220, w: 80, h: 60, name: "IceCream", food: '🍦', ready: true, progress: 0 },
+            { id: 5, x: 820, y: 220, w: 80, h: 60, name: "Soda", food: '🥤', ready: true, progress: 0 }
+        ];
+
+        // Mesas (Mesa 5 inicia bloqueada)
+        let tables = [
+            { id: 1, x: 180, y: 100, state: 'clean', order: null, timer: 0, client: '', active: true },
+            { id: 2, x: 770, y: 100, state: 'clean', order: null, timer: 0, client: '', active: true },
+            { id: 3, x: 180, y: 440, state: 'clean', order: null, timer: 0, client: '', active: true },
+            { id: 4, x: 770, y: 440, state: 'clean', order: null, timer: 0, client: '', active: true },
+            { id: 5, x: 475, y: 100, state: 'clean', order: null, timer: 0, client: '', active: false } 
+        ];
+
+        const allFoods = ['🍕', '🍔', '🍟', '🍦', '🥤'];
+        const clients = ['👩', '👨', '🧑', '👧', '👵', '🦁'];
+
+        let keys = {};
+        window.addEventListener("keydown", e => {
+            keys[e.key] = true;
+            if (gameOver && e.key === " ") resetGame();
+            if (e.key.toLowerCase() === 's' && !gameOver && improvementsAvailable > 0) showStore = !showStore;
+
+            if (showStore) {
+                if (e.key === '1') applyImprovement(1);
+                if (e.key === '2') applyImprovement(2);
+                if (e.key === '3') applyImprovement(3);
+                if (e.key === '4') applyImprovement(4);
+            }
+        });
+        window.addEventListener("keyup", e => keys[e.key] = false);
+
+        function applyImprovement(type) {
+            if (type === 1) {
+                customerWaitTime = 7200; 
+                customerWaitTimerActive = 18000; 
+            } else if (type === 2) {
+                tables[4].active = true; 
+            } else if (type === 3) {
+                themeColor = themeColor === "#d19452" ? "#1a1a2e" : "#d19452";
+                themeTableColor = themeTableColor === "#7c3f12" ? "#e94560" : "#7c3f12";
+            } else if (type === 4) {
+                fastCookingTimerActive = 14400; 
+            }
+            improvementsAvailable--;
+            showStore = false;
+        }
+
+        function updateGameLogic() {
+            // Hitos de mejora cada 300 puntos
+            let milestones = Math.floor(score / 300);
+            if (milestones > lastScoreMilestone) {
+                improvementsAvailable += (milestones - lastScoreMilestone);
+                lastScoreMilestone = milestones;
+            }
+
+            if (customerWaitTimerActive > 0) {
+                customerWaitTimerActive--;
+                if (customerWaitTimerActive <= 0) customerWaitTime = 1200;
+            }
+            if (fastCookingTimerActive > 0) fastCookingTimerActive--;
+
+            // Cocinar automáticamente en los 5 puestos
+            kitchens.forEach(k => {
+                if (!k.ready) {
+                    let cookingSpeed = (fastCookingTimerActive > 0) ? 3 : 1; 
+                    k.progress += cookingSpeed;
+                    if (k.progress >= 100) {
+                        k.ready = true;
+                        k.progress = 0;
+                    }
+                }
+
+                // Recoger comida si está lista y el jugador pasa encima libre de manos
+                let dist = Math.hypot(waiter.x - (k.x + k.w/2), waiter.y - (k.y + k.h/2));
+                if (dist < 45 && k.ready && !waiter.holding) {
+                    waiter.holding = k.food;
+                    k.ready = false; // Empieza a cocinarse la siguiente de forma automática
+                }
+            });
+
+            // Lógica de clientes
+            tables.forEach(table => {
+                if (!table.active) return;
+
+                if (table.state === 'clean' && !table.order && Math.random() < 0.0035) {
+                    table.state = 'waiting';
+                    table.client = clients[Math.floor(Math.random() * clients.length)];
+                    table.order = allFoods[Math.floor(Math.random() * allFoods.length)];
+                    table.timer = customerWaitTime;
+                    table.maxTimer = customerWaitTime;
+                }
+
+                if (table.state === 'waiting') {
+                    table.timer--;
+                    if (table.timer <= 0) {
+                        lives--;
+                        table.state = 'clean';
+                        table.order = null;
+                        if (lives <= 0) gameOver = true;
+                    }
+                }
+                
+                if (table.state === 'eating') {
+                    table.timer--;
+                    if (table.timer <= 0) {
+                        table.state = 'dirty';
+                        table.order = null;
+                        score += 150;
+                        if (score > highScore) {
+                            highScore = score;
+                            localStorage.setItem("miniRestHighScore", highScore);
+                        }
+                    }
+                }
+            });
+
+            // Movimiento del Mesero
+            if (keys["ArrowUp"] && waiter.y > 40) waiter.y -= waiter.speed;
+            if (keys["ArrowDown"] && waiter.y < canvas.height - 40) waiter.y += waiter.speed;
+            if (keys["ArrowLeft"] && waiter.x > 40) waiter.x -= waiter.speed;
+            if (keys["ArrowRight"] && waiter.x < canvas.width - 40) waiter.x += waiter.speed;
+
+            // Entrega de platos y limpieza
+            tables.forEach(table => {
+                if (!table.active) return;
+                let dist = Math.hypot(waiter.x - table.x, waiter.y - table.y);
+                if (dist < 50) {
+                    if (table.state === 'waiting' && waiter.holding === table.order) {
+                        table.state = 'eating';
+                        table.timer = 120; 
+                        waiter.holding = null;
+                    } else if (table.state === 'dirty' && !waiter.holding) {
+                        table.state = 'clean';
+                        score += 50;
+                    }
+                }
+            });
+        }
+
+        function draw() {
+            // Fondo del local
+            ctx.fillStyle = themeColor;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Sombras estilizadas superiores
+            let gradient = ctx.createLinearGradient(0, 50, 0, 100);
+            gradient.addColorStop(0, 'rgba(0,0,0,0.25)');
+            gradient.addColorStop(1, 'rgba(0,0,0,0)');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 50, canvas.width, 50);
+
+            // Dibujar los 5 puestos independientes
+            kitchens.forEach(k => {
+                ctx.fillStyle = "#262626";
+                ctx.strokeStyle = "#ffffff";
+                ctx.lineWidth = 3;
+                ctx.roundRect ? ctx.roundRect(k.x, k.y, k.w, k.h, 6) : ctx.fillRect(k.x, k.y, k.w, k.h);
+                ctx.fill(); ctx.stroke();
+
+                // Nombre sobre el mostrador
+                ctx.fillStyle = "#fff";
+                ctx.font = "bold 12px Arial";
+                ctx.textAlign = "center";
+                ctx.fillText(k.name, k.x + k.w/2, k.y - 8);
+
+                // Si se está cocinando automáticamente la reposición
+                if (!k.ready) {
+                    ctx.fillStyle = "#444";
+                    ctx.fillRect(k.x + 8, k.y + 45, k.w - 16, 6);
+                    ctx.fillStyle = "#ffd700";
+                    ctx.fillRect(k.x + 8, k.y + 45, ((k.w - 16) * k.progress / 100), 6);
+                    ctx.font = "14px Arial";
+                    ctx.fillStyle = "#aaa";
+                    ctx.fillText("⏳ Blb", k.x + k.w/2, k.y + 28);
+                }
+
+                // Si la comida está lista en el mostrador
+                if (k.ready) {
+                    ctx.font = "28px Arial";
+                    ctx.fillText(k.food, k.x + k.w/2, k.y + 38);
+                }
+            });
+
+            // Dibujar Mesas
+            tables.forEach(table => {
+                if (!table.active) return;
+
+                ctx.fillStyle = "rgba(0,0,0,0.12)";
+                ctx.beginPath(); ctx.arc(table.x + 3, table.y + 3, 42, 0, Math.PI*2); ctx.fill();
+
+                ctx.fillStyle = table.state === 'dirty' ? "#42220b" : themeTableColor;
+                ctx.strokeStyle = "#fff";
+                ctx.lineWidth = 2;
+                ctx.beginPath(); ctx.arc(table.x, table.y, 40, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+                if (table.state === 'waiting' || table.state === 'eating') {
+                    ctx.font = "35px Arial";
+                    ctx.fillText(table.client, table.x, table.y + 12);
+                }
+
+                if (table.state === 'waiting') {
+                    ctx.fillStyle = "#fff";
+                    ctx.beginPath(); ctx.arc(table.x + 35, table.y - 35, 22, 0, Math.PI * 2); ctx.fill();
+                    ctx.font = "22px Arial";
+                    ctx.fillText(table.order, table.x + 35, table.y - 27);
+                    
+                    ctx.fillStyle = "rgba(0,0,0,0.4)";
+                    ctx.fillRect(table.x - 30, table.y - 55, 60, 6);
+                    ctx.fillStyle = table.timer < table.maxTimer * 0.3 ? "#ff3333" : "#00f5d4";
+                    ctx.fillRect(table.x - 30, table.y - 55, (table.timer / table.maxTimer) * 60, 6);
+                }
+
+                if (table.state === 'dirty') {
+                    ctx.font = "26px Arial";
+                    ctx.fillText("🍽️", table.x, table.y + 10);
+                }
+            });
+
+            // Dibujar Mesero
+            ctx.font = "38px Arial";
+            ctx.textAlign = "center";
+            ctx.fillText("🤵", waiter.x, waiter.y + 12);
+            if (waiter.holding) {
+                ctx.font = "24px Arial";
+                ctx.fillText(waiter.holding, waiter.x, waiter.y - 25);
+            }
+
+            // HUD Superior - Mini Restaurant Game
+            ctx.fillStyle = "#0e0e0e";
+            ctx.fillRect(0, 0, canvas.width, 50);
+            ctx.fillStyle = "#fff";
+            ctx.font = "bold 18px Arial";
+            ctx.textAlign = "left";
+            ctx.fillText("Mini Restaurant Game", 20, 31);
+            ctx.font = "16px Arial";
+            ctx.fillText(`Puntos: ${score} | Record: ${highScore}`, 240, 31);
+
+            if (improvementsAvailable > 0) {
+                ctx.fillStyle = "#ffd700";
+                ctx.font = "bold 16px Arial";
+                ctx.fillText(`¡TIENDA ABIERTA! [Presiona S] (${improvementsAvailable})`, 480, 31);
+            }
+
+            let hearts = ""; for(let i=0; i<lives; i++) hearts += "❤️";
+            ctx.textAlign = "right";
+            ctx.font = "18px Arial";
+            ctx.fillText(hearts, canvas.width - 20, 31);
+
+            // Tiempos de buffs activos
+            ctx.textAlign = "left"; ctx.font = "12px Arial";
+            if (customerWaitTimerActive > 0) {
+                ctx.fillStyle = "#00f5d4"; ctx.fillText(`⏱️ Paciencia extendida: ${Math.ceil(customerWaitTimerActive/60)}s`, 20, 75);
+            }
+            if (fastCookingTimerActive > 0) {
+                ctx.fillStyle = "#ffd700"; ctx.fillText(`⚡ Cocina veloz: ${Math.ceil(fastCookingTimerActive/60)}s`, 20, 95);
+            }
+
+            // TIENDA INTERACTIVA
+            if (showStore) {
+                ctx.fillStyle = "rgba(0, 0, 0, 0.88)";
+                ctx.fillRect(175, 100, 600, 350);
+                ctx.strokeStyle = "#ffd700"; ctx.lineWidth = 4;
+                ctx.strokeRect(175, 100, 600, 350);
+
+                ctx.fillStyle = "#ffd700"; ctx.font = "bold 24px Arial"; ctx.textAlign = "center";
+                ctx.fillText("🛒 MEJORAS DE GESTIÓN 🛒", 475, 150);
+                
+                ctx.fillStyle = "#fff"; ctx.font = "16px Arial"; ctx.textAlign = "left";
+                ctx.fillText("[1] Los clientes esperan 2 min por mesa (Dura 5 min)", 215, 220);
+                ctx.fillText("[2] Habilitar la 5ta Mesa Central", 215, 260);
+                ctx.fillText("[3] Cambiar paleta de colores del local", 215, 300);
+                ctx.fillText("[4] Cocinado express de 5s (Dura 4 min)", 215, 340);
+
+                ctx.fillStyle = "#999"; ctx.textAlign = "center"; ctx.font = "13px Arial";
+                ctx.fillText("Presiona la tecla del número [1-4] para comprar. 'S' para salir.", 475, 410);
+            }
+
+            // PANTALLA GAME OVER
+            if (gameOver) {
+                ctx.fillStyle = "rgba(0, 0, 0, 0.92)";
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                ctx.fillStyle = "#ff3333"; ctx.font = "bold 38px Arial"; ctx.textAlign = "center";
+                ctx.fillText("💥 JUEGO TERMINADO 💥", canvas.width / 2, canvas.height / 2 - 20);
+                ctx.fillStyle = "#fff"; ctx.font = "20px Arial";
+                ctx.fillText(`Puntuación: ${score} | Máximo Récord: ${highScore}`, canvas.width / 2, canvas.height / 2 + 20);
+                ctx.fillText("Presiona la barra ESPACIO para reiniciar el local", canvas.width / 2, canvas.height / 2 + 70);
+            }
+        }
+
+        function resetGame() {
+            score = 0; lives = 3; lastScoreMilestone = 0; improvementsAvailable = 0;
+            waiter.x = 475; waiter.y = 380; waiter.holding = null;
+            customerWaitTime = 1200; customerWaitTimerActive = 0; fastCookingTimerActive = 0;
+            themeColor = "#d19452"; themeTableColor = "#7c3f12";
+            kitchens.forEach(k => { k.ready = true; k.progress = 0; }); // Todos vuelven a iniciar llenos
+            tables.forEach((t, i) => { t.state = 'clean'; t.order = null; t.active = i < 4; });
+            gameOver = false; showStore = false;
+        }
+
+        function loop() {
+            if (!gameOver && !showStore) {
+                updateGameLogic();
+            }
+            draw();
+            requestAnimationFrame(loop);
+        }
+
+        loop();
+    </script>
+</body>
+</html>

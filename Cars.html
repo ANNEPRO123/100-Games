@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Brick Game — Cars</title>
+  <style>
+    :root {
+      --bg: #141821;
+      --shell: #2b3242;
+      --shell-dark: #1b202b;
+      --lcd-bg: #9bbc0f;
+      --lcd-off: #8bac0f;
+      --lcd-on: #0f380f;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --btn: #f59e0b;
+      --btn-dark: #b45309;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: "Courier New", Courier, monospace;
+      user-select: none;
+    }
+
+    body {
+      background: radial-gradient(circle at top, #252d3f 0%, var(--bg) 70%);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .console-shell {
+      background: linear-gradient(180deg, var(--shell) 0%, var(--shell-dark) 100%);
+      border: 3px solid #475569;
+      border-radius: 26px;
+      padding: 20px;
+      width: 100%;
+      max-width: 440px;
+      box-shadow: 0 24px 55px rgba(0, 0, 0, 0.6), inset 0 2px 0 rgba(255, 255, 255, 0.12);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .console-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.85rem;
+      letter-spacing: 1px;
+      color: #cbd5e1;
+    }
+
+    .brand {
+      font-weight: 800;
+      color: #fbbf24;
+    }
+
+    .screen-bezel {
+      background: #1e2430;
+      border: 3px solid #0f172a;
+      border-radius: 14px;
+      padding: 12px;
+      box-shadow: inset 0 3px 10px rgba(0, 0, 0, 0.65);
+    }
+
+    .lcd-top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--lcd-bg);
+      color: var(--lcd-on);
+      padding: 6px 10px;
+      border-bottom: 2px solid rgba(15, 56, 15, 0.35);
+      font-weight: 800;
+      font-size: 0.82rem;
+    }
+
+    .lcd-main {
+      display: grid;
+      grid-template-columns: 1fr 110px;
+      background: var(--lcd-bg);
+      border-top: none;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      background: var(--lcd-bg);
+    }
+
+    .lcd-side {
+      border-left: 2px solid rgba(15, 56, 15, 0.35);
+      padding: 10px 8px;
+      color: var(--lcd-on);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      font-size: 0.78rem;
+      font-weight: 800;
+    }
+
+    .stat-block {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      margin-bottom: 8px;
+    }
+
+    .stat-label {
+      font-size: 0.68rem;
+      opacity: 0.8;
+    }
+
+    .stat-value {
+      font-size: 0.98rem;
+    }
+
+    .lcd-msg {
+      font-size: 0.72rem;
+      line-height: 1.25;
+      background: rgba(15, 56, 15, 0.12);
+      padding: 6px;
+      border-radius: 4px;
+      text-align: center;
+    }
+
+    .controls-pad {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      align-items: center;
+    }
+
+    button.pad-btn {
+      background: #334155;
+      color: var(--text);
+      border: 2px solid #475569;
+      border-bottom-width: 4px;
+      border-radius: 12px;
+      padding: 12px 8px;
+      font-size: 0.9rem;
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform 0.06s ease, background 0.12s ease;
+    }
+
+    button.pad-btn:active {
+      transform: translateY(2px);
+      border-bottom-width: 2px;
+    }
+
+    button.pad-btn:hover {
+      background: #475569;
+    }
+
+    button.pad-btn.action {
+      background: var(--btn);
+      color: #1e1b08;
+      border-color: #fde68a;
+      border-bottom-color: var(--btn-dark);
+    }
+
+    button.pad-btn.action:hover {
+      background: #fbbf24;
+    }
+
+    .small-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    button.mini-btn {
+      background: #1e293b;
+      color: var(--muted);
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 7px 6px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    button.mini-btn:hover {
+      color: var(--text);
+      border-color: #64748b;
+    }
+
+    .help-text {
+      text-align: center;
+      font-size: 0.74rem;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="console-shell">
+    <div class="console-top">
+      <span class="brand">BRICK GAME · CARS</span>
+      <span id="bestScoreTop">RÉCORD: 0</span>
+    </div>
+
+    <div class="screen-bezel">
+      <div class="lcd-top-bar">
+        <span>CARRERA LCD</span>
+        <span id="stateBadge">LISTO</span>
+      </div>
+      <div class="lcd-main">
+        <canvas id="gameCanvas" width="200" height="400"></canvas>
+        <div class="lcd-side">
+          <div>
+            <div class="stat-block">
+              <span class="stat-label">PUNTOS</span>
+              <span id="scoreVal" class="stat-value">0</span>
+            </div>
+            <div class="stat-block">
+              <span class="stat-label">NIVEL</span>
+              <span id="levelVal" class="stat-value">1</span>
+            </div>
+            <div class="stat-block">
+              <span class="stat-label">AUTOS</span>
+              <span id="dodgedVal" class="stat-value">0</span>
+            </div>
+          </div>
+          <div id="lcdMessage" class="lcd-msg">PULSA INICIAR O ESPACIO</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="controls-pad">
+      <button id="leftBtn" class="pad-btn">◀ IZQ</button>
+      <button id="boostBtn" class="pad-btn action">▲ TURBO</button>
+      <button id="rightBtn" class="pad-btn">DER ▶</button>
+    </div>
+
+    <div class="small-row">
+      <button id="startPauseBtn" class="mini-btn">INICIAR / PAUSA</button>
+      <button id="restartBtn" class="mini-btn">REINICIAR</button>
+      <button id="soundBtn" class="mini-btn">SONIDO: ON</button>
+    </div>
+
+    <div class="help-text">
+      Teclado: ← → / A D mover · ↑ / W turbo · P pausa · Espacio iniciar
+    </div>
+  </div>
+
+  <script>
+    // Matriz clásica de 10 columnas x 20 filas (cada celda = 20x20 px en canvas 200x400)
+    const COLS = 10;
+    const ROWS = 20;
+    const CELL = 20;
+
+    const LCD_OFF = "#8bac0f";
+    const LCD_ON = "#0f380f";
+
+    // Forma clásica de auto en matriz 3x4 (1 = bloque encendido)
+    const CAR_SHAPE = [
+      [0, 1, 0],
+      [1, 1, 1],
+      [0, 1, 0],
+      [1, 1, 1]
+    ];
+
+    const LANES = [1, 4, 7]; // Columnas de inicio de los 3 carriles (ancho 3 cada auto)
+
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+
+    const scoreVal = document.getElementById("scoreVal");
+    const levelVal = document.getElementById("levelVal");
+    const dodgedVal = document.getElementById("dodgedVal");
+    const stateBadge = document.getElementById("stateBadge");
+    const lcdMessage = document.getElementById("lcdMessage");
+    const bestScoreTop = document.getElementById("bestScoreTop");
+    const soundBtn = document.getElementById("soundBtn");
+
+    let bestScore = Number(localStorage.getItem("brick_cars_best") || "0");
+    bestScoreTop.textContent = `RÉCORD: ${bestScore}`;
+
+    let soundEnabled = true;
+    let audioCtx = null;
+
+    function playBeep(freq = 520, duration = 0.06, type = "square") {
+      if (!soundEnabled) return;
+      try {
+        if (!audioCtx) {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.06, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch (_) {}
+    }
+
+    let status = "idle"; // "idle" | "playing" | "paused" | "gameover"
+    let playerLane = 1; // 0, 1, 2
+    const playerRow = ROWS - 4; // Filas 16..19
+
+    let enemies = [];
+    let spawnTimer = 0;
+    let stepTimer = 0;
+    let roadOffset = 0;
+    let turboHeld = false;
+
+    let score = 0;
+    let dodged = 0;
+    let level = 1;
+
+    function updateHud() {
+      scoreVal.textContent = score;
+      levelVal.textContent = level;
+      dodgedVal.textContent = dodged;
+      if (score > bestScore) {
+        bestScore = score;
+        localStorage.setItem("brick_cars_best", String(bestScore));
+        bestScoreTop.textContent = `RÉCORD: ${bestScore}`;
+      }
+    }
+
+    function setGameStatus(nextStatus, msg) {
+      status = nextStatus;
+      stateBadge.textContent =
+        nextStatus === "idle" ? "LISTO" :
+        nextStatus === "playing" ? "CORRIENDO" :
+        nextStatus === "paused" ? "PAUSA" : "CHOQUE";
+      lcdMessage.textContent = msg;
+    }
+
+    function resetGame(autoStart = false) {
+      playerLane = 1;
+      enemies = [];
+      spawnTimer = 0;
+      stepTimer = 0;
+      roadOffset = 0;
+      score = 0;
+      dodged = 0;
+      level = 1;
+      updateHud();
+      if (autoStart) {
+        setGameStatus("playing", "¡ESQUIVA LOS AUTOS!");
+        playBeep(660, 0.08);
+      } else {
+        setGameStatus("idle", "PULSA INICIAR O ESPACIO");
+      }
+    }
+
+    function moveLane(delta) {
+      if (status !== "playing") return;
+      const next = Math.max(0, Math.min(2, playerLane + delta));
+      if (next !== playerLane) {
+        playerLane = next;
+        playBeep(440, 0.045);
+      }
+    }
+
+    function getStepInterval() {
+      const base = Math.max(0.09, 0.34 - (level - 1) * 0.028);
+      return turboHeld ? base * 0.52 : base;
+    }
+
+    function spawnEnemyRow() {
+      // Evita bloquear los 3 carriles a la vez dejando al menos 1 libre
+      const laneA = Math.floor(Math.random() * 3);
+      enemies.push({
+        lane: laneA,
+        row: -4,
+        scored: false
+      });
+
+      if (level >= 2 && Math.random() < 0.38) {
+        let laneB = Math.floor(Math.random() * 3);
+        if (laneB === laneA) laneB = (laneA + 1) % 3;
+        enemies.push({
+          lane: laneB,
+          row: -4,
+          scored: false
+        });
+      }
+    }
+
+    function hasCollision() {
+      const pCol = LANES[playerLane];
+      for (const e of enemies) {
+        const eCol = LANES[e.lane];
+        for (let er = 0; er < 4; er++) {
+          const r = e.row + er;
+          if (r < playerRow || r >= playerRow + 4) continue;
+          for (let ec = 0; ec < 3; ec++) {
+            if (!CAR_SHAPE[er][ec]) continue;
+            const c = eCol + ec;
+            const pr = r - playerRow;
+            const pc = c - pCol;
+            if (pc >= 0 && pc < 3 && CAR_SHAPE[pr][pc]) {
+              return true;
+            }
+          }
+        }
+      }
+      return false;
+    }
+
+    function stepSimulation() {
+      roadOffset = (roadOffset + 1) % 2;
+      for (const e of enemies) {
+        e.row += 1;
+      }
+
+      if (hasCollision()) {
+        playBeep(150, 0.25, "sawtooth");
+        setGameStatus("gameover", `GAME OVER · PUNTOS: ${score}`);
+        return;
+      }
+
+      for (const e of enemies) {
+        if (!e.scored && e.row > playerRow + 3) {
+          e.scored = true;
+          dodged += 1;
+          score += turboHeld ? 20 : 10;
+          level = Math.min(12, 1 + Math.floor(score / 120));
+          updateHud();
+          playBeep(780, 0.04);
+        }
+      }
+
+      enemies = enemies.filter((e) => e.row < ROWS + 1);
+
+      spawnTimer += 1;
+      const gap = Math.max(4, 7 - Math.floor(level / 3));
+      if (spawnTimer >= gap) {
+        spawnTimer = 0;
+        spawnEnemyRow();
+      }
+    }
+
+    function drawBrick(col, row, active) {
+      const x = col * CELL;
+      const y = row * CELL;
+      ctx.fillStyle = active ? LCD_ON : LCD_OFF;
+      ctx.fillRect(x + 2, y + 2, CELL - 4, CELL - 4);
+    }
+
+    function drawCarAt(baseCol, baseRow) {
+      for (let r = 0; r < 4; r++) {
+        for (let c = 0; c < 3; c++) {
+          if (CAR_SHAPE[r][c]) {
+            const drawR = baseRow + r;
+            if (drawR >= 0 && drawR < ROWS) {
+              drawBrick(baseCol + c, drawR, true);
+            }
+          }
+        }
+      }
+    }
+
+    function render() {
+      // Fondo LCD apagado (cuadrícula sutil)
+      ctx.fillStyle = "#9bbc0f";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          drawBrick(c, r, false);
+        }
+      }
+
+      // Bordes laterales clásicos (columnas 0 y 9)
+      for (let r = 0; r < ROWS; r++) {
+        const edgeOn = (r + roadOffset) % 2 === 0;
+        drawBrick(0, r, edgeOn);
+        drawBrick(COLS - 1, r, edgeOn);
+      }
+
+      // Autos enemigos
+      for (const e of enemies) {
+        drawCarAt(LANES[e.lane], e.row);
+      }
+
+      // Auto del jugador
+      drawCarAt(LANES[playerLane], playerRow);
+    }
+
+    document.getElementById("leftBtn").addEventListener("click", () => moveLane(-1));
+    document.getElementById("rightBtn").addEventListener("click", () => moveLane(1));
+
+    const boostBtn = document.getElementById("boostBtn");
+    boostBtn.addEventListener("pointerdown", () => { turboHeld = true; });
+    boostBtn.addEventListener("pointerup", () => { turboHeld = false; });
+    boostBtn.addEventListener("pointerleave", () => { turboHeld = false; });
+
+    document.getElementById("startPauseBtn").addEventListener("click", () => {
+      if (status === "idle" || status === "gameover") {
+        resetGame(true);
+      } else if (status === "playing") {
+        setGameStatus("paused", "JUEGO EN PAUSA");
+      } else if (status === "paused") {
+        setGameStatus("playing", "¡ESQUIVA LOS AUTOS!");
+      }
+    });
+
+    document.getElementById("restartBtn").addEventListener("click", () => resetGame(true));
+
+    soundBtn.addEventListener("click", () => {
+      soundEnabled = !soundEnabled;
+      soundBtn.textContent = `SONIDO: ${soundEnabled ? "ON" : "OFF"}`;
+    });
+
+    window.addEventListener("keydown", (e) => {
+      const k = e.key.toLowerCase();
+      if (["arrowleft", "arrowright", "arrowup", "a", "d", "w", " "].includes(k)) {
+        e.preventDefault();
+      }
+      if (k === "arrowleft" || k === "a") moveLane(-1);
+      else if (k === "arrowright" || k === "d") moveLane(1);
+      else if (k === "arrowup" || k === "w") turboHeld = true;
+      else if (k === "p") {
+        if (status === "playing") setGameStatus("paused", "JUEGO EN PAUSA");
+        else if (status === "paused") setGameStatus("playing", "¡ESQUIVA LOS AUTOS!");
+      } else if (k === " ") {
+        if (status === "idle" || status === "gameover") resetGame(true);
+      }
+    });
+
+    window.addEventListener("keyup", (e) => {
+      const k = e.key.toLowerCase();
+      if (k === "arrowup" || k === "w") turboHeld = false;
+    });
+
+    let lastTime = performance.now();
+    function loop(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+
+      if (status === "playing") {
+        stepTimer += dt;
+        const interval = getStepInterval();
+        if (stepTimer >= interval) {
+          stepTimer = 0;
+          stepSimulation();
+        }
+      }
+
+      render();
+      requestAnimationFrame(loop);
+    }
+
+    resetGame(false);
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>

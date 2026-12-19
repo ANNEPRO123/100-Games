@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Flappy Retro</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: #0c1017;
+      color: #f3f4f6;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      padding: 16px;
+      gap: 12px;
+    }
+
+    .hud {
+      width: 440px;
+      max-width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      background: #151b26;
+      border: 1px solid #293448;
+      border-radius: 10px;
+      padding: 10px 16px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .hud div strong {
+      color: #4ade80;
+      font-size: 16px;
+    }
+
+    .board-wrapper {
+      position: relative;
+      width: 440px;
+      max-width: 100%;
+      aspect-ratio: 11 / 14;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 2px solid #293448;
+      background: #091322;
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.58);
+      touch-action: manipulation;
+    }
+
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: pointer;
+    }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(8, 12, 20, 0.84);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 20px;
+      gap: 12px;
+    }
+
+    .overlay.hidden {
+      display: none;
+    }
+
+    .overlay h1 {
+      font-size: 28px;
+      letter-spacing: 0.8px;
+    }
+
+    .overlay p {
+      font-size: 14px;
+      color: #cbd5e1;
+      max-width: 320px;
+      line-height: 1.45;
+    }
+
+    button {
+      background: #22c55e;
+      color: #052e16;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 20px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.08s ease, background 0.15s ease;
+    }
+
+    button:hover {
+      background: #4ade80;
+    }
+
+    button:active {
+      transform: scale(0.97);
+    }
+
+    .controls-hint {
+      font-size: 12.5px;
+      color: #9ca3af;
+      text-align: center;
+      line-height: 1.45;
+    }
+  </style>
+</head>
+<body>
+  <div class="hud">
+    <div>Puntos: <strong id="score">0</strong></div>
+    <div>Récord: <strong id="best">0</strong></div>
+    <div>Medalla: <strong id="medal">--</strong></div>
+  </div>
+
+  <div class="board-wrapper">
+    <canvas id="game" width="440" height="560"></canvas>
+    <div id="overlay" class="overlay">
+      <h1 id="titleText">FLAPPY RETRO</h1>
+      <p id="subtitleText">
+        Aletea para esquivar las tuberías y sumar puntos sin chocar contra el suelo.
+      </p>
+      <button id="startBtn" type="button">Jugar</button>
+    </div>
+  </div>
+
+  <p class="controls-hint">
+    Aletear: <strong>Clic, Espacio, ↑ o W</strong> · Pausar: <strong>P</strong> · Reiniciar: <strong>Enter</strong>
+  </p>
+
+  <script>
+    const canvas = document.getElementById("game");
+    const ctx = canvas.getContext("2d");
+    const scoreEl = document.getElementById("score");
+    const bestEl = document.getElementById("best");
+    const medalEl = document.getElementById("medal");
+    const overlay = document.getElementById("overlay");
+    const titleText = document.getElementById("titleText");
+    const subtitleText = document.getElementById("subtitleText");
+    const startBtn = document.getElementById("startBtn");
+
+    const GROUND_H = 56;
+    const PLAY_H = canvas.height - GROUND_H;
+    const GRAVITY = 1320;
+    const FLAP_VEL = -395;
+    const PIPE_WIDTH = 58;
+    const PIPE_GAP = 136;
+    const PIPE_SPACING = 215;
+
+    let bird = {
+      x: 105,
+      y: PLAY_H * 0.45,
+      r: 15,
+      vy: 0
+    };
+
+    let pipes = [];
+    let pipeSpawnTimer = 0;
+    let groundScroll = 0;
+
+    let score = 0;
+    let bestScore = Number(localStorage.getItem("flappy_retro_best") || 0);
+    let running = false;
+    let paused = false;
+    let gameOver = false;
+    let lastTime = 0;
+
+    bestEl.textContent = String(bestScore);
+
+    function getMedalForScore(pts) {
+      if (pts >= 30) return "Oro";
+      if (pts >= 15) return "Plata";
+      if (pts >= 5) return "Bronce";
+      return "--";
+    }
+
+    function updateHud() {
+      scoreEl.textContent = String(score);
+      medalEl.textContent = getMedalForScore(score);
+      if (score > bestScore) {
+        bestScore = score;
+        bestEl.textContent = String(bestScore);
+        localStorage.setItem("flappy_retro_best", String(bestScore));
+      }
+    }
+
+    function spawnPipe() {
+      const minTop = 52;
+      const maxTop = PLAY_H - PIPE_GAP - 52;
+      const topHeight = Math.floor(minTop + Math.random() * (maxTop - minTop));
+      pipes.push({
+        x: canvas.width + 12,
+        topH: topHeight,
+        passed: false
+      });
+    }
+
+    function resetGame() {
+      bird.x = 105;
+      bird.y = PLAY_H * 0.45;
+      bird.vy = FLAP_VEL * 0.85;
+      pipes = [];
+      pipeSpawnTimer = 0.25;
+      score = 0;
+      gameOver = false;
+      paused = false;
+      running = true;
+      updateHud();
+      overlay.classList.add("hidden");
+      lastTime = performance.now();
+    }
+
+    function flap() {
+      if (gameOver) return;
+      if (!running) {
+        resetGame();
+        return;
+      }
+      if (paused) return;
+      bird.vy = FLAP_VEL;
+    }
+
+    function finishGame() {
+      gameOver = true;
+      running = false;
+      const medal = getMedalForScore(score);
+      titleText.textContent = "GAME OVER";
+      subtitleText.textContent = `Puntos: ${score} · Récord: ${bestScore} · Medalla: ${medal}`;
+      startBtn.textContent = "Jugar de nuevo";
+      overlay.classList.remove("hidden");
+    }
+
+    function togglePause() {
+      if (!running || gameOver) return;
+      paused = !paused;
+      if (paused) {
+        titleText.textContent = "PAUSA";
+        subtitleText.textContent = "Pulsa P o Continuar para seguir volando.";
+        startBtn.textContent = "Continuar";
+        overlay.classList.remove("hidden");
+      } else {
+        overlay.classList.add("hidden");
+        lastTime = performance.now();
+      }
+    }
+
+    function circleRectCollision(cx, cy, cr, rx, ry, rw, rh) {
+      const closestX = Math.max(rx, Math.min(cx, rx + rw));
+      const closestY = Math.max(ry, Math.min(cy, ry + rh));
+      const dx = cx - closestX;
+      const dy = cy - closestY;
+      return dx * dx + dy * dy < cr * cr;
+    }
+
+    function update(dt) {
+      const speed = Math.min(265, 165 + score * 3.5);
+      groundScroll = (groundScroll + speed * dt) % 24;
+
+      bird.vy += GRAVITY * dt;
+      bird.y += bird.vy * dt;
+
+      if (bird.y - bird.r < 0) {
+        bird.y = bird.r;
+        bird.vy = 0;
+      }
+
+      if (bird.y + bird.r >= PLAY_H) {
+        bird.y = PLAY_H - bird.r;
+        finishGame();
+        return;
+      }
+
+      pipeSpawnTimer -= dt;
+      if (pipeSpawnTimer <= 0) {
+        spawnPipe();
+        pipeSpawnTimer = PIPE_SPACING / speed;
+      }
+
+      for (let i = pipes.length - 1; i >= 0; i--) {
+        const p = pipes[i];
+        p.x -= speed * dt;
+
+        if (!p.passed && p.x + PIPE_WIDTH < bird.x) {
+          p.passed = true;
+          score += 1;
+          updateHud();
+        }
+
+        const hitTop = circleRectCollision(bird.x, bird.y, bird.r - 2, p.x, 0, PIPE_WIDTH, p.topH);
+        const bottomY = p.topH + PIPE_GAP;
+        const bottomH = PLAY_H - bottomY;
+        const hitBottom = circleRectCollision(bird.x, bird.y, bird.r - 2, p.x, bottomY, PIPE_WIDTH, bottomH);
+
+        if (hitTop || hitBottom) {
+          finishGame();
+          return;
+        }
+
+        if (p.x + PIPE_WIDTH < -20) {
+          pipes.splice(i, 1);
+        }
+      }
+    }
+
+    function draw() {
+      // Cielo
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, PLAY_H);
+      skyGrad.addColorStop(0, "#0b192c");
+      skyGrad.addColorStop(1, "#16324f");
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(0, 0, canvas.width, PLAY_H);
+
+      // Tuberías
+      for (const p of pipes) {
+        const bottomY = p.topH + PIPE_GAP;
+        const bottomH = PLAY_H - bottomY;
+
+        ctx.fillStyle = "#22c55e";
+        ctx.fillRect(p.x, 0, PIPE_WIDTH, p.topH);
+        ctx.fillRect(p.x, bottomY, PIPE_WIDTH, bottomH);
+
+        ctx.strokeStyle = "#14532d";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(p.x, 0, PIPE_WIDTH, p.topH);
+        ctx.strokeRect(p.x, bottomY, PIPE_WIDTH, bottomH);
+
+        // Labios de tubería
+        ctx.fillStyle = "#4ade80";
+        ctx.fillRect(p.x - 4, p.topH - 18, PIPE_WIDTH + 8, 18);
+        ctx.fillRect(p.x - 4, bottomY, PIPE_WIDTH + 8, 18);
+      }
+
+      // Suelo
+      ctx.fillStyle = "#1e293b";
+      ctx.fillRect(0, PLAY_H, canvas.width, GROUND_H);
+
+      ctx.fillStyle = "#4ade80";
+      ctx.fillRect(0, PLAY_H, canvas.width, 6);
+
+      ctx.strokeStyle = "#334155";
+      ctx.lineWidth = 3;
+      for (let x = -groundScroll; x < canvas.width + 24; x += 24) {
+        ctx.beginPath();
+        ctx.moveTo(x, PLAY_H + 10);
+        ctx.lineTo(x - 10, canvas.height);
+        ctx.stroke();
+      }
+
+      // Pájaro / navecilla
+      ctx.save();
+      ctx.translate(bird.x, bird.y);
+      const tilt = Math.max(-0.45, Math.min(0.85, bird.vy / 620));
+      ctx.rotate(tilt);
+
+      ctx.fillStyle = "#facc15";
+      ctx.beginPath();
+      ctx.arc(0, 0, bird.r, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Ojo
+      ctx.fillStyle = "#0f172a";
+      ctx.beginPath();
+      ctx.arc(6, -4, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Pico
+      ctx.fillStyle = "#fb923c";
+      ctx.beginPath();
+      ctx.moveTo(bird.r - 2, -2);
+      ctx.lineTo(bird.r + 9, 2);
+      ctx.lineTo(bird.r - 2, 6);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    function loop(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+
+      if (running && !paused && !gameOver) {
+        update(dt);
+      }
+
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    canvas.addEventListener("pointerdown", () => {
+      if (running && !paused && !gameOver) {
+        flap();
+      }
+    });
+
+    startBtn.addEventListener("click", () => {
+      if (paused && !gameOver) togglePause();
+      else resetGame();
+    });
+
+    document.addEventListener("keydown", (e) => {
+      const k = e.key.toLowerCase();
+      if (["arrowup", " "].includes(k)) {
+        e.preventDefault();
+      }
+
+      if (k === " " || k === "arrowup" || k === "w") {
+        if (running && !paused && !gameOver) flap();
+        else if (!running && !gameOver) resetGame();
+      } else if (k === "p") {
+        togglePause();
+      } else if (k === "enter") {
+        if (!running || gameOver) resetGame();
+      }
+    });
+
+    draw();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>

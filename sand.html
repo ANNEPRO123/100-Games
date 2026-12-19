@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Game Sandbox #27</title>
+  <style>
+    :root {
+      --bg: #0f1218;
+      --panel: rgba(20, 25, 35, 0.85);
+      --border: rgba(255, 255, 255, 0.12);
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --accent: #58a6ff;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      user-select: none;
+    }
+
+    canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      cursor: crosshair;
+    }
+
+    .hud {
+      position: fixed;
+      top: 12px;
+      left: 12px;
+      background: var(--panel);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 12px;
+      line-height: 1.5;
+      pointer-events: auto;
+      min-width: 220px;
+    }
+
+    .hud-title {
+      font-weight: 700;
+      color: var(--accent);
+      margin-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .hud-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      color: var(--muted);
+    }
+
+    .hud-row span:last-child {
+      color: var(--text);
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+    }
+
+    button {
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 4px 8px;
+      font-size: 11px;
+      font-family: inherit;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    button:hover {
+      background: rgba(88, 166, 255, 0.18);
+      border-color: var(--accent);
+    }
+
+    .help {
+      position: fixed;
+      bottom: 12px;
+      left: 12px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <canvas id="canvas"></canvas>
+
+  <div class="hud">
+    <div class="hud-title">
+      <span>SANDBOX BASE</span>
+      <span id="fps">0 FPS</span>
+    </div>
+    <div class="hud-row"><span>Estado:</span><span id="status">Corriendo</span></div>
+    <div class="hud-row"><span>Mundo:</span><span id="worldPos">0, 0</span></div>
+    <div class="hud-row"><span>Zoom:</span><span id="zoomVal">1.00x</span></div>
+    <div class="hud-row"><span>Entidades:</span><span id="entityCount">0</span></div>
+    <div class="controls">
+      <button id="btnPause">Pausar (P)</button>
+      <button id="btnReset">Reiniciar (R)</button>
+      <button id="btnDebug">Debug (F1)</button>
+      <button id="btnResetCam">Centrar</button>
+    </div>
+  </div>
+
+  <div class="help">
+    Clic izq: spawnear · Clic der / Espacio+arrastrar: mover cámara · Rueda: zoom · WASD/Flechas: mover
+  </div>
+
+  <script>
+    const canvas = document.getElementById("canvas");
+    const ctx = canvas.getContext("2d");
+
+    // Referencias HUD
+    const fpsEl = document.getElementById("fps");
+    const statusEl = document.getElementById("status");
+    const worldPosEl = document.getElementById("worldPos");
+    const zoomValEl = document.getElementById("zoomVal");
+    const entityCountEl = document.getElementById("entityCount");
+
+    // Configuración global del sandbox
+    const config = {
+      paused: false,
+      debug: true,
+      gridSize: 40,
+      gravity: 0
+    };
+
+    const camera = {
+      x: 0,
+      y: 0,
+      zoom: 1,
+      minZoom: 0.25,
+      maxZoom: 4
+    };
+
+    const input = {
+      keys: new Set(),
+      mouseScreenX: 0,
+      mouseScreenY: 0,
+      mouseWorldX: 0,
+      mouseWorldY: 0,
+      leftDown: false,
+      panning: false,
+      lastPanX: 0,
+      lastPanY: 0
+    };
+
+    let entities = [];
+    let particles = [];
+
+    function resize() {
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.floor(window.innerWidth * dpr);
+      canvas.height = Math.floor(window.innerHeight * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function screenToWorld(sx, sy) {
+      const cx = window.innerWidth / 2;
+      const cy = window.innerHeight / 2;
+      return {
+        x: (sx - cx) / camera.zoom + camera.x,
+        y: (sy - cy) / camera.zoom + camera.y
+      };
+    }
+
+    function spawnEntity(x, y) {
+      const angle = Math.random() * Math.PI * 2;
+      const speed = 40 + Math.random() * 120;
+      entities.push({
+        x,
+        y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        radius: 10 + Math.random() * 12,
+        color: `hsl(${Math.floor(Math.random() * 360)}, 75%, 60%)`
+      });
+    }
+
+    function spawnBurst(x, y, count = 12) {
+      for (let i = 0; i < count; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const s = 30 + Math.random() * 140;
+        particles.push({
+          x,
+          y,
+          vx: Math.cos(a) * s,
+          vy: Math.sin(a) * s,
+          life: 0.4 + Math.random() * 0.4,
+          maxLife: 0.8
+        });
+      }
+    }
+
+    function resetSandbox() {
+      entities = [];
+      particles = [];
+      for (let i = 0; i < 8; i++) {
+        const angle = (i / 8) * Math.PI * 2;
+        spawnEntity(Math.cos(angle) * 120, Math.sin(angle) * 120);
+      }
+    }
+
+    function resetCamera() {
+      camera.x = 0;
+      camera.y = 0;
+      camera.zoom = 1;
+    }
+
+    function togglePause() {
+      config.paused = !config.paused;
+      statusEl.textContent = config.paused ? "Pausado" : "Corriendo";
+    }
+
+    function toggleDebug() {
+      config.debug = !config.debug;
+    }
+
+    // Eventos de teclado y ratón
+    window.addEventListener("resize", resize);
+    window.addEventListener("contextmenu", (e) => e.preventDefault());
+
+    window.addEventListener("keydown", (e) => {
+      const code = e.code;
+      input.keys.add(code);
+
+      if (code === "KeyP") togglePause();
+      if (code === "KeyR") resetSandbox();
+      if (code === "F1") {
+        e.preventDefault();
+        toggleDebug();
+      }
+    });
+
+    window.addEventListener("keyup", (e) => {
+      input.keys.delete(e.code);
+    });
+
+    canvas.addEventListener("mousemove", (e) => {
+      input.mouseScreenX = e.clientX;
+      input.mouseScreenY = e.clientY;
+      const world = screenToWorld(e.clientX, e.clientY);
+      input.mouseWorldX = world.x;
+      input.mouseWorldY = world.y;
+
+      if (input.panning) {
+        const dx = (e.clientX - input.lastPanX) / camera.zoom;
+        const dy = (e.clientY - input.lastPanY) / camera.zoom;
+        camera.x -= dx;
+        camera.y -= dy;
+        input.lastPanX = e.clientX;
+        input.lastPanY = e.clientY;
+      }
+    });
+
+    canvas.addEventListener("mousedown", (e) => {
+      const world = screenToWorld(e.clientX, e.clientY);
+      if (e.button === 2 || (e.button === 0 && input.keys.has("Space"))) {
+        input.panning = true;
+        input.lastPanX = e.clientX;
+        input.lastPanY = e.clientY;
+      } else if (e.button === 0) {
+        input.leftDown = true;
+        spawnEntity(world.x, world.y);
+        spawnBurst(world.x, world.y, 10);
+      }
+    });
+
+    window.addEventListener("mouseup", (e) => {
+      if (e.button === 0) input.leftDown = false;
+      if (e.button === 2 || input.panning) input.panning = false;
+    });
+
+    canvas.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      const factor = e.deltaY < 0 ? 1.12 : 1 / 1.12;
+      camera.zoom = Math.min(camera.maxZoom, Math.max(camera.minZoom, camera.zoom * factor));
+    }, { passive: false });
+
+    document.getElementById("btnPause").addEventListener("click", togglePause);
+    document.getElementById("btnReset").addEventListener("click", resetSandbox);
+    document.getElementById("btnDebug").addEventListener("click", toggleDebug);
+    document.getElementById("btnResetCam").addEventListener("click", resetCamera);
+
+    // Actualización por frame
+    function update(dt) {
+      const camSpeed = 350 / camera.zoom;
+      if (input.keys.has("KeyW") || input.keys.has("ArrowUp")) camera.y -= camSpeed * dt;
+      if (input.keys.has("KeyS") || input.keys.has("ArrowDown")) camera.y += camSpeed * dt;
+      if (input.keys.has("KeyA") || input.keys.has("ArrowLeft")) camera.x -= camSpeed * dt;
+      if (input.keys.has("KeyD") || input.keys.has("ArrowRight")) camera.x += camSpeed * dt;
+
+      const world = screenToWorld(input.mouseScreenX, input.mouseScreenY);
+      input.mouseWorldX = world.x;
+      input.mouseWorldY = world.y;
+
+      if (config.paused) return;
+
+      const bound = 900;
+      for (const ent of entities) {
+        ent.vy += config.gravity * dt;
+        ent.x += ent.vx * dt;
+        ent.y += ent.vy * dt;
+
+        if (ent.x - ent.radius < -bound) { ent.x = -bound + ent.radius; ent.vx *= -1; }
+        if (ent.x + ent.radius > bound)  { ent.x = bound - ent.radius;  ent.vx *= -1; }
+        if (ent.y - ent.radius < -bound) { ent.y = -bound + ent.radius; ent.vy *= -1; }
+        if (ent.y + ent.radius > bound)  { ent.y = bound - ent.radius;  ent.vy *= -1; }
+      }
+
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.life -= dt;
+        if (p.life <= 0) particles.splice(i, 1);
+      }
+    }
+
+    // Dibujado
+    function drawGrid() {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      const step = config.gridSize;
+
+      const left = Math.floor((camera.x - w / (2 * camera.zoom)) / step) * step;
+      const right = Math.ceil((camera.x + w / (2 * camera.zoom)) / step) * step;
+      const top = Math.floor((camera.y - h / (2 * camera.zoom)) / step) * step;
+      const bottom = Math.ceil((camera.y + h / (2 * camera.zoom)) / step) * step;
+
+      ctx.lineWidth = 1 / camera.zoom;
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.05)";
+      ctx.beginPath();
+      for (let x = left; x <= right; x += step) {
+        ctx.moveTo(x, top);
+        ctx.lineTo(x, bottom);
+      }
+      for (let y = top; y <= bottom; y += step) {
+        ctx.moveTo(left, y);
+        ctx.lineTo(right, y);
+      }
+      ctx.stroke();
+
+      // Ejes principales (0, 0)
+      ctx.strokeStyle = "rgba(88, 166, 255, 0.25)";
+      ctx.beginPath();
+      ctx.moveTo(-900, 0); ctx.lineTo(900, 0);
+      ctx.moveTo(0, -900); ctx.lineTo(0, 900);
+      ctx.stroke();
+
+      // Límite del área de pruebas
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.14)";
+      ctx.strokeRect(-900, -900, 1800, 1800);
+    }
+
+    function render() {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+
+      ctx.clearRect(0, 0, w, h);
+
+      ctx.save();
+      ctx.translate(w / 2, h / 2);
+      ctx.scale(camera.zoom, camera.zoom);
+      ctx.translate(-camera.x, -camera.y);
+
+      drawGrid();
+
+      for (const ent of entities) {
+        ctx.fillStyle = ent.color;
+        ctx.beginPath();
+        ctx.arc(ent.x, ent.y, ent.radius, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (config.debug) {
+          ctx.strokeStyle = "rgba(255, 255, 255, 0.45)";
+          ctx.lineWidth = 1 / camera.zoom;
+          ctx.beginPath();
+          ctx.moveTo(ent.x, ent.y);
+          ctx.lineTo(ent.x + ent.vx * 0.25, ent.y + ent.vy * 0.25);
+          ctx.stroke();
+        }
+      }
+
+      for (const p of particles) {
+        const alpha = Math.max(0, p.life / p.maxLife);
+        ctx.fillStyle = `rgba(121, 192, 255, ${alpha})`;
+        ctx.fillRect(p.x - 2, p.y - 2, 4, 4);
+      }
+
+      ctx.restore();
+
+      // Actualizar HUD
+      worldPosEl.textContent = `${Math.round(input.mouseWorldX)}, ${Math.round(input.mouseWorldY)}`;
+      zoomValEl.textContent = `${camera.zoom.toFixed(2)}x`;
+      entityCountEl.textContent = String(entities.length);
+    }
+
+    let lastTime = performance.now();
+    let fpsAccum = 0;
+    let fpsFrames = 0;
+
+    function loop(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+
+      fpsAccum += dt;
+      fpsFrames++;
+      if (fpsAccum >= 0.5) {
+        fpsEl.textContent = `${Math.round(fpsFrames / fpsAccum)} FPS`;
+        fpsAccum = 0;
+        fpsFrames = 0;
+      }
+
+      update(dt);
+      render();
+      requestAnimationFrame(loop);
+    }
+
+    resize();
+    resetSandbox();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>

@@ -1,0 +1,924 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>HYPER TRENCH 3D</title>
+  <style>
+    :root {
+      --bg: #05070f;
+      --panel: rgba(12, 17, 34, 0.8);
+      --border: rgba(110, 168, 255, 0.25);
+      --text: #f4f7ff;
+      --muted: #95a3c7;
+      --cyan: #2cf6ff;
+      --magenta: #ff3ca6;
+      --gold: #ffd166;
+      --lime: #4df7a1;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      touch-action: none;
+    }
+
+    #scene-container {
+      position: fixed;
+      inset: 0;
+    }
+
+    .hud {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      right: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none;
+      z-index: 10;
+      gap: 12px;
+    }
+
+    .hud-group {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .pill {
+      background: var(--panel);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 8px 14px;
+      font-variant-numeric: tabular-nums;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
+    }
+
+    .label {
+      display: block;
+      font-size: 0.68rem;
+      text-transform: uppercase;
+      letter-spacing: 0.9px;
+      color: var(--muted);
+    }
+
+    .val {
+      font-size: 1.15rem;
+      font-weight: 800;
+    }
+
+    .val.cyan { color: var(--cyan); }
+    .val.gold { color: var(--gold); }
+    .val.lime { color: var(--lime); }
+
+    .hud-actions {
+      pointer-events: auto;
+      display: flex;
+      gap: 8px;
+    }
+
+    button {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 13px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.1s, border-color 0.15s, background 0.15s;
+    }
+
+    button:hover {
+      border-color: var(--cyan);
+      background: rgba(44, 246, 255, 0.12);
+    }
+
+    button:active {
+      transform: scale(0.96);
+    }
+
+    button.primary {
+      background: linear-gradient(135deg, var(--cyan), #5e72ff);
+      color: #050811;
+      border: none;
+      font-weight: 800;
+      font-size: 1rem;
+      padding: 12px 24px;
+      border-radius: 12px;
+      box-shadow: 0 10px 28px rgba(44, 246, 255, 0.35);
+    }
+
+    .overlay {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at 50% 45%, rgba(44, 246, 255, 0.09), rgba(5, 7, 15, 0.86) 72%);
+      z-index: 20;
+      transition: opacity 0.2s;
+    }
+
+    .overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .card {
+      width: min(470px, 100%);
+      background: rgba(12, 18, 36, 0.92);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 28px 24px;
+      text-align: center;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7);
+    }
+
+    .badge {
+      display: inline-block;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 1.3px;
+      text-transform: uppercase;
+      color: var(--cyan);
+      background: rgba(44, 246, 255, 0.12);
+      border: 1px solid rgba(44, 246, 255, 0.3);
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 12px;
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: 2.05rem;
+      background: linear-gradient(90deg, #ffffff, var(--cyan), var(--magenta));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    p {
+      margin: 0 0 18px;
+      color: var(--muted);
+      font-size: 0.92rem;
+      line-height: 1.5;
+    }
+
+    .grid-info {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 22px;
+      text-align: left;
+    }
+
+    .info-box {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .info-box strong {
+      display: block;
+      color: var(--text);
+      margin-bottom: 2px;
+      font-size: 0.84rem;
+    }
+
+    .stats {
+      display: flex;
+      justify-content: center;
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+
+    .stat {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 12px;
+      padding: 10px 18px;
+      min-width: 115px;
+    }
+
+    .stat span {
+      display: block;
+      font-size: 0.72rem;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+
+    .stat b {
+      font-size: 1.35rem;
+      color: var(--cyan);
+    }
+
+    .touch-controls {
+      position: fixed;
+      bottom: 18px;
+      left: 18px;
+      right: 18px;
+      display: none;
+      justify-content: space-between;
+      z-index: 12;
+      pointer-events: none;
+    }
+
+    .touch-row {
+      display: flex;
+      gap: 10px;
+      pointer-events: auto;
+    }
+
+    .t-btn {
+      width: 58px;
+      height: 58px;
+      border-radius: 16px;
+      font-size: 1.2rem;
+      display: grid;
+      place-items: center;
+      background: rgba(14, 20, 40, 0.82);
+    }
+
+    @media (hover: none) and (pointer: coarse) {
+      .touch-controls { display: flex; }
+    }
+  </style>
+</head>
+<body>
+  <div id="scene-container"></div>
+
+  <div class="hud">
+    <div class="hud-group">
+      <div class="pill">
+        <span class="label">Puntos</span>
+        <span class="val cyan" id="scoreVal">0</span>
+      </div>
+      <div class="pill">
+        <span class="label">Récord</span>
+        <span class="val gold" id="bestVal">0</span>
+      </div>
+      <div class="pill">
+        <span class="label">Velocidad</span>
+        <span class="val" id="speedVal">1.0x</span>
+      </div>
+      <div class="pill">
+        <span class="label">Turbo</span>
+        <span class="val lime" id="turboVal">100%</span>
+      </div>
+    </div>
+
+    <div class="hud-actions">
+      <button id="muteBtn">🔊 Sonido</button>
+      <button id="pauseBtn">⏸ Pausa</button>
+    </div>
+  </div>
+
+  <!-- Inicio -->
+  <div class="overlay" id="startScreen">
+    <div class="card">
+      <div class="badge">Three.js • WebGL 3D</div>
+      <h1>HYPER TRENCH 3D</h1>
+      <p>
+        Pilota tu nave a través de una trinchera infinita, esquiva barreras magentas y activa el <strong>Turbo</strong> para ganar puntos dobles.
+      </p>
+      <div class="grid-info">
+        <div class="info-box">
+          <strong>Pilotar</strong>
+          Flechas ←/→ o A/D (o deslizar)
+        </div>
+        <div class="info-box">
+          <strong>Turbo</strong>
+          Mantén Espacio / Shift
+        </div>
+        <div class="info-box">
+          <strong>Cristales dorados</strong>
+          +200 pts y +25% Turbo
+        </div>
+        <div class="info-box">
+          <strong>Escudo cian</strong>
+          Absorbe 1 impacto mortal
+        </div>
+      </div>
+      <button class="primary" id="startBtn">▶ Lanzar nave</button>
+    </div>
+  </div>
+
+  <!-- Game Over -->
+  <div class="overlay hidden" id="overScreen">
+    <div class="card">
+      <div class="badge" style="color: var(--magenta); background: rgba(255,60,166,0.14); border-color: rgba(255,60,166,0.35);">
+        Nave destruida
+      </div>
+      <h1 id="overTitle">IMPACTO CRÍTICO</h1>
+      <p id="overMsg">La velocidad en la trinchera no perdona. ¡Inténtalo de nuevo!</p>
+      <div class="stats">
+        <div class="stat">
+          <span>Puntaje</span>
+          <b id="finalScore">0</b>
+        </div>
+        <div class="stat">
+          <span>Mejor</span>
+          <b id="finalBest" style="color: var(--gold);">0</b>
+        </div>
+      </div>
+      <button class="primary" id="restartBtn">↻ Volver a volar</button>
+    </div>
+  </div>
+
+  <!-- Controles táctiles -->
+  <div class="touch-controls">
+    <div class="touch-row">
+      <button class="t-btn" id="btnLeft">◀</button>
+      <button class="t-btn" id="btnRight">▶</button>
+    </div>
+    <div class="touch-row">
+      <button class="t-btn" id="btnTurbo" style="border-color: var(--lime); color: var(--lime);">⚡</button>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from "https://unpkg.com/three@0.169.0/build/three.module.js";
+
+    const container = document.getElementById("scene-container");
+    const scoreVal = document.getElementById("scoreVal");
+    const bestVal = document.getElementById("bestVal");
+    const speedVal = document.getElementById("speedVal");
+    const turboVal = document.getElementById("turboVal");
+    const finalScore = document.getElementById("finalScore");
+    const finalBest = document.getElementById("finalBest");
+    const startScreen = document.getElementById("startScreen");
+    const overScreen = document.getElementById("overScreen");
+    const muteBtn = document.getElementById("muteBtn");
+    const pauseBtn = document.getElementById("pauseBtn");
+
+    // Audio retro con Web Audio API
+    const sfx = {
+      ctx: null,
+      muted: false,
+      init() {
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) this.ctx = new AC();
+        }
+        if (this.ctx && this.ctx.state === "suspended") this.ctx.resume();
+      },
+      play(kind) {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+
+        if (kind === "pickup") {
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(580, now);
+          osc.frequency.exponentialRampToValueAtTime(1080, now + 0.12);
+          gain.gain.setValueAtTime(0.14, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+          osc.start(now);
+          osc.stop(now + 0.14);
+        } else if (kind === "shield") {
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(360, now);
+          osc.frequency.exponentialRampToValueAtTime(840, now + 0.22);
+          gain.gain.setValueAtTime(0.15, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+          osc.start(now);
+          osc.stop(now + 0.24);
+        } else if (kind === "boom") {
+          osc.type = "sawtooth";
+          osc.frequency.setValueAtTime(160, now);
+          osc.frequency.exponentialRampToValueAtTime(38, now + 0.38);
+          gain.gain.setValueAtTime(0.24, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+          osc.start(now);
+          osc.stop(now + 0.4);
+        }
+      }
+    };
+
+    // Escena 3D
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x050711);
+    scene.fog = new THREE.FogExp2(0x050711, 0.015);
+
+    const camera = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerHeight, 0.1, 220);
+    camera.position.set(0, 4.4, 9.5);
+    camera.lookAt(0, 1.2, -14);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+    container.appendChild(renderer.domElement);
+
+    // Luces
+    const ambient = new THREE.AmbientLight(0x8aa8ff, 0.7);
+    scene.add(ambient);
+
+    const dirLight = new THREE.DirectionalLight(0xffffff, 1.5);
+    dirLight.position.set(6, 14, 10);
+    scene.add(dirLight);
+
+    const cyanLight = new THREE.PointLight(0x2cf6ff, 12, 35);
+    cyanLight.position.set(0, 3, -6);
+    scene.add(cyanLight);
+
+    const magentaLight = new THREE.PointLight(0xff3ca6, 10, 40);
+    magentaLight.position.set(0, 2.5, -45);
+    scene.add(magentaLight);
+
+    // Pista y paredes laterales en scroll continuo
+    const TRACK_WIDTH = 11;
+    const HALF_TRACK = TRACK_WIDTH / 2;
+
+    const floorGeo = new THREE.PlaneGeometry(TRACK_WIDTH, 180, 16, 60);
+    floorGeo.rotateX(-Math.PI / 2);
+    const floorMat = new THREE.MeshStandardMaterial({
+      color: 0x0b1224,
+      roughness: 0.45,
+      metalness: 0.35
+    });
+    const floorMesh = new THREE.Mesh(floorGeo, floorMat);
+    floorMesh.position.z = -75;
+    scene.add(floorMesh);
+
+    const gridHelper = new THREE.GridHelper(180, 45, 0x2cf6ff, 0x1d2e5c);
+    gridHelper.position.set(0, 0.02, -75);
+    gridHelper.scale.x = TRACK_WIDTH / 180;
+    scene.add(gridHelper);
+
+    const railGeo = new THREE.BoxGeometry(0.22, 0.35, 180);
+    const railMat = new THREE.MeshStandardMaterial({
+      color: 0x2cf6ff,
+      emissive: 0x2cf6ff,
+      emissiveIntensity: 0.85
+    });
+    const leftRail = new THREE.Mesh(railGeo, railMat);
+    leftRail.position.set(-HALF_TRACK, 0.18, -75);
+    const rightRail = new THREE.Mesh(railGeo, railMat);
+    rightRail.position.set(HALF_TRACK, 0.18, -75);
+    scene.add(leftRail, rightRail);
+
+    // Nave del jugador (grupo con inclinación/roll)
+    const shipGroup = new THREE.Group();
+    shipGroup.position.set(0, 1.15, 2.5);
+    scene.add(shipGroup);
+
+    const hullMat = new THREE.MeshStandardMaterial({
+      color: 0xf4f7ff,
+      roughness: 0.25,
+      metalness: 0.7
+    });
+    const wingMat = new THREE.MeshStandardMaterial({
+      color: 0x2cf6ff,
+      emissive: 0x157f9c,
+      emissiveIntensity: 0.6,
+      roughness: 0.3,
+      metalness: 0.5
+    });
+
+    const fuselage = new THREE.Mesh(new THREE.ConeGeometry(0.75, 2.6, 6), hullMat);
+    fuselage.rotation.x = -Math.PI / 2;
+    shipGroup.add(fuselage);
+
+    const leftWing = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.12, 0.9), wingMat);
+    leftWing.position.set(-0.95, -0.05, 0.35);
+    leftWing.rotation.z = 0.14;
+    const rightWing = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.12, 0.9), wingMat);
+    rightWing.position.set(0.95, -0.05, 0.35);
+    rightWing.rotation.z = -0.14;
+    shipGroup.add(leftWing, rightWing);
+
+    const shieldMesh = new THREE.Mesh(
+      new THREE.SphereGeometry(1.65, 20, 16),
+      new THREE.MeshBasicMaterial({
+        color: 0x2cf6ff,
+        wireframe: true,
+        transparent: true,
+        opacity: 0.45
+      })
+    );
+    shieldMesh.visible = false;
+    shipGroup.add(shieldMesh);
+
+    // Estado del juego
+    const BEST_KEY = "hyper_trench_3d_best_v1";
+    let bestScore = Number(localStorage.getItem(BEST_KEY) || 0);
+    bestVal.textContent = bestScore;
+
+    let mode = "menu"; // "menu" | "playing" | "gameover"
+    let paused = false;
+    let score = 0;
+    let speedMult = 1;
+    let turbo = 100;
+    let hasShield = false;
+    let spawnDist = 0;
+    let pickupDist = 0;
+    let shakeTime = 0;
+
+    const obstacles = [];
+    const pickups = [];
+    const explosions = [];
+    const keys = new Set();
+
+    const obsMat = new THREE.MeshStandardMaterial({
+      color: 0xff3ca6,
+      emissive: 0x990f5c,
+      emissiveIntensity: 0.75,
+      roughness: 0.3,
+      metalness: 0.4
+    });
+
+    const crystalMat = new THREE.MeshStandardMaterial({
+      color: 0xffd166,
+      emissive: 0xb37b00,
+      emissiveIntensity: 0.7,
+      roughness: 0.2
+    });
+
+    const shieldItemMat = new THREE.MeshStandardMaterial({
+      color: 0x2cf6ff,
+      emissive: 0x0088aa,
+      emissiveIntensity: 0.8,
+      roughness: 0.2
+    });
+
+    function spawnObstacleRow() {
+      const zPos = -115;
+      const pattern = Math.random();
+
+      if (pattern < 0.45) {
+        // Dos bloques dejando pasillo
+        const gapX = (Math.random() - 0.5) * (TRACK_WIDTH - 4.2);
+        const gapHalf = 2.05;
+        const leftW = Math.max(1.2, (gapX - gapHalf) - (-HALF_TRACK));
+        const rightW = Math.max(1.2, HALF_TRACK - (gapX + gapHalf));
+
+        if (leftW > 1.3) {
+          const m1 = new THREE.Mesh(new THREE.BoxGeometry(leftW, 2.4, 2.2), obsMat);
+          m1.position.set(-HALF_TRACK + leftW / 2, 1.2, zPos);
+          scene.add(m1);
+          obstacles.push({ mesh: m1, w: leftW, h: 2.4, d: 2.2, slide: 0 });
+        }
+        if (rightW > 1.3) {
+          const m2 = new THREE.Mesh(new THREE.BoxGeometry(rightW, 2.4, 2.2), obsMat);
+          m2.position.set(HALF_TRACK - rightW / 2, 1.2, zPos);
+          scene.add(m2);
+          obstacles.push({ mesh: m2, w: rightW, h: 2.4, d: 2.2, slide: 0 });
+        }
+      } else {
+        // Bloque único (algunos deslizan lateralmente)
+        const w = 2.4 + Math.random() * 2.2;
+        const h = 2.2 + Math.random() * 1.0;
+        const maxX = HALF_TRACK - w / 2 - 0.5;
+        const x = (Math.random() * 2 - 1) * Math.max(0.5, maxX);
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, 2.2), obsMat);
+        mesh.position.set(x, h / 2, zPos);
+        scene.add(mesh);
+
+        const slides = Math.random() < 0.35;
+        obstacles.push({
+          mesh,
+          w,
+          h,
+          d: 2.2,
+          slide: slides ? (Math.random() < 0.5 ? 2.4 : -2.4) : 0
+        });
+      }
+    }
+
+    function spawnPickupItem() {
+      const isShield = Math.random() < 0.22;
+      const geo = isShield ? new THREE.OctahedronGeometry(0.75, 0) : new THREE.OctahedronGeometry(0.65, 0);
+      const mesh = new THREE.Mesh(geo, isShield ? shieldItemMat : crystalMat);
+      const x = (Math.random() * 2 - 1) * (HALF_TRACK - 1.4);
+      mesh.position.set(x, 1.35, -110);
+      scene.add(mesh);
+      pickups.push({ mesh, kind: isShield ? "shield" : "crystal" });
+    }
+
+    function spawnExplosion(pos, colorHex) {
+      for (let i = 0; i < 22; i++) {
+        const pMesh = new THREE.Mesh(
+          new THREE.BoxGeometry(0.28, 0.28, 0.28),
+          new THREE.MeshBasicMaterial({ color: colorHex })
+        );
+        pMesh.position.copy(pos);
+        scene.add(pMesh);
+        explosions.push({
+          mesh: pMesh,
+          vel: new THREE.Vector3(
+            (Math.random() - 0.5) * 14,
+            Math.random() * 9 + 1,
+            (Math.random() - 0.5) * 14
+          ),
+          life: 0.65
+        });
+      }
+    }
+
+    function clearEntities() {
+      for (const o of obstacles) scene.remove(o.mesh);
+      for (const p of pickups) scene.remove(p.mesh);
+      for (const e of explosions) scene.remove(e.mesh);
+      obstacles.length = 0;
+      pickups.length = 0;
+      explosions.length = 0;
+    }
+
+    function startGame() {
+      clearEntities();
+      score = 0;
+      speedMult = 1;
+      turbo = 100;
+      hasShield = false;
+      shieldMesh.visible = false;
+      spawnDist = 14;
+      pickupDist = 9;
+      paused = false;
+      pauseBtn.textContent = "⏸ Pausa";
+      shipGroup.visible = true;
+      shipGroup.position.set(0, 1.15, 2.5);
+      shipGroup.rotation.set(0, 0, 0);
+      mode = "playing";
+      startScreen.classList.add("hidden");
+      overScreen.classList.add("hidden");
+      sfx.init();
+    }
+
+    function triggerGameOver() {
+      mode = "gameover";
+      shakeTime = 0.45;
+      shipGroup.visible = false;
+      sfx.play("boom");
+      spawnExplosion(shipGroup.position, 0xff3ca6);
+      spawnExplosion(shipGroup.position, 0x2cf6ff);
+
+      const pts = Math.floor(score);
+      const isNew = pts > bestScore;
+      if (isNew) {
+        bestScore = pts;
+        localStorage.setItem(BEST_KEY, String(bestScore));
+        bestVal.textContent = bestScore;
+      }
+
+      finalScore.textContent = pts;
+      finalBest.textContent = bestScore;
+      document.getElementById("overTitle").textContent = isNew ? "¡NUEVO RÉCORD 3D!" : "IMPACTO CRÍTICO";
+      document.getElementById("overMsg").textContent = isNew
+        ? "Dominaste la trinchera con una puntuación histórica."
+        : "Usa el Turbo con moderación y busca los cristales dorados.";
+      overScreen.classList.remove("hidden");
+    }
+
+    function update(dt) {
+      // Partículas de explosión siempre avanzan
+      for (let i = explosions.length - 1; i >= 0; i--) {
+        const ex = explosions[i];
+        ex.life -= dt;
+        ex.vel.y -= 18 * dt;
+        ex.mesh.position.addScaledVector(ex.vel, dt);
+        ex.mesh.rotation.x += 6 * dt;
+        ex.mesh.rotation.y += 6 * dt;
+        if (ex.life <= 0) {
+          scene.remove(ex.mesh);
+          explosions.splice(i, 1);
+        }
+      }
+
+      if (shakeTime > 0) {
+        shakeTime = Math.max(0, shakeTime - dt);
+        camera.position.x = (Math.random() - 0.5) * shakeTime * 1.8;
+        camera.position.y = 4.4 + (Math.random() - 0.5) * shakeTime * 1.4;
+      } else {
+        camera.position.x += (shipGroup.position.x * 0.45 - camera.position.x) * Math.min(1, dt * 8);
+        camera.position.y += (4.4 - camera.position.y) * Math.min(1, dt * 8);
+      }
+
+      if (mode !== "playing" || paused) return;
+
+      const wantsTurbo = (keys.has("Space") || keys.has("ShiftLeft") || keys.has("ShiftRight")) && turbo > 2;
+      if (wantsTurbo) {
+        turbo = Math.max(0, turbo - 42 * dt);
+      } else {
+        turbo = Math.min(100, turbo + 14 * dt);
+      }
+
+      speedMult = Math.min(2.8, 1 + score / 4500) * (wantsTurbo ? 1.55 : 1);
+      const forwardSpeed = 34 * speedMult;
+      score += dt * 65 * speedMult * (wantsTurbo ? 1.5 : 1);
+
+      // Mover rejilla y rieles para sensación de avance continuo
+      gridHelper.position.z += forwardSpeed * dt;
+      if (gridHelper.position.z > -35) gridHelper.position.z = -75;
+
+      // Control lateral de la nave
+      let dir = 0;
+      if (keys.has("ArrowLeft") || keys.has("KeyA")) dir -= 1;
+      if (keys.has("ArrowRight") || keys.has("KeyD")) dir += 1;
+
+      const lateralSpeed = 11.5;
+      shipGroup.position.x += dir * lateralSpeed * dt;
+      const limitX = HALF_TRACK - 1.15;
+      shipGroup.position.x = Math.max(-limitX, Math.min(limitX, shipGroup.position.x));
+
+      const targetRoll = -dir * 0.38;
+      shipGroup.rotation.z += (targetRoll - shipGroup.rotation.z) * Math.min(1, dt * 14);
+      shieldMesh.visible = hasShield;
+      if (hasShield) shieldMesh.rotation.y += 2.5 * dt;
+
+      // Spawns por distancia recorrida
+      spawnDist -= forwardSpeed * dt;
+      if (spawnDist <= 0) {
+        spawnObstacleRow();
+        spawnDist = Math.max(13, 24 - speedMult * 2.5);
+      }
+
+      pickupDist -= forwardSpeed * dt;
+      if (pickupDist <= 0) {
+        spawnPickupItem();
+        pickupDist = 14 + Math.random() * 10;
+      }
+
+      // Obstáculos y colisiones AABB
+      const shipBox = new THREE.Box3().setFromObject(fuselage);
+      shipBox.expandByScalar(-0.18);
+
+      for (let i = obstacles.length - 1; i >= 0; i--) {
+        const obs = obstacles[i];
+        obs.mesh.position.z += forwardSpeed * dt;
+        if (obs.slide !== 0) {
+          obs.mesh.position.x += obs.slide * dt;
+          const bound = HALF_TRACK - obs.w / 2 - 0.3;
+          if (obs.mesh.position.x > bound) {
+            obs.mesh.position.x = bound;
+            obs.slide = -Math.abs(obs.slide);
+          } else if (obs.mesh.position.x < -bound) {
+            obs.mesh.position.x = -bound;
+            obs.slide = Math.abs(obs.slide);
+          }
+        }
+
+        if (obs.mesh.position.z > 10) {
+          scene.remove(obs.mesh);
+          obstacles.splice(i, 1);
+          continue;
+        }
+
+        const obsBox = new THREE.Box3().setFromObject(obs.mesh);
+        if (shipBox.intersectsBox(obsBox)) {
+          if (hasShield) {
+            hasShield = false;
+            shieldMesh.visible = false;
+            shakeTime = 0.22;
+            sfx.play("shield");
+            spawnExplosion(obs.mesh.position, 0x2cf6ff);
+            scene.remove(obs.mesh);
+            obstacles.splice(i, 1);
+          } else {
+            triggerGameOver();
+            return;
+          }
+        }
+      }
+
+      // Cristales y escudos
+      for (let i = pickups.length - 1; i >= 0; i--) {
+        const pk = pickups[i];
+        pk.mesh.position.z += forwardSpeed * dt;
+        pk.mesh.rotation.y += 3.2 * dt;
+        pk.mesh.rotation.x += 1.6 * dt;
+
+        if (pk.mesh.position.z > 10) {
+          scene.remove(pk.mesh);
+          pickups.splice(i, 1);
+          continue;
+        }
+
+        if (pk.mesh.position.distanceTo(shipGroup.position) < 2.1) {
+          if (pk.kind === "crystal") {
+            score += 200;
+            turbo = Math.min(100, turbo + 25);
+            sfx.play("pickup");
+            spawnExplosion(pk.mesh.position, 0xffd166);
+          } else {
+            hasShield = true;
+            score += 100;
+            sfx.play("shield");
+            spawnExplosion(pk.mesh.position, 0x2cf6ff);
+          }
+          scene.remove(pk.mesh);
+          pickups.splice(i, 1);
+        }
+      }
+
+      // HUD
+      scoreVal.textContent = Math.floor(score);
+      speedVal.textContent = `${speedMult.toFixed(1)}x`;
+      turboVal.textContent = `${Math.round(turbo)}%`;
+      turboVal.style.color = wantsTurbo ? "#2cf6ff" : turbo > 20 ? "#4df7a1" : "#95a3c7";
+    }
+
+    let last = performance.now();
+    function animate(now) {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      update(dt);
+      renderer.render(scene, camera);
+      requestAnimationFrame(animate);
+    }
+
+    window.addEventListener("resize", () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    window.addEventListener("keydown", (e) => {
+      if (["ArrowLeft", "ArrowRight", "Space"].includes(e.code)) e.preventDefault();
+      keys.add(e.code);
+      if ((e.code === "KeyP" || e.code === "Escape") && mode === "playing") {
+        paused = !paused;
+        pauseBtn.textContent = paused ? "▶ Reanudar" : "⏸ Pausa";
+      } else if (e.code === "KeyR" && mode === "gameover") {
+        startGame();
+      }
+    });
+
+    window.addEventListener("keyup", (e) => keys.delete(e.code));
+
+    // Arrastre táctil / ratón en pantalla
+    let dragging = false;
+    let lastPointerX = 0;
+    renderer.domElement.addEventListener("pointerdown", (e) => {
+      if (mode !== "playing" || paused) return;
+      dragging = true;
+      lastPointerX = e.clientX;
+    });
+    window.addEventListener("pointermove", (e) => {
+      if (!dragging || mode !== "playing" || paused) return;
+      const dx = e.clientX - lastPointerX;
+      lastPointerX = e.clientX;
+      shipGroup.position.x += dx * 0.035;
+      const limitX = HALF_TRACK - 1.15;
+      shipGroup.position.x = Math.max(-limitX, Math.min(limitX, shipGroup.position.x));
+    });
+    window.addEventListener("pointerup", () => (dragging = false));
+
+    function holdKey(id, code) {
+      const el = document.getElementById(id);
+      el.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        keys.add(code);
+      });
+      const up = () => keys.delete(code);
+      el.addEventListener("pointerup", up);
+      el.addEventListener("pointercancel", up);
+      el.addEventListener("pointerleave", up);
+    }
+    holdKey("btnLeft", "ArrowLeft");
+    holdKey("btnRight", "ArrowRight");
+    holdKey("btnTurbo", "Space");
+
+    document.getElementById("startBtn").onclick = startGame;
+    document.getElementById("restartBtn").onclick = startGame;
+
+    pauseBtn.onclick = () => {
+      if (mode !== "playing") return;
+      paused = !paused;
+      pauseBtn.textContent = paused ? "▶ Reanudar" : "⏸ Pausa";
+    };
+
+    muteBtn.onclick = () => {
+      sfx.muted = !sfx.muted;
+      muteBtn.textContent = sfx.muted ? "🔇 Silencio" : "🔊 Sonido";
+    };
+
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>

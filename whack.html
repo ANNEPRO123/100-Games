@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Whack-a-Mole Retro</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: #0d1218;
+      color: #f3f4f6;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      padding: 16px;
+      gap: 12px;
+    }
+
+    .hud {
+      width: 500px;
+      max-width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      background: #161d27;
+      border: 1px solid #2b3749;
+      border-radius: 10px;
+      padding: 10px 16px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .hud div strong {
+      color: #4ade80;
+      font-size: 16px;
+    }
+
+    .board-wrapper {
+      position: relative;
+      width: 500px;
+      max-width: 100%;
+      aspect-ratio: 1 / 1;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 2px solid #2b3749;
+      background: #142218;
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.58);
+      padding: 18px;
+    }
+
+    .holes-grid {
+      width: 100%;
+      height: 100%;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(3, 1fr);
+      gap: 16px;
+    }
+
+    .hole {
+      position: relative;
+      border-radius: 14px;
+      background: radial-gradient(circle at 50% 65%, #070b08 0%, #0e1711 72%, #1b2b20 100%);
+      border: 2px solid #273d2d;
+      overflow: hidden;
+      cursor: pointer;
+      user-select: none;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      padding-bottom: 12px;
+    }
+
+    .hole-key {
+      position: absolute;
+      top: 8px;
+      left: 10px;
+      font-size: 11px;
+      font-weight: 700;
+      color: rgba(226, 232, 240, 0.35);
+      pointer-events: none;
+    }
+
+    .mole {
+      position: relative;
+      width: 68%;
+      height: 72%;
+      border-radius: 46% 46% 18% 18%;
+      transform: translateY(115%);
+      transition: transform 0.11s cubic-bezier(0.22, 1, 0.36, 1);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      box-shadow: inset 0 -6px 0 rgba(0, 0, 0, 0.25), 0 6px 14px rgba(0, 0, 0, 0.45);
+      pointer-events: none;
+    }
+
+    .hole.active .mole {
+      transform: translateY(0%);
+      pointer-events: auto;
+    }
+
+    .mole.normal {
+      background: linear-gradient(180deg, #4ade80 0%, #16a34a 100%);
+      color: #052e16;
+    }
+
+    .mole.gold {
+      background: linear-gradient(180deg, #fde047 0%, #eab308 100%);
+      color: #422006;
+    }
+
+    .mole.bomb {
+      background: linear-gradient(180deg, #fb7185 0%, #e11d48 100%);
+      color: #fff1f2;
+      border-radius: 36%;
+    }
+
+    .mole-eyes {
+      display: flex;
+      gap: 10px;
+      font-size: clamp(14px, 2.5vw, 18px);
+      font-weight: 900;
+      line-height: 1;
+    }
+
+    .mole-tag {
+      font-size: clamp(11px, 2vw, 13px);
+      font-weight: 800;
+      letter-spacing: 0.4px;
+    }
+
+    .hole.whacked .mole {
+      transform: translateY(15%) scale(0.92);
+      filter: brightness(1.35);
+    }
+
+    .pop-feedback {
+      position: absolute;
+      top: 14px;
+      right: 12px;
+      font-size: 13px;
+      font-weight: 800;
+      pointer-events: none;
+      opacity: 0;
+      transform: translateY(4px);
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    .hole.feedback .pop-feedback {
+      opacity: 1;
+      transform: translateY(-4px);
+    }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(8, 12, 16, 0.87);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 20px;
+      gap: 12px;
+      z-index: 5;
+    }
+
+    .overlay.hidden {
+      display: none;
+    }
+
+    .overlay h1 {
+      font-size: 28px;
+      letter-spacing: 0.8px;
+    }
+
+    .overlay p {
+      font-size: 14px;
+      color: #cbd5e1;
+      max-width: 340px;
+      line-height: 1.45;
+    }
+
+    button {
+      background: #22c55e;
+      color: #052e16;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 20px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.08s ease, background 0.15s ease;
+    }
+
+    button:hover {
+      background: #4ade80;
+    }
+
+    button:active {
+      transform: scale(0.97);
+    }
+
+    .controls-hint {
+      font-size: 12.5px;
+      color: #9ca3af;
+      text-align: center;
+      line-height: 1.45;
+    }
+  </style>
+</head>
+<body>
+  <div class="hud">
+    <div>Puntos: <strong id="score">0</strong></div>
+    <div>Tiempo: <strong id="timeLeft">30s</strong></div>
+    <div>Racha: <strong id="streak">0</strong></div>
+    <div>Récord: <strong id="best">0</strong></div>
+  </div>
+
+  <div class="board-wrapper">
+    <div id="holesGrid" class="holes-grid"></div>
+    <div id="overlay" class="overlay">
+      <h1 id="titleText">WHACK-A-MOLE</h1>
+      <p id="subtitleText">
+        Golpea los topos verdes (+10) y dorados (+30) antes de que se escondan, y evita las bombas (-15).
+      </p>
+      <button id="startBtn" type="button">Jugar (30s)</button>
+    </div>
+  </div>
+
+  <p class="controls-hint">
+    Golpear: <strong>Clic o teclas 1–9</strong> · Reiniciar: <strong>Enter</strong>
+  </p>
+
+  <script>
+    const TOTAL_HOLES = 9;
+    const ROUND_SECONDS = 30;
+
+    const holesGrid = document.getElementById("holesGrid");
+    const scoreEl = document.getElementById("score");
+    const timeLeftEl = document.getElementById("timeLeft");
+    const streakEl = document.getElementById("streak");
+    const bestEl = document.getElementById("best");
+    const overlay = document.getElementById("overlay");
+    const titleText = document.getElementById("titleText");
+    const subtitleText = document.getElementById("subtitleText");
+    const startBtn = document.getElementById("startBtn");
+
+    const holeSlots = [];
+    let score = 0;
+    let streak = 0;
+    let timeLeft = ROUND_SECONDS;
+    let bestScore = Number(localStorage.getItem("whack_a_mole_best_score") || 0);
+
+    let running = false;
+    let countdownInterval = null;
+    let spawnTimeout = null;
+
+    bestEl.textContent = bestScore;
+
+    function buildBoard() {
+      holesGrid.innerHTML = "";
+      holeSlots.length = 0;
+
+      for (let i = 0; i < TOTAL_HOLES; i++) {
+        const hole = document.createElement("div");
+        hole.className = "hole";
+        hole.dataset.index = String(i);
+
+        const keyBadge = document.createElement("span");
+        keyBadge.className = "hole-key";
+        keyBadge.textContent = String(i + 1);
+
+        const feedback = document.createElement("span");
+        feedback.className = "pop-feedback";
+
+        const mole = document.createElement("div");
+        mole.className = "mole normal";
+
+        const eyes = document.createElement("div");
+        eyes.className = "mole-eyes";
+        eyes.innerHTML = "<span>•</span><span>•</span>";
+
+        const tag = document.createElement("div");
+        tag.className = "mole-tag";
+
+        mole.appendChild(eyes);
+        mole.appendChild(tag);
+        hole.appendChild(keyBadge);
+        hole.appendChild(feedback);
+        hole.appendChild(mole);
+
+        hole.addEventListener("pointerdown", () => whackHole(i));
+        holesGrid.appendChild(hole);
+
+        holeSlots.push({
+          el: hole,
+          moleEl: mole,
+          tagEl: tag,
+          feedbackEl: feedback,
+          active: false,
+          type: null,
+          hideTimer: null,
+          feedbackTimer: null
+        });
+      }
+    }
+
+    function updateHud() {
+      scoreEl.textContent = score;
+      timeLeftEl.textContent = `${timeLeft}s`;
+      streakEl.textContent = streak;
+      if (score > bestScore) {
+        bestScore = score;
+        bestEl.textContent = bestScore;
+        localStorage.setItem("whack_a_mole_best_score", String(bestScore));
+      }
+    }
+
+    function showFeedback(slot, text, color) {
+      clearTimeout(slot.feedbackTimer);
+      slot.feedbackEl.textContent = text;
+      slot.feedbackEl.style.color = color;
+      slot.el.classList.add("feedback");
+      slot.feedbackTimer = setTimeout(() => {
+        slot.el.classList.remove("feedback");
+      }, 320);
+    }
+
+    function hideSlot(slot) {
+      clearTimeout(slot.hideTimer);
+      slot.hideTimer = null;
+      slot.active = false;
+      slot.type = null;
+      slot.el.classList.remove("active", "whacked");
+    }
+
+    function clearAllSlots() {
+      for (const slot of holeSlots) {
+        hideSlot(slot);
+      }
+    }
+
+    function pickMoleType() {
+      const roll = Math.random();
+      if (roll < 0.16) return "bomb";
+      if (roll < 0.32) return "gold";
+      return "normal";
+    }
+
+    function spawnOneMole() {
+      if (!running) return;
+
+      const available = holeSlots.filter((s) => !s.active);
+      if (available.length > 0) {
+        const slot = available[Math.floor(Math.random() * available.length)];
+        const type = pickMoleType();
+
+        slot.active = true;
+        slot.type = type;
+        slot.moleEl.className = `mole ${type}`;
+
+        if (type === "gold") {
+          slot.tagEl.textContent = "+30";
+        } else if (type === "bomb") {
+          slot.tagEl.textContent = "BOMBA";
+        } else {
+          slot.tagEl.textContent = "+10";
+        }
+
+        slot.el.classList.remove("whacked");
+        slot.el.classList.add("active");
+
+        const progress = (ROUND_SECONDS - timeLeft) / ROUND_SECONDS;
+        const stayDuration = Math.max(520, 1180 - progress * 520 + (Math.random() * 180 - 90));
+
+        slot.hideTimer = setTimeout(() => {
+          if (slot.active && slot.type !== "bomb") {
+            streak = 0;
+            updateHud();
+          }
+          hideSlot(slot);
+        }, stayDuration);
+      }
+
+      const progress = (ROUND_SECONDS - timeLeft) / ROUND_SECONDS;
+      const nextDelay = Math.max(310, 760 - progress * 380 + (Math.random() * 140 - 70));
+      spawnTimeout = setTimeout(spawnOneMole, nextDelay);
+    }
+
+    function whackHole(index) {
+      if (!running) return;
+      const slot = holeSlots[index];
+      if (!slot || !slot.active) return;
+
+      clearTimeout(slot.hideTimer);
+      slot.hideTimer = null;
+      slot.active = false;
+
+      if (slot.type === "bomb") {
+        streak = 0;
+        score = Math.max(0, score - 15);
+        showFeedback(slot, "-15", "#fb7185");
+      } else {
+        const basePoints = slot.type === "gold" ? 30 : 10;
+        streak += 1;
+        const streakBonus = streak >= 5 ? 5 : 0;
+        const gained = basePoints + streakBonus;
+        score += gained;
+        showFeedback(slot, `+${gained}`, slot.type === "gold" ? "#fde047" : "#4ade80");
+      }
+
+      slot.type = null;
+      slot.el.classList.add("whacked");
+      updateHud();
+
+      setTimeout(() => {
+        slot.el.classList.remove("active", "whacked");
+      }, 110);
+    }
+
+    function finishRound() {
+      running = false;
+      clearInterval(countdownInterval);
+      clearTimeout(spawnTimeout);
+      countdownInterval = null;
+      spawnTimeout = null;
+      clearAllSlots();
+
+      titleText.textContent = "¡TIEMPO!";
+      subtitleText.textContent = `Puntuación final: ${score} · Récord: ${bestScore}`;
+      startBtn.textContent = "Jugar de nuevo";
+      overlay.classList.remove("hidden");
+    }
+
+    function startGame() {
+      clearInterval(countdownInterval);
+      clearTimeout(spawnTimeout);
+      clearAllSlots();
+
+      score = 0;
+      streak = 0;
+      timeLeft = ROUND_SECONDS;
+      running = true;
+      updateHud();
+
+      overlay.classList.add("hidden");
+      spawnOneMole();
+
+      countdownInterval = setInterval(() => {
+        timeLeft -= 1;
+        updateHud();
+        if (timeLeft <= 0) {
+          finishRound();
+        }
+      }, 1000);
+    }
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key >= "1" && e.key <= "9") {
+        whackHole(Number(e.key) - 1);
+      } else if (e.key.toLowerCase() === "enter" && !running) {
+        startGame();
+      }
+    });
+
+    startBtn.addEventListener("click", startGame);
+
+    buildBoard();
+  </script>
+</body>
+</html>

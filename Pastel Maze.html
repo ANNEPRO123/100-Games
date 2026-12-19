@@ -1,0 +1,771 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pastel Maze Chase 🌸</title>
+  <style>
+    :root {
+      --bg-top: #fff6fa;
+      --bg-bottom: #eefaf6;
+      --card: rgba(255, 255, 255, 0.9);
+      --border: #eddcf7;
+      --ink: #473952;
+      --soft: #887796;
+      --pink: #ffc8dd;
+      --pink-hot: #ff70a6;
+      --mint: #b8f2e6;
+      --lavender: #e2cfea;
+      --lemon: #fff3b0;
+      --red-enemy: #ff4d6d;
+      --green-goal: #2ec4b6;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 12% 14%, #ffe5ec 0%, transparent 34%),
+        radial-gradient(circle at 88% 18%, #dffaf2 0%, transparent 36%),
+        radial-gradient(circle at 80% 88%, #fff3b0 0%, transparent 35%),
+        linear-gradient(180deg, var(--bg-top), var(--bg-bottom));
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      gap: 14px;
+    }
+
+    .hud {
+      width: 100%;
+      max-width: 780px;
+      background: var(--card);
+      border: 3px solid var(--border);
+      border-radius: 24px;
+      padding: 12px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      box-shadow: 0 10px 26px rgba(145, 112, 168, 0.14);
+    }
+
+    .title {
+      font-weight: 900;
+      font-size: 1.15rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .diff-group {
+      display: flex;
+      background: #f7effc;
+      padding: 4px;
+      border-radius: 16px;
+      border: 2px solid var(--border);
+      gap: 4px;
+    }
+
+    .diff-btn {
+      border: none;
+      background: transparent;
+      color: var(--soft);
+      font-family: inherit;
+      font-weight: 800;
+      font-size: 0.85rem;
+      padding: 6px 12px;
+      border-radius: 12px;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+
+    .diff-btn.active {
+      background: linear-gradient(135deg, #ffafd2, #ff8fab);
+      color: #fff;
+      box-shadow: 0 3px 10px rgba(255, 143, 171, 0.35);
+    }
+
+    .btn-new {
+      border: none;
+      border-radius: 14px;
+      padding: 8px 14px;
+      font-family: inherit;
+      font-weight: 800;
+      font-size: 0.85rem;
+      background: linear-gradient(135deg, #b8f2e6, #74c69d);
+      color: #1f4d3a;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(116, 198, 157, 0.3);
+    }
+
+    .btn-new:hover {
+      transform: translateY(-1px);
+    }
+
+    .board-frame {
+      background: rgba(255, 255, 255, 0.92);
+      border: 3px solid var(--border);
+      border-radius: 28px;
+      padding: 14px;
+      box-shadow: 0 14px 34px rgba(145, 112, 168, 0.16);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    canvas {
+      display: block;
+      border-radius: 20px;
+      background: #fffdfd;
+      box-shadow: inset 0 0 0 2px #f2e4fa;
+      cursor: crosshair;
+      touch-action: none;
+    }
+
+    .status-strip {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.84rem;
+      font-weight: 800;
+      color: var(--soft);
+      padding: 0 4px;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .legend {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .dot-key {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(71, 57, 82, 0.35);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 30;
+      padding: 16px;
+    }
+
+    .overlay.show {
+      display: flex;
+    }
+
+    .modal {
+      background: #fff;
+      border: 3px solid var(--pink);
+      border-radius: 28px;
+      padding: 26px;
+      max-width: 380px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 18px 40px rgba(71, 57, 82, 0.22);
+    }
+
+    .modal h2 {
+      margin: 8px 0 6px;
+      font-size: 1.45rem;
+    }
+
+    .modal p {
+      margin: 0 0 18px;
+      color: var(--soft);
+      font-weight: 700;
+      font-size: 0.92rem;
+    }
+
+    .modal-btn {
+      width: 100%;
+      border: none;
+      border-radius: 16px;
+      padding: 12px;
+      font-family: inherit;
+      font-weight: 900;
+      font-size: 0.98rem;
+      background: linear-gradient(135deg, #ffafd2, #ff8fab);
+      color: #fff;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <header class="hud">
+    <div class="title">
+      <span>🌷</span>
+      <span>Pastel Maze Chase</span>
+    </div>
+
+    <div class="controls">
+      <div class="diff-group" id="diffGroup">
+        <button class="diff-btn" data-diff="easy">Fácil</button>
+        <button class="diff-btn active" data-diff="normal">Normal</button>
+        <button class="diff-btn" data-diff="hard">Difícil</button>
+      </div>
+      <button class="btn-new" id="newMazeBtn">Nuevo laberinto</button>
+    </div>
+  </header>
+
+  <main class="board-frame">
+    <canvas id="mazeCanvas" width="600" height="600"></canvas>
+    <div class="status-strip">
+      <div class="legend">
+        <span class="dot-key"><span class="dot" style="background:#ff70a6"></span>Tú</span>
+        <span class="dot-key"><span class="dot" style="background:#ff4d6d"></span>Te persigue</span>
+        <span class="dot-key"><span class="dot" style="background:#2ec4b6"></span>Meta</span>
+      </div>
+      <div id="statusText">
+        Nivel: <strong id="levelLabel">1</strong> ·
+        <strong id="sizeLabel">17×17</strong> ·
+        <strong id="chaseStatus">Salida en 2.0s</strong>
+      </div>
+    </div>
+  </main>
+
+  <div class="overlay" id="overlay">
+    <div class="modal">
+      <div id="modalIcon" style="font-size: 3rem;">🎉</div>
+      <h2 id="modalTitle">¡Llegaste a la meta!</h2>
+      <p id="modalDesc">¡Qué rápido! Pasaste al siguiente laberinto.</p>
+      <button class="modal-btn" id="modalBtn">Siguiente laberinto</button>
+    </div>
+  </div>
+
+  <script>
+    const DIFFICULTIES = {
+      easy:   { minCols: 9,  maxCols: 13, minRows: 9,  maxRows: 13, maxBoard: 540, enemySpeed: 58, chaseDelay: 2.0 },
+      normal: { minCols: 15, maxCols: 21, minRows: 15, maxRows: 21, maxBoard: 600, enemySpeed: 78, chaseDelay: 2.0 },
+      hard:   { minCols: 23, maxCols: 31, minRows: 23, maxRows: 31, maxBoard: 640, enemySpeed: 98, chaseDelay: 2.0 }
+    };
+
+    const canvas = document.getElementById("mazeCanvas");
+    const ctx = canvas.getContext("2d");
+
+    const el = {
+      diffGroup: document.getElementById("diffGroup"),
+      newMazeBtn: document.getElementById("newMazeBtn"),
+      levelLabel: document.getElementById("levelLabel"),
+      sizeLabel: document.getElementById("sizeLabel"),
+      chaseStatus: document.getElementById("chaseStatus"),
+      overlay: document.getElementById("overlay"),
+      modalIcon: document.getElementById("modalIcon"),
+      modalTitle: document.getElementById("modalTitle"),
+      modalDesc: document.getElementById("modalDesc"),
+      modalBtn: document.getElementById("modalBtn")
+    };
+
+    let diffKey = "normal";
+    let level = 1;
+    let grid = [];
+    let cols = 17;
+    let rows = 17;
+    let cellSize = 35;
+
+    let player = { x: 0, y: 0, targetX: 0, targetY: 0 };
+    let enemy = { x: 0, y: 0, spawnDelay: 2.0 };
+    let goal = { x: 0, y: 0 };
+
+    let elapsed = 0;
+    let lastTimestamp = 0;
+    let gameState = "playing"; // "playing" | "won" | "dead"
+    let trail = [];
+
+    function randInt(min, max) {
+      return Math.floor(Math.random() * (max - min + 1)) + min;
+    }
+
+    function createCell(c, r) {
+      return {
+        c,
+        r,
+        walls: { top: true, right: true, bottom: true, left: true },
+        visited: false
+      };
+    }
+
+    function generateMaze(numCols, numRows, startC, startR) {
+      const maze = Array.from({ length: numRows }, (_, r) =>
+        Array.from({ length: numCols }, (_, c) => createCell(c, r))
+      );
+
+      const stack = [];
+      const start = maze[startR][startC];
+      start.visited = true;
+      stack.push(start);
+
+      while (stack.length > 0) {
+        const current = stack[stack.length - 1];
+        const neighbors = [];
+
+        const { c, r } = current;
+        if (r > 0 && !maze[r - 1][c].visited) neighbors.push({ cell: maze[r - 1][c], dir: "top", opp: "bottom" });
+        if (c < numCols - 1 && !maze[r][c + 1].visited) neighbors.push({ cell: maze[r][c + 1], dir: "right", opp: "left" });
+        if (r < numRows - 1 && !maze[r + 1][c].visited) neighbors.push({ cell: maze[r + 1][c], dir: "bottom", opp: "top" });
+        if (c > 0 && !maze[r][c - 1].visited) neighbors.push({ cell: maze[r][c - 1], dir: "left", opp: "right" });
+
+        if (neighbors.length > 0) {
+          const chosen = neighbors[Math.floor(Math.random() * neighbors.length)];
+          current.walls[chosen.dir] = false;
+          chosen.cell.walls[chosen.opp] = false;
+          chosen.cell.visited = true;
+          stack.push(chosen.cell);
+        } else {
+          stack.pop();
+        }
+      }
+
+      const extraOpenings = Math.floor((numCols * numRows) * 0.08);
+      for (let i = 0; i < extraOpenings; i++) {
+        const r = 1 + Math.floor(Math.random() * (numRows - 2));
+        const c = 1 + Math.floor(Math.random() * (numCols - 2));
+        const dirs = ["top", "right", "bottom", "left"];
+        const d = dirs[Math.floor(Math.random() * dirs.length)];
+        maze[r][c].walls[d] = false;
+        if (d === "top" && r > 0) maze[r - 1][c].walls.bottom = false;
+        if (d === "bottom" && r < numRows - 1) maze[r + 1][c].walls.top = false;
+        if (d === "left" && c > 0) maze[r][c - 1].walls.right = false;
+        if (d === "right" && c < numCols - 1) maze[r][c + 1].walls.left = false;
+      }
+
+      return maze;
+    }
+
+    function pickStartAndGoal(numCols, numRows) {
+      // Elegir posición inicial variada (preferiblemente en bordes o esquinas)
+      const edgeCandidates = [];
+      for (let c = 0; c < numCols; c++) {
+        edgeCandidates.push({ c, r: 0 });
+        edgeCandidates.push({ c, r: numRows - 1 });
+      }
+      for (let r = 1; r < numRows - 1; r++) {
+        edgeCandidates.push({ c: 0, r });
+        edgeCandidates.push({ c: numCols - 1, r });
+      }
+
+      const startCell = edgeCandidates[Math.floor(Math.random() * edgeCandidates.length)];
+      const minDist = Math.max(4, Math.floor((numCols + numRows) * 0.55));
+
+      let goalCell = null;
+      let attempts = 0;
+      while (!goalCell && attempts < 120) {
+        const candC = randInt(0, numCols - 1);
+        const candR = randInt(0, numRows - 1);
+        const manhattan = Math.abs(candC - startCell.c) + Math.abs(candR - startCell.r);
+        if (manhattan >= minDist) {
+          goalCell = { c: candC, r: candR };
+        }
+        attempts++;
+      }
+
+      if (!goalCell) {
+        goalCell = { c: numCols - 1 - startCell.c, r: numRows - 1 - startCell.r };
+      }
+
+      return { startCell, goalCell };
+    }
+
+    function setupLevel(resetLevel = false) {
+      if (resetLevel) level = 1;
+      const cfg = DIFFICULTIES[diffKey];
+
+      cols = randInt(cfg.minCols, cfg.maxCols);
+      rows = randInt(cfg.minRows, cfg.maxRows);
+
+      const maxFitW = window.innerWidth - 68;
+      const maxFitH = window.innerHeight - 190;
+      const maxFit = Math.min(maxFitW, maxFitH, cfg.maxBoard);
+
+      const rawCell = Math.max(14, Math.floor(maxFit / Math.max(cols, rows)));
+      cellSize = rawCell;
+      canvas.width = cols * cellSize;
+      canvas.height = rows * cellSize;
+
+      const { startCell, goalCell } = pickStartAndGoal(cols, rows);
+      grid = generateMaze(cols, rows, startCell.c, startCell.r);
+
+      const startX = (startCell.c + 0.5) * cellSize;
+      const startY = (startCell.r + 0.5) * cellSize;
+
+      player = {
+        x: startX,
+        y: startY,
+        targetX: startX,
+        targetY: startY
+      };
+
+      enemy = {
+        x: startX,
+        y: startY,
+        spawnDelay: cfg.chaseDelay
+      };
+
+      goal = {
+        x: (goalCell.c + 0.5) * cellSize,
+        y: (goalCell.r + 0.5) * cellSize
+      };
+
+      trail = [];
+      elapsed = 0;
+      gameState = "playing";
+      el.overlay.classList.remove("show");
+      el.levelLabel.textContent = level;
+      el.sizeLabel.textContent = `${cols}×${rows}`;
+      el.chaseStatus.textContent = `Salida en ${cfg.chaseDelay.toFixed(1)}s`;
+    }
+
+    function canMoveSegment(x1, y1, x2, y2, radius) {
+      const minC = Math.max(0, Math.floor((Math.min(x1, x2) - radius) / cellSize));
+      const maxC = Math.min(cols - 1, Math.floor((Math.max(x1, x2) + radius) / cellSize));
+      const minR = Math.max(0, Math.floor((Math.min(y1, y2) - radius) / cellSize));
+      const maxR = Math.min(rows - 1, Math.floor((Math.max(y1, y2) + radius) / cellSize));
+
+      function distToSegment(px, py, ax, ay, bx, by) {
+        const dx = bx - ax;
+        const dy = by - ay;
+        const lenSq = dx * dx + dy * dy;
+        if (lenSq === 0) return Math.hypot(px - ax, py - ay);
+        let t = ((px - ax) * dx + (py - ay) * dy) / lenSq;
+        t = Math.max(0, Math.min(1, t));
+        return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+      }
+
+      for (let r = minR; r <= maxR; r++) {
+        for (let c = minC; c <= maxC; c++) {
+          const w = grid[r][c].walls;
+          const x0 = c * cellSize;
+          const y0 = r * cellSize;
+          const x3 = x0 + cellSize;
+          const y3 = y0 + cellSize;
+
+          if (w.top && distToSegment(x2, y2, x0, y0, x3, y0) < radius) return false;
+          if (w.bottom && distToSegment(x2, y2, x0, y3, x3, y3) < radius) return false;
+          if (w.left && distToSegment(x2, y2, x0, y0, x0, y3) < radius) return false;
+          if (w.right && distToSegment(x2, y2, x3, y0, x3, y3) < radius) return false;
+        }
+      }
+      return true;
+    }
+
+    function moveWithSlide(entity, targetX, targetY, radius) {
+      if (canMoveSegment(entity.x, entity.y, targetX, targetY, radius)) {
+        entity.x = targetX;
+        entity.y = targetY;
+        return;
+      }
+      if (canMoveSegment(entity.x, entity.y, targetX, entity.y, radius)) {
+        entity.x = targetX;
+      }
+      if (canMoveSegment(entity.x, entity.y, entity.x, targetY, radius)) {
+        entity.y = targetY;
+      }
+    }
+
+    function getNextMazeWaypoint(fromX, fromY, toX, toY) {
+      const startC = Math.max(0, Math.min(cols - 1, Math.floor(fromX / cellSize)));
+      const startR = Math.max(0, Math.min(rows - 1, Math.floor(fromY / cellSize)));
+      const targetC = Math.max(0, Math.min(cols - 1, Math.floor(toX / cellSize)));
+      const targetR = Math.max(0, Math.min(rows - 1, Math.floor(toY / cellSize)));
+
+      if (startC === targetC && startR === targetR) {
+        return { x: toX, y: toY };
+      }
+
+      const visited = Array.from({ length: rows }, () => Array(cols).fill(false));
+      const parent = Array.from({ length: rows }, () => Array(cols).fill(null));
+      const queue = [{ c: startC, r: startR }];
+      visited[startR][startC] = true;
+
+      let found = false;
+      while (queue.length > 0) {
+        const cur = queue.shift();
+        if (cur.c === targetC && cur.r === targetR) {
+          found = true;
+          break;
+        }
+
+        const cell = grid[cur.r][cur.c];
+        const candidates = [];
+        if (!cell.walls.top && cur.r > 0) candidates.push({ c: cur.c, r: cur.r - 1 });
+        if (!cell.walls.right && cur.c < cols - 1) candidates.push({ c: cur.c + 1, r: cur.r });
+        if (!cell.walls.bottom && cur.r < rows - 1) candidates.push({ c: cur.c, r: cur.r + 1 });
+        if (!cell.walls.left && cur.c > 0) candidates.push({ c: cur.c - 1, r: cur.r });
+
+        for (const nxt of candidates) {
+          if (!visited[nxt.r][nxt.c]) {
+            visited[nxt.r][nxt.c] = true;
+            parent[nxt.r][nxt.c] = cur;
+            queue.push(nxt);
+          }
+        }
+      }
+
+      if (!found) {
+        return { x: toX, y: toY };
+      }
+
+      let stepCell = { c: targetC, r: targetR };
+      while (parent[stepCell.r][stepCell.c] &&
+             !(parent[stepCell.r][stepCell.c].c === startC && parent[stepCell.r][stepCell.c].r === startR)) {
+        stepCell = parent[stepCell.r][stepCell.c];
+      }
+
+      return {
+        x: (stepCell.c + 0.5) * cellSize,
+        y: (stepCell.r + 0.5) * cellSize
+      };
+    }
+
+    function setPointerTarget(clientX, clientY) {
+      if (gameState !== "playing") return;
+      const rect = canvas.getBoundingClientRect();
+      const px = ((clientX - rect.left) / rect.width) * canvas.width;
+      const py = ((clientY - rect.top) / rect.height) * canvas.height;
+
+      const pad = cellSize * 0.14;
+      player.targetX = Math.max(pad, Math.min(canvas.width - pad, px));
+      player.targetY = Math.max(pad, Math.min(canvas.height - pad, py));
+    }
+
+    function triggerDeath() {
+      if (gameState !== "playing") return;
+      gameState = "dead";
+      el.modalIcon.textContent = "🔴";
+      el.modalTitle.textContent = "¡Te atrapó el punto rojo!";
+      el.modalDesc.textContent = "Cerrando la pestaña...";
+      el.modalBtn.textContent = "Reintentar";
+      el.overlay.classList.add("show");
+
+      setTimeout(() => {
+        try {
+          window.open("", "_self");
+          window.close();
+        } catch (_) {}
+      }, 350);
+    }
+
+    function update(dt) {
+      if (gameState !== "playing") return;
+
+      elapsed += dt;
+
+      const pRadius = Math.max(3, cellSize * 0.12);
+      const dxP = player.targetX - player.x;
+      const dyP = player.targetY - player.y;
+      const distP = Math.hypot(dxP, dyP);
+
+      if (distP > 0.3) {
+        const moveStep = Math.min(distP, Math.max(240, cellSize * 12) * dt);
+        const subSteps = 5;
+        const sx = ((dxP / distP) * moveStep) / subSteps;
+        const sy = ((dyP / distP) * moveStep) / subSteps;
+
+        for (let s = 0; s < subSteps; s++) {
+          moveWithSlide(player, player.x + sx, player.y + sy, pRadius);
+        }
+
+        trail.push({ x: player.x, y: player.y, alpha: 0.65 });
+        if (trail.length > 24) trail.shift();
+      }
+
+      for (let i = trail.length - 1; i >= 0; i--) {
+        trail[i].alpha -= dt * 1.7;
+        if (trail[i].alpha <= 0) trail.splice(i, 1);
+      }
+
+      if (Math.hypot(player.x - goal.x, player.y - goal.y) < cellSize * 0.36) {
+        gameState = "won";
+        el.modalIcon.textContent = "🌿";
+        el.modalTitle.textContent = "¡Meta alcanzada!";
+        el.modalDesc.textContent = `Completaste el nivel ${level} (${cols}×${rows}) en ${elapsed.toFixed(1)}s.`;
+        el.modalBtn.textContent = "Siguiente laberinto";
+        el.overlay.classList.add("show");
+        return;
+      }
+
+      if (enemy.spawnDelay > 0) {
+        enemy.spawnDelay = Math.max(0, enemy.spawnDelay - dt);
+        el.chaseStatus.textContent = enemy.spawnDelay > 0
+          ? `Salida en ${enemy.spawnDelay.toFixed(1)}s`
+          : "¡Te persigue por los pasillos!";
+        return;
+      }
+      el.chaseStatus.textContent = `Tiempo: ${elapsed.toFixed(1)}s`;
+
+      const cfg = DIFFICULTIES[diffKey];
+      const speed = cfg.enemySpeed + (level - 1) * 4;
+      const eRadius = Math.max(3, cellSize * 0.13);
+
+      const waypoint = getNextMazeWaypoint(enemy.x, enemy.y, player.x, player.y);
+      const dxE = waypoint.x - enemy.x;
+      const dyE = waypoint.y - enemy.y;
+      const distE = Math.hypot(dxE, dyE);
+
+      if (distE > 0.5) {
+        const step = Math.min(distE, speed * dt);
+        const nx = enemy.x + (dxE / distE) * step;
+        const ny = enemy.y + (dyE / distE) * step;
+        moveWithSlide(enemy, nx, ny, eRadius);
+      }
+
+      if (Math.hypot(player.x - enemy.x, player.y - enemy.y) < cellSize * 0.22) {
+        triggerDeath();
+      }
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = "#fffdfd";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      for (const t of trail) {
+        ctx.beginPath();
+        ctx.arc(t.x, t.y, Math.max(2.5, cellSize * 0.11), 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(255, 175, 210, ${Math.max(0, t.alpha * 0.55)})`;
+        ctx.fill();
+      }
+
+      const pulse = 1 + Math.sin(performance.now() * 0.008) * 0.12;
+      const goalRadius = Math.max(5.5, cellSize * 0.24) * pulse;
+      ctx.beginPath();
+      ctx.arc(goal.x, goal.y, goalRadius * 1.45, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(46, 196, 182, 0.22)";
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(goal.x, goal.y, goalRadius, 0, Math.PI * 2);
+      ctx.fillStyle = "#2ec4b6";
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = "#ffffff";
+      ctx.stroke();
+
+      ctx.strokeStyle = "#c8a8e9";
+      ctx.lineWidth = Math.max(2, cellSize * 0.085);
+      ctx.lineCap = "round";
+
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const w = grid[r][c].walls;
+          const x0 = c * cellSize;
+          const y0 = r * cellSize;
+          const x1 = x0 + cellSize;
+          const y1 = y0 + cellSize;
+
+          ctx.beginPath();
+          if (w.top) { ctx.moveTo(x0, y0); ctx.lineTo(x1, y0); }
+          if (w.right) { ctx.moveTo(x1, y0); ctx.lineTo(x1, y1); }
+          if (w.bottom) { ctx.moveTo(x0, y1); ctx.lineTo(x1, y1); }
+          if (w.left) { ctx.moveTo(x0, y0); ctx.lineTo(x0, y1); }
+          ctx.stroke();
+        }
+      }
+
+      const enemyRadius = Math.max(4.5, cellSize * 0.17);
+      ctx.beginPath();
+      ctx.arc(enemy.x, enemy.y, enemyRadius * 1.35, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(255, 77, 109, 0.22)";
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(enemy.x, enemy.y, enemyRadius, 0, Math.PI * 2);
+      ctx.fillStyle = "#ff4d6d";
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = "#fff0f3";
+      ctx.stroke();
+
+      const playerRadius = Math.max(4.5, cellSize * 0.16);
+      ctx.beginPath();
+      ctx.arc(player.x, player.y, playerRadius * 1.35, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(255, 112, 166, 0.24)";
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(player.x, player.y, playerRadius, 0, Math.PI * 2);
+      ctx.fillStyle = "#ff70a6";
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = "#ffffff";
+      ctx.stroke();
+    }
+
+    function loop(timestamp) {
+      if (!lastTimestamp) lastTimestamp = timestamp;
+      const dt = Math.min(0.05, (timestamp - lastTimestamp) / 1000);
+      lastTimestamp = timestamp;
+
+      update(dt);
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    window.addEventListener("pointermove", (e) => {
+      setPointerTarget(e.clientX, e.clientY);
+    });
+
+    canvas.addEventListener("pointerdown", (e) => {
+      setPointerTarget(e.clientX, e.clientY);
+    });
+
+    el.diffGroup.addEventListener("click", (e) => {
+      const btn = e.target.closest(".diff-btn");
+      if (!btn) return;
+      diffKey = btn.dataset.diff;
+      document.querySelectorAll(".diff-btn").forEach(b => b.classList.toggle("active", b === btn));
+      setupLevel(true);
+    });
+
+    el.newMazeBtn.addEventListener("click", () => setupLevel(false));
+
+    el.modalBtn.addEventListener("click", () => {
+      if (gameState === "won") {
+        level += 1;
+        setupLevel(false);
+      } else {
+        setupLevel(false);
+      }
+    });
+
+    window.addEventListener("resize", () => setupLevel(false));
+
+    setupLevel(true);
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>

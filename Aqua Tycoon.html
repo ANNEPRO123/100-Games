@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Aqua Tycoon 🐠 Bubble Simulator</title>
+    <style>
+        body {
+            background: #0b1d3a;
+            color: white;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            overflow: hidden;
+            user-select: none;
+            /* Cursor personalizado de mano */
+            cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32' style='font-size:24px'><text y='24'>🖐️</text></svg>"), auto;
+        }
+        #aquarium {
+            width: 100vw;
+            height: 100vh;
+            background: linear-gradient(to bottom, #0a254d, #051226);
+            position: relative;
+        }
+        #hud {
+            position: absolute;
+            top: 15px; left: 15px; right: 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(11, 29, 58, 0.9);
+            padding: 15px 25px;
+            border-radius: 30px;
+            border: 3px solid #1f4068;
+            font-size: 16px;
+            font-weight: bold;
+            z-index: 100;
+        }
+        .fish, .decor, .poop, .dead-fish {
+            position: absolute;
+            transition: transform 0.5s cubic-bezier(0.25, 0.8, 0.25, 1), left 1.5s ease-in-out, top 1.5s ease-in-out;
+            user-select: none;
+        }
+        /* PECES ENORMES */
+        .fish { font-size: 85px; cursor: pointer; z-index: 20; }
+        .dead-fish { font-size: 85px; cursor: pointer; z-index: 15; }
+        /* DECORACIONES GIGANTES */
+        .decor { font-size: 140px; z-index: 10; cursor: move; }
+        .poop { font-size: 45px; z-index: 5; cursor: pointer; transition: all 0.2s; }
+        
+        .status-bubble {
+            position: absolute;
+            top: -30px; left: 50%;
+            transform: translateX(-50%);
+            font-size: 35px;
+            background: rgba(255, 255, 255, 0.95);
+            border: 3px solid #ff4d4d;
+            border-radius: 50%;
+            width: 50px; height: 50px;
+            display: flex; align-items: center; justify-content: center;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+            animation: bounce 0.5s infinite alternate;
+        }
+        @keyframes bounce {
+            from { transform: translateX(-50%) translateY(0); }
+            to { transform: translateX(-50%) translateY(-10px); }
+        }
+
+        /* Bloque de Matemáticas en el HUD */
+        #math-box {
+            background: #1f4068;
+            padding: 8px 15px;
+            border-radius: 15px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            border: 2px solid #00fff0;
+        }
+        #math-input {
+            width: 70px;
+            background: #0b1d3a;
+            border: 2px solid #00fff0;
+            color: #00fff0;
+            font-size: 16px;
+            font-weight: bold;
+            text-align: center;
+            border-radius: 8px;
+            padding: 3px;
+        }
+
+        /* Estilos de la Tienda */
+        #shop {
+            display: none;
+            position: absolute;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            background: #0f2342;
+            border: 4px solid #00fff0;
+            border-radius: 20px;
+            padding: 25px;
+            width: 600px;
+            max-height: 80vh;
+            overflow-y: auto;
+            z-index: 1000;
+            box-shadow: 0 0 50px rgba(0,255,240,0.4);
+        }
+        .shop-section { margin-bottom: 20px; border-bottom: 2px solid #1f4068; padding-bottom: 10px; }
+        .shop-item {
+            display: flex; justify-content: space-between; align-items: center;
+            background: #162e54; padding: 10px 15px; margin: 8px 0; border-radius: 10px;
+            font-size: 18px;
+        }
+        .shop-item button {
+            background: #00ff87; color: #0b1d3a; border: none; padding: 6px 15px;
+            border-radius: 50px; cursor: pointer; font-weight: bold; font-size: 14px;
+        }
+        .shop-item button:hover { background: #00d16f; }
+        .btn-sell { background: #ff4d4d !important; color: white !important; margin-left: 5px; }
+        .close-shop { float: right; cursor: pointer; font-size: 24px; color: #ff4d4d; }
+    </style>
+</head>
+<body>
+
+    <div id="aquarium">
+        <div id="hud">
+            <div>💵 Fondos: <span id="money-display" style="color: #00ff87; font-size: 22px;">$350</span></div>
+            <div>🎒 Alimentos: 
+                Gratis(<span id="f-0">5</span>) | Fondo(<span id="f-1">0</span>) | Depr(<span id="f-2">0</span>) | Rept(<span id="f-3">0</span>)
+            </div>
+            
+            <!-- Bloque de sumas rápidas de $100 -->
+            <div id="math-box">
+                <span id="math-question">0 + 0 =</span>
+                <input type="number" id="math-input" placeholder="?">
+                <button onclick="checkMath()" style="background:#00fff0; border:none; border-radius:5px; cursor:pointer; font-weight:bold; padding:4px 8px;">Enviar</button>
+            </div>
+
+            <div>⏱️ Comida en: <span id="food-timer" style="color: #ff4d4d;">40</span>s</div>
+            <div style="font-size: 12px; color: #8ab4f8;">[S] Tienda | Toca para asustar/interactuar</div>
+        </div>
+    </div>
+
+    <!-- TIENDA MASIVA (Tecla S) -->
+    <div id="shop">
+        <span class="close-shop" onclick="toggleShop()">❌</span>
+        <h2 style="color: #00fff0; margin-top: 0;">🏪 Aqua Tycoon Mega-Store [S]</h2>
+        
+        <div class="shop-section">
+            <h3>🌾 Suministros de Alimento</h3>
+            <div class="shop-item"><span>🐙 Comida del Fondo</span> <button onclick="buyFood(1, 15)">Comprar ($15)</button></div>
+            <div class="shop-item"><span>🦈 Comida Grandes Depredadores</span> <button onclick="buyFood(2, 25)">Comprar ($25)</button></div>
+            <div class="shop-item"><span>🦎 Comida de Reptiles</span> <button onclick="buyFood(3, 20)">Comprar ($20)</button></div>
+        </div>
+
+        <div class="shop-section">
+            <h3>🐠 TODAS LAS CRIATURAS DEL MAR (Vende por su valor original si estás quebrado)</h3>
+            <!-- Comunes -->
+            <div class="shop-item"><span>🐠 Pez Payaso (Gratis)</span> <div><button onclick="buyCreature('🐠', 'free', 40)">$40</button><button class="btn-sell" onclick="sellCreature('🐠', 40)">Vender</button></div></div>
+            <div class="shop-item"><span>🐡 Pez Globo (Gratis)</span> <div><button onclick="buyCreature('🐡', 'free', 60)">$60</button><button class="btn-sell" onclick="sellCreature('🐡', 60)">Vender</button></div></div>
+            <div class="shop-item"><span>🐟 Pez Azul (Gratis)</span> <div><button onclick="buyCreature('🐟', 'free', 30)">$30</button><button class="btn-sell" onclick="sellCreature('🐟', 30)">Vender</button></div></div>
+            <!-- Fondo -->
+            <div class="shop-item"><span>🐙 Pulpo Gigante (Fondo)</span> <div><button onclick="buyCreature('🐙', 'fondo', 150)">$150</button><button class="btn-sell" onclick="sellCreature('🐙', 150)">Vender</button></div></div>
+            <div class="shop-item"><span>🪼 Medusa Brillante (Fondo)</span> <div><button onclick="buyCreature('🪼', 'fondo', 200)">$200</button><button class="btn-sell" onclick="sellCreature('🪼', 200)">Vender</button></div></div>
+            <div class="shop-item"><span>🦑 Calamar Gigante (Fondo)</span> <div><button onclick="buyCreature('🦑', 'fondo', 180)">$180</button><button class="btn-sell" onclick="sellCreature('🦑', 180)">Vender</button></div></div>
+            <div class="shop-item"><span>🦞 Langosta de Roca (Fondo)</span> <div><button onclick="buyCreature('🦞', 'fondo', 120)">$120</button><button class="btn-sell" onclick="sellCreature('🦞', 120)">Vender</button></div></div>
+            <div class="shop-item"><span>🦀 Cangrejo Ermitaño (Fondo)</span> <div><button onclick="buyCreature('🦀', 'fondo', 90)">$90</button><button class="btn-sell" onclick="sellCreature('🦀', 90)">Vender</button></div></div>
+            <div class="shop-item"><span>🦪 Ostra con Perla (Fondo)</span> <div><button onclick="buyCreature('🦪', 'fondo', 300)">$300</button><button class="btn-sell" onclick="sellCreature('🦪', 300)">Vender</button></div></div>
+            <!-- Depredadores -->
+            <div class="shop-item"><span>🦈 Tiburón Blanco (Depr)</span> <div><button onclick="buyCreature('🦈', 'depr', 400)">$400</button><button class="btn-sell" onclick="sellCreature('🦈', 400)">Vender</button></div></div>
+            <div class="shop-item"><span>🐋 Ballena Azul (Depr)</span> <div><button onclick="buyCreature('🐋', 'depr', 600)">$600</button><button class="btn-sell" onclick="sellCreature('🐋', 600)">Vender</button></div></div>
+            <div class="shop-item"><span>🐳 Orca / Ballena (Depr)</span> <div><button onclick="buyCreature('🐳', 'depr', 500)">$500</button><button class="btn-sell" onclick="sellCreature('🐳', 500)">Vender</button></div></div>
+            <div class="shop-item"><span>🐬 Delfín Ágil (Depr)</span> <div><button onclick="buyCreature('🐬', 'depr', 350)">$350</button><button class="btn-sell" onclick="sellCreature('🐬', 350)">Vender</button></div></div>
+            <!-- Reptiles y otros -->
+            <div class="shop-item"><span>🐢 Tortuga Galápagos (Reptil)</span> <div><button onclick="buyCreature('🐢', 'rept', 250)">$250</button><button class="btn-sell" onclick="sellCreature('🐢', 250)">Vender</button></div></div>
+            <div class="shop-item"><span>🦭 Foca Monje (Reptil)</span> <div><button onclick="buyCreature('🦭', 'rept', 280)">$280</button><button class="btn-sell" onclick="sellCreature('🦭', 280)">Vender</button></div></div>
+            <div class="shop-item"><span>🐧 Pingüino Emperador (Reptil)</span> <div><button onclick="buyCreature('🐧', 'rept', 220)">$220</button><button class="btn-sell" onclick="sellCreature('🐧', 220)">Vender</button></div></div>
+        </div>
+
+        <div class="shop-section">
+            <h3>🪸 MEGA DECORACIONES ARRASTRABLES GIGANTES</h3>
+            <div class="shop-item"><span>🪸 Gran Arrecife de Coral</span> <button onclick="buyDecor('🪸', 50)">$50</button></div>
+            <div class="shop-item"><span>🐚 Caracola Gigante</span> <button onclick="buyDecor('🐚', 30)">$30</button></div>
+            <div class="shop-item"><span>⚓ Ancla Pesada Hundida</span> <button onclick="buyDecor('⚓', 80)">$80</button></div>
+            <div class="shop-item"><span>🚢 Fragata Pirata Fantasma</span> <button onclick="buyDecor('🚢', 150)">$150</button></div>
+            <div class="shop-item"><span>🏺 Ánfora del Olimpo</span> <button onclick="buyDecor('🏺', 70)">$70</button></div>
+        </div>
+    </div>
+
+    <script>
+        // Si es la primera vez, te regala $350 de bienvenida
+        let gameState = {
+            money: 350,
+            foods: [5, 0, 0, 0],
+            creatures: [{emoji: '🐟', type: 'free', x: 300, y: 300, need: 'none', dead: false, hungerTimer: null}],
+            decors: []
+        };
+
+        let foodCountdown = 40;
+        let num1, num2, mathAnswer;
+        const aquarium = document.getElementById("aquarium");
+
+        if (localStorage.getItem("aquaTycoonData_v3")) {
+            gameState = JSON.parse(localStorage.getItem("aquaTycoonData_v3"));
+            // Limpiar timers viejos al recargar
+            gameState.creatures.forEach(c => { c.hungerTimer = null; });
+        }
+
+        function saveGame() {
+            localStorage.setItem("aquaTycoonData_v3", JSON.stringify(gameState));
+        }
+
+        function updateHUD() {
+            document.getElementById("money-display").innerText = `$${gameState.money}`;
+            document.getElementById("f-0").innerText = gameState.foods[0];
+            document.getElementById("f-1").innerText = gameState.foods[1];
+            document.getElementById("f-2").innerText = gameState.foods[2];
+            document.getElementById("f-3").innerText = gameState.foods[3];
+        }
+
+        // --- SISTEMA DE MATEMÁTICAS BÁSICAS ---
+        function generateMath() {
+            num1 = Math.floor(Math.random() * 800) + 100; // Números como 607
+            num2 = Math.floor(Math.random() * 89) + 10;   // Números como 32
+            mathAnswer = num1 + num2;
+            document.getElementById("math-question").innerText = `${num1} + ${num2} =`;
+            document.getElementById("math-input").value = "";
+        }
+
+        function checkMath() {
+            const inputVal = parseInt(document.getElementById("math-input").value);
+            if (inputVal === mathAnswer) {
+                gameState.money += 100; // Te dan tus $100 dólares!!
+                alert("¡CORRECTO! Ganaste $100");
+            } else {
+                alert(`¡MAL! La respuesta era ${mathAnswer}. No te llevas nada.`);
+            }
+            updateHUD();
+            saveGame();
+            generateMath();
+        }
+
+        // --- MANEJO DE CRIATURAS ---
+        function renderCreatures() {
+            document.querySelectorAll('.fish, .dead-fish').forEach(el => el.remove());
+            
+            gameState.creatures.forEach((c, index) => {
+                const div = document.createElement("div");
+                div.className = c.dead ? "dead-fish" : "fish";
+                div.id = `fish-${index}`;
+                div.innerText = c.dead ? "💀" : c.emoji;
+                div.style.left = `${c.x}px`;
+                div.style.top = `${c.y}px`;
+
+                if (c.dead) {
+                    // Si está muerto, al clickar se bota la calavera
+                    div.addEventListener("click", (e) => {
+                        e.stopPropagation();
+                        gameState.creatures.splice(index, 1);
+                        renderCreatures();
+                        saveGame();
+                    });
+                } else {
+                    // Burbuja de alertas gigante
+                    const bubble = document.createElement("div");
+                    bubble.className = "status-bubble";
+                    bubble.id = `bubble-${index}`;
+                    bubble.style.display = c.need !== 'none' ? 'flex' : 'none';
+                    bubble.innerText = c.need === 'food' ? '😋' : c.need === 'sleep' ? '💤' : '';
+                    div.appendChild(bubble);
+
+                    // Acción al hacer click
+                    div.addEventListener("click", (e) => {
+                        e.stopPropagation();
+                        
+                        // Si no tiene necesidades, SE ASUSTA Y SE MUEVE LEJOS VOLANDO por miedo
+                        if (c.need === 'none') {
+                            c.x = Math.random() * (window.innerWidth - 120);
+                            c.y = Math.random() * (window.innerHeight - 120);
+                            div.style.left = `${c.x}px`;
+                            div.style.top = `${c.y}px`;
+                            // Efecto visual rápido de huida
+                            div.style.transform = `scale(${Math.random() > 0.5 ? -1.3 : 1.3})`;
+                            saveGame();
+                            return;
+                        }
+
+                        // Si tiene hambre
+                        if (c.need === 'food') {
+                            let fIdx = c.type === 'free' ? 0 : c.type === 'fondo' ? 1 : c.type === 'depr' ? 2 : 3;
+                            if (gameState.foods[fIdx] > 0) {
+                                gameState.foods[fIdx]--;
+                                if (c.hungerTimer) clearTimeout(c.hungerTimer);
+                                c.hungerTimer = null;
+                                satisfyCreature(c, index);
+                            } else {
+                                alert("¡No tienes esa comida! Ábrete la tienda [S]");
+                            }
+                        } 
+                        // Si tiene sueño
+                        else if (c.need === 'sleep') {
+                            satisfyCreature(c, index);
+                        }
+                    });
+                }
+
+                aquarium.appendChild(div);
+            });
+        }
+
+        function satisfyCreature(c, index) {
+            c.need = 'none';
+            gameState.money += 10; // $10 por felicidad
+            updateHUD();
+            document.getElementById(`bubble-${index}`).style.display = 'none';
+            saveGame();
+        }
+
+        // Movimiento ULTRA ALEATORIO por toda la pantalla sin restricciones feas
+        setInterval(() => {
+            gameState.creatures.forEach((c, index) => {
+                const el = document.getElementById(`fish-${index}`);
+                if (!el || c.dead || c.need === 'sleep') return;
+
+                // Destinos completamente locos por todo el ancho y alto
+                c.x = Math.random() * (window.innerWidth - 150);
+                c.y = Math.random() * (window.innerHeight - 150);
+
+                el.style.left = `${c.x}px`;
+                el.style.top = `${c.y}px`;
+
+                // Volteo aleatorio de tamaño masivo
+                el.style.transform = Math.random() > 0.5 ? 'scaleX(-1)' : 'scaleX(1)';
+            });
+        }, 2500);
+
+        // Desencadenar necesidades
+        setInterval(() => {
+            if (gameState.creatures.length === 0) return;
+            let luckyFish = gameState.creatures[Math.floor(Math.random() * gameState.creatures.length)];
+            
+            if (!luckyFish.dead && luckyFish.need === 'none') {
+                luckyFish.need = Math.random() > 0.4 ? 'food' : 'sleep';
+                renderCreatures();
+                saveGame();
+            }
+        }, 6000);
+
+        // --- APARECER CACAS MUCHO MÁS RÁPIDO ---
+        setInterval(() => {
+            if (gameState.creatures.filter(c => !c.dead).length > 0) {
+                createPoop();
+            }
+        }, 5000); // Cada 5 segundos sale caca limpia
+
+        function createPoop() {
+            const poop = document.createElement("div");
+            poop.className = "poop";
+            poop.innerText = "💩";
+            poop.style.left = `${Math.random() * (window.innerWidth - 60)}px`;
+            poop.style.top = `${Math.random() * (window.innerHeight - 180) + 120}px`;
+            
+            poop.addEventListener("click", () => {
+                poop.remove();
+                gameState.money += 5; // $5 por limpiar rápido
+                updateHUD();
+                saveGame();
+            });
+            aquarium.appendChild(poop);
+        }
+
+        // --- DECORACIONES GIGANTES ARRASTRABLES ---
+        function renderDecors() {
+            document.querySelectorAll('.decor').forEach(el => el.remove());
+            gameState.decors.forEach((d, index) => {
+                const div = document.createElement("div");
+                div.className = "decor";
+                div.innerText = d.emoji;
+                div.style.left = `${d.x}px`;
+                div.style.top = `${d.y}px`;
+
+                div.onmousedown = function(e) {
+                    let shiftX = e.clientX - div.getBoundingClientRect().left;
+                    let shiftY = e.clientY - div.getBoundingClientRect().top;
+
+                    function moveAt(clientX, clientY) {
+                        let newX = clientX - shiftX;
+                        let newY = clientY - shiftY;
+                        div.style.left = newX + 'px';
+                        div.style.top = newY + 'px';
+                        d.x = newX;
+                        d.y = newY;
+                    }
+
+                    function onMouseMove(e) { moveAt(e.clientX, e.clientY); }
+                    document.addEventListener('mousemove', onMouseMove);
+
+                    div.onmouseup = function() {
+                        document.removeEventListener('mousemove', onMouseMove);
+                        div.onmouseup = null;
+                        saveGame();
+                    };
+                };
+                div.ondragstart = function() { return false; };
+                aquarium.appendChild(div);
+            });
+        }
+
+        // --- SISTEMA DE RECARGA DE COMIDA GRATIS ---
+        setInterval(() => {
+            foodCountdown--;
+            if(foodCountdown <= 0) {
+                gameState.foods[0]++;
+                foodCountdown = 40;
+                updateHUD();
+                saveGame();
+            }
+            document.getElementById("food-timer").innerText = foodCountdown;
+        }, 1000);
+
+        // --- TIENDA, COMPRA Y VENTA ---
+        function toggleShop() {
+            const shop = document.getElementById("shop");
+            shop.style.display = shop.style.display === "block" ? "none" : "block";
+        }
+
+        window.addEventListener("keydown", (e) => {
+            if (e.key.toLowerCase() === 's') toggleShop();
+        });
+
+        function buyFood(typeIdx, price) {
+            if (gameState.money >= price) {
+                gameState.money -= price;
+                gameState.foods[typeIdx]++;
+                updateHUD();
+                saveGame();
+            } else { alert("¡No tienes suficiente plata!"); }
+        }
+
+        function buyCreature(emoji, type, price) {
+            if (gameState.money >= price) {
+                gameState.money -= price;
+                gameState.creatures.push({
+                    emoji: emoji, type: type, x: window.innerWidth/2, y: window.innerHeight/2, need: 'none', dead: false, hungerTimer: null
+                });
+                updateHUD();
+                renderCreatures();
+                saveGame();
+            } else { alert("¡Dinero insuficiente! Resuelve la suma de arriba o vende un pez."); }
+        }
+
+        // MECÁNICA DE VENTA AL PRECIO ORIGINAL
+        function sellCreature(emoji, refundPrice) {
+            const idx = gameState.creatures.findIndex(c => c.emoji === emoji);
+            if (idx !== -1) {
+                if (gameState.creatures[idx].hungerTimer) clearTimeout(gameState.creatures[idx].hungerTimer);
+                gameState.creatures.splice(idx, 1);
+                gameState.money += refundPrice;
+                updateHUD();
+                renderCreatures();
+                saveGame();
+                alert(`Vendiste tu ${emoji} por $${refundPrice}`);
+            } else {
+                alert(`No tienes ningún ${emoji} en tu pecera para vender.`);
+            }
+        }
+
+        function buyDecor(emoji, price) {
+            if (gameState.money >= price) {
+                gameState.money -= price;
+                gameState.decors.push({
+                    emoji: emoji, x: window.innerWidth/2 - 50, y: window.innerHeight - 250
+                });
+                updateHUD();
+                renderCreatures();
+                renderDecors();
+                saveGame();
+            } else { alert("¡No tienes plata!"); }
+        }
+
+        // --- CONTROL INICIAL ---
+        updateHUD();
+        generateMath();
+        renderCreatures();
+        renderDecors();
+    </script>
+</body>
+</html>

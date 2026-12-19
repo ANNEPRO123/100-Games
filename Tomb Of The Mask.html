@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tomb of the Mask</title>
+  <style>
+    :root {
+      --bg: #08070d;
+      --panel: #151221;
+      --border: #2c2545;
+      --text: #f8fafc;
+      --muted: #a5a3b8;
+      --accent: #f59e0b;
+      --danger: #f43f5e;
+      --ok: #22c55e;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      user-select: none;
+    }
+
+    body {
+      background: radial-gradient(circle at top, #211a36 0%, var(--bg) 72%);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 14px;
+      gap: 12px;
+    }
+
+    header {
+      width: 100%;
+      max-width: 820px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    header h1 {
+      font-size: 1.4rem;
+    }
+
+    .lvl-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .lvl-btn {
+      background: var(--panel);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 5px 12px;
+      font-size: 0.78rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .lvl-btn.active {
+      background: rgba(245, 158, 11, 0.22);
+      border-color: var(--accent);
+      color: #fde68a;
+    }
+
+    .lvl-btn.done {
+      border-color: var(--ok);
+      color: #86efac;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 820px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 12px;
+      box-shadow: 0 22px 50px rgba(0, 0, 0, 0.55);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .hud {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 2px 6px;
+      font-size: 0.88rem;
+      font-weight: 800;
+    }
+
+    .hud strong {
+      color: var(--accent);
+    }
+
+    button.ctrl {
+      background: #231e38;
+      color: var(--text);
+      border: 1px solid #3f3663;
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    button.ctrl:hover {
+      border-color: var(--accent);
+    }
+
+    .canvas-wrap {
+      position: relative;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 2px solid #2b2442;
+      max-width: 560px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      background: #0d0b14;
+      touch-action: none;
+    }
+
+    .hint {
+      font-size: 0.78rem;
+      color: var(--muted);
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>🎭 Tomb of the Mask</h1>
+    <div id="lvlTabs" class="lvl-tabs"></div>
+  </header>
+
+  <main class="card">
+    <div class="hud">
+      <span id="lvlLabel">Nivel 1</span>
+      <span>Puntos: <strong id="dotsVal">0 / 0</strong></span>
+      <span>Monedas: <strong id="coinsVal">0</strong></span>
+      <button id="restartBtn" class="ctrl">↩️ Reiniciar (R)</button>
+    </div>
+
+    <div class="canvas-wrap">
+      <canvas id="maskCanvas" width="520" height="520"></canvas>
+    </div>
+
+    <div class="hint">
+      WASD / Flechas / Deslizar: lanzarte hasta chocar · Recoge todos los puntos y llega a la salida
+    </div>
+  </main>
+
+  <script>
+    const canvas = document.getElementById("maskCanvas");
+    const ctx = canvas.getContext("2d");
+
+    const lvlTabsEl = document.getElementById("lvlTabs");
+    const lvlLabelEl = document.getElementById("lvlLabel");
+    const dotsValEl = document.getElementById("dotsVal");
+    const coinsValEl = document.getElementById("coinsVal");
+    const restartBtn = document.getElementById("restartBtn");
+
+    // Leyenda:
+    // '#' = muro, '.' = vacío con punto, ' ' = vacío sin punto, 'S' = inicio, 'E' = salida, '^' = pincho, 'C' = moneda
+    const LEVELS = [
+      [
+        "##########",
+        "#S.....C.#",
+        "#.###.##.#",
+        "#...#....#",
+        "###.#.##.#",
+        "#...#..^.#",
+        "#.#####..#",
+        "#.....C.E#",
+        "#..^....##",
+        "##########"
+      ],
+      [
+        "############",
+        "#S...#....C#",
+        "#.####.###.#",
+        "#....#...#.#",
+        "####.###.#.#",
+        "#..C.#...^.#",
+        "#.####.###.#",
+        "#......#..C#",
+        "#.####...###",
+        "#..^...#..E#",
+        "#......#...#",
+        "############"
+      ],
+      [
+        "############",
+        "#S..#..C...#",
+        "#.#.#.####.#",
+        "#.#...#..^.#",
+        "#.#.###.#..#",
+        "#...#..C#..#",
+        "#####.###.##",
+        "#..C..#....#",
+        "#.###.###.##",
+        "#...^...#..#",
+        "#..####...E#",
+        "############"
+      ],
+      [
+        "##############",
+        "#S....#....C.#",
+        "#.###.#.####.#",
+        "#.#...#....#.#",
+        "#.#.#####..#.#",
+        "#...#...^..#.#",
+        "#####.###.##.#",
+        "#..C..#....#.#",
+        "#.###.####.#.#",
+        "#...#....^.#.#",
+        "#.#####.##...#",
+        "#..C....#..E.#",
+        "#..^.........#",
+        "##############"
+      ],
+      [
+        "##############",
+        "#S..C...#....#",
+        "#.#####.#.##.#",
+        "#.#...^.#..#.#",
+        "#.#.#####.##.#",
+        "#...#...C....#",
+        "#####.#####.##",
+        "#..C..#...^..#",
+        "#.###.#.####.#",
+        "#...#.#....#.#",
+        "#.###.####.#.#",
+        "#..^..#...C.E#",
+        "#.....#......#",
+        "##############"
+      ]
+    ];
+
+    let currentLvl = 0;
+    let cleared = new Set();
+    let totalCoins = 0;
+
+    let rows = 0;
+    let cols = 0;
+    let tileSize = 40;
+    let offsetX = 0;
+    let offsetY = 0;
+
+    let walls = new Set();
+    let spikes = new Set();
+    let dots = new Set();
+    let coinPositions = new Set();
+    let exitPos = { r: 0, c: 0 };
+    let startPos = { r: 1, c: 1 };
+
+    // Posición continua en coordenadas de celda (r, c)
+    let player = {
+      r: 1,
+      c: 1,
+      dr: 0,
+      dc: 0,
+      moving: false,
+      dead: false,
+      won: false
+    };
+
+    const SLIDE_SPEED = 15.5; // celdas por segundo
+
+    function cellKey(r, c) {
+      return `${r},${c}`;
+    }
+
+    function renderLvlTabs() {
+      lvlTabsEl.innerHTML = "";
+      LEVELS.forEach((_, idx) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "lvl-btn";
+        if (cleared.has(idx)) btn.classList.add("done");
+        else if (idx === currentLvl) btn.classList.add("active");
+        btn.textContent = `Nivel ${idx + 1}`;
+        btn.addEventListener("click", () => loadLevel(idx));
+        lvlTabsEl.appendChild(btn);
+      });
+    }
+
+    function updateHud() {
+      lvlLabelEl.textContent = `Nivel ${currentLvl + 1}`;
+      dotsValEl.textContent = `${dots.size} restantes`;
+      coinsValEl.textContent = totalCoins;
+    }
+
+    function loadLevel(idx) {
+      currentLvl = idx;
+      const layout = LEVELS[idx];
+      rows = layout.length;
+      cols = layout[0].length;
+      tileSize = Math.floor(Math.min(canvas.width / cols, canvas.height / rows));
+      offsetX = Math.floor((canvas.width - cols * tileSize) / 2);
+      offsetY = Math.floor((canvas.height - rows * tileSize) / 2);
+
+      walls = new Set();
+      spikes = new Set();
+      dots = new Set();
+      coinPositions = new Set();
+
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const ch = layout[r][c];
+          const k = cellKey(r, c);
+          if (ch === "#") walls.add(k);
+          else if (ch === "^") spikes.add(k);
+          else if (ch === ".") dots.add(k);
+          else if (ch === "C") {
+            coinPositions.add(k);
+            dots.add(k);
+          } else if (ch === "S") {
+            startPos = { r, c };
+          } else if (ch === "E") {
+            exitPos = { r, c };
+          }
+        }
+      }
+
+      resetPlayer();
+      renderLvlTabs();
+    }
+
+    function resetPlayer() {
+      player = {
+        r: startPos.r,
+        c: startPos.c,
+        dr: 0,
+        dc: 0,
+        moving: false,
+        dead: false,
+        won: false
+      };
+      updateHud();
+    }
+
+    function launch(dr, dc) {
+      if (player.moving || player.dead || player.won) return;
+      const nr = Math.round(player.r) + dr;
+      const nc = Math.round(player.c) + dc;
+      if (walls.has(cellKey(nr, nc))) return;
+      player.dr = dr;
+      player.dc = dc;
+      player.moving = true;
+    }
+
+    function checkCellEvents(r, c) {
+      const k = cellKey(r, c);
+      if (spikes.has(k)) {
+        player.moving = false;
+        player.dead = true;
+        setTimeout(() => {
+          if (player.dead) resetPlayer();
+        }, 420);
+        return;
+      }
+
+      if (dots.has(k)) {
+        dots.delete(k);
+        if (coinPositions.has(k)) {
+          coinPositions.delete(k);
+          totalCoins++;
+        }
+        updateHud();
+      }
+
+      if (r === exitPos.r && c === exitPos.c) {
+        player.moving = false;
+        player.won = true;
+        cleared.add(currentLvl);
+        renderLvlTabs();
+        setTimeout(() => {
+          if (currentLvl < LEVELS.length - 1) loadLevel(currentLvl + 1);
+          else loadLevel(0);
+        }, 550);
+      }
+    }
+
+    function update(dt) {
+      if (!player.moving || player.dead || player.won) return;
+
+      let remaining = SLIDE_SPEED * dt;
+      while (remaining > 0 && player.moving) {
+        const nextR = Math.round(player.r) + player.dr;
+        const nextC = Math.round(player.c) + player.dc;
+
+        if (walls.has(cellKey(nextR, nextC))) {
+          player.r = Math.round(player.r);
+          player.c = Math.round(player.c);
+          player.dr = 0;
+          player.dc = 0;
+          player.moving = false;
+          checkCellEvents(player.r, player.c);
+          break;
+        }
+
+        const distToNext = Math.hypot(nextR - player.r, nextC - player.c);
+        if (remaining >= distToNext) {
+          remaining -= distToNext;
+          player.r = nextR;
+          player.c = nextC;
+          checkCellEvents(player.r, player.c);
+          if (!player.moving) break;
+        } else {
+          player.r += player.dr * remaining;
+          player.c += player.dc * remaining;
+          remaining = 0;
+          checkCellEvents(Math.round(player.r), Math.round(player.c));
+        }
+      }
+    }
+
+    function render() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const x = offsetX + c * tileSize;
+          const y = offsetY + r * tileSize;
+          const k = cellKey(r, c);
+
+          if (walls.has(k)) {
+            ctx.fillStyle = "#2d2447";
+            ctx.fillRect(x, y, tileSize, tileSize);
+            ctx.strokeStyle = "#4b3d75";
+            ctx.lineWidth = 1.5;
+            ctx.strokeRect(x + 1, y + 1, tileSize - 2, tileSize - 2);
+          } else {
+            ctx.fillStyle = "#120f1c";
+            ctx.fillRect(x, y, tileSize, tileSize);
+          }
+
+          if (r === exitPos.r && c === exitPos.c) {
+            ctx.fillStyle = "rgba(34, 197, 94, 0.28)";
+            ctx.fillRect(x + 3, y + 3, tileSize - 6, tileSize - 6);
+            ctx.strokeStyle = "#22c55e";
+            ctx.lineWidth = 2.5;
+            ctx.strokeRect(x + 4, y + 4, tileSize - 8, tileSize - 8);
+          }
+
+          if (spikes.has(k)) {
+            ctx.fillStyle = "#f43f5e";
+            ctx.beginPath();
+            ctx.moveTo(x + tileSize * 0.18, y + tileSize * 0.85);
+            ctx.lineTo(x + tileSize * 0.5, y + tileSize * 0.18);
+            ctx.lineTo(x + tileSize * 0.82, y + tileSize * 0.85);
+            ctx.closePath();
+            ctx.fill();
+          }
+
+          if (dots.has(k)) {
+            if (coinPositions.has(k)) {
+              ctx.fillStyle = "#facc15";
+              ctx.beginPath();
+              ctx.arc(x + tileSize / 2, y + tileSize / 2, tileSize * 0.22, 0, Math.PI * 2);
+              ctx.fill();
+            } else {
+              ctx.fillStyle = "#64748b";
+              ctx.beginPath();
+              ctx.arc(x + tileSize / 2, y + tileSize / 2, tileSize * 0.08, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+        }
+      }
+
+      // Jugador con máscara
+      const px = offsetX + player.c * tileSize + tileSize / 2;
+      const py = offsetY + player.r * tileSize + tileSize / 2;
+      const rad = tileSize * 0.34;
+
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.fillStyle = player.dead ? "#ef4444" : "#f59e0b";
+      ctx.beginPath();
+      ctx.roundRect(-rad, -rad, rad * 2, rad * 2, 7);
+      ctx.fill();
+
+      // Ojos de la máscara
+      ctx.fillStyle = "#09070e";
+      ctx.beginPath();
+      ctx.arc(-rad * 0.35, -rad * 0.1, rad * 0.16, 0, Math.PI * 2);
+      ctx.arc(rad * 0.35, -rad * 0.1, rad * 0.16, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    restartBtn.addEventListener("click", resetPlayer);
+
+    window.addEventListener("keydown", (e) => {
+      const k = e.key.toLowerCase();
+      if (k === "w" || k === "arrowup") {
+        e.preventDefault();
+        launch(-1, 0);
+      } else if (k === "s" || k === "arrowdown") {
+        e.preventDefault();
+        launch(1, 0);
+      } else if (k === "a" || k === "arrowleft") {
+        e.preventDefault();
+        launch(0, -1);
+      } else if (k === "d" || k === "arrowright") {
+        e.preventDefault();
+        launch(0, 1);
+      } else if (k === "r") {
+        resetPlayer();
+      }
+    });
+
+    let swipeStart = null;
+    canvas.addEventListener("pointerdown", (e) => {
+      swipeStart = { x: e.clientX, y: e.clientY };
+    });
+    canvas.addEventListener("pointerup", (e) => {
+      if (!swipeStart) return;
+      const dx = e.clientX - swipeStart.x;
+      const dy = e.clientY - swipeStart.y;
+      swipeStart = null;
+      if (Math.hypot(dx, dy) < 18) return;
+      if (Math.abs(dx) > Math.abs(dy)) launch(0, dx > 0 ? 1 : -1);
+      else launch(dy > 0 ? 1 : -1, 0);
+    });
+
+    loadLevel(0);
+
+    let lastTime = performance.now();
+    function loop(now) {
+      const dt = Math.min(0.04, (now - lastTime) / 1000);
+      lastTime = now;
+      update(dt);
+      render();
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>

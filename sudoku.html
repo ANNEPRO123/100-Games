@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sudoku Retro</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: #0c1017;
+      color: #f3f4f6;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      padding: 16px;
+      gap: 12px;
+    }
+
+    .top-bar {
+      width: 450px;
+      max-width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      background: #151b26;
+      border: 1px solid #293448;
+      border-radius: 10px;
+      padding: 10px 14px;
+    }
+
+    select, button {
+      background: #212b3a;
+      color: #f3f4f6;
+      border: 1px solid #374760;
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    button.primary {
+      background: #38bdf8;
+      color: #082f49;
+      border-color: #38bdf8;
+    }
+
+    button.primary:hover {
+      background: #7dd3fc;
+    }
+
+    .hud {
+      width: 450px;
+      max-width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      background: #151b26;
+      border: 1px solid #293448;
+      border-radius: 10px;
+      padding: 10px 16px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .hud div strong {
+      color: #4ade80;
+      font-size: 16px;
+    }
+
+    .board-wrapper {
+      width: 450px;
+      max-width: 100%;
+      aspect-ratio: 1 / 1;
+      background: #1e293b;
+      border: 3px solid #475569;
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.58);
+    }
+
+    .grid {
+      width: 100%;
+      height: 100%;
+      display: grid;
+      grid-template-columns: repeat(9, 1fr);
+      grid-template-rows: repeat(9, 1fr);
+    }
+
+    .cell {
+      border: 1px solid #283548;
+      background: #0b1018;
+      color: #38bdf8;
+      font-size: clamp(18px, 4.4vw, 26px);
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      user-select: none;
+      padding: 0;
+    }
+
+    .cell.given {
+      background: #111827;
+      color: #f8fafc;
+      cursor: default;
+    }
+
+    .cell.selected {
+      background: #172554;
+      outline: 2px solid #60a5fa;
+      outline-offset: -2px;
+    }
+
+    .cell.conflict {
+      background: #3f121e;
+      color: #fda4af;
+    }
+
+    .cell.border-right-thick {
+      border-right: 3px solid #64748b;
+    }
+
+    .cell.border-bottom-thick {
+      border-bottom: 3px solid #64748b;
+    }
+
+    .numpad {
+      width: 450px;
+      max-width: 100%;
+      display: grid;
+      grid-template-columns: repeat(10, 1fr);
+      gap: 5px;
+    }
+
+    .numpad button {
+      padding: 8px 0;
+      font-size: 14px;
+    }
+
+    .status {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: #e2e8f0;
+      min-height: 20px;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="top-bar">
+    <select id="diffSelect" aria-label="Dificultad">
+      <option value="easy">Fácil (40 pistas)</option>
+      <option value="medium" selected>Medio (32 pistas)</option>
+      <option value="hard">Difícil (26 pistas)</option>
+    </select>
+    <div style="display:flex; gap:8px;">
+      <button id="checkBtn" type="button">Comprobar</button>
+      <button id="newBtn" class="primary" type="button">Nuevo</button>
+    </div>
+  </div>
+
+  <div class="hud">
+    <div>Tiempo: <strong id="timer">00:00</strong></div>
+    <div>Mejor: <strong id="best">--:--</strong></div>
+  </div>
+
+  <div id="status" class="status">Selecciona una casilla y escribe un número del 1 al 9.</div>
+
+  <div class="board-wrapper">
+    <div id="grid" class="grid"></div>
+  </div>
+
+  <div id="numpad" class="numpad"></div>
+
+  <script>
+    const CLUES_BY_DIFF = {
+      easy: 40,
+      medium: 32,
+      hard: 26
+    };
+
+    const gridEl = document.getElementById("grid");
+    const numpadEl = document.getElementById("numpad");
+    const diffSelect = document.getElementById("diffSelect");
+    const checkBtn = document.getElementById("checkBtn");
+    const newBtn = document.getElementById("newBtn");
+    const timerEl = document.getElementById("timer");
+    const bestEl = document.getElementById("best");
+    const statusEl = document.getElementById("status");
+
+    let solution = [];
+    let puzzle = [];
+    let values = [];
+    let selectedIdx = null;
+    let cellButtons = [];
+    let seconds = 0;
+    let timerId = null;
+    let solved = false;
+
+    function formatTime(sec) {
+      const m = String(Math.floor(sec / 60)).padStart(2, "0");
+      const s = String(sec % 60).padStart(2, "0");
+      return `${m}:${s}`;
+    }
+
+    function getBestKey() {
+      return `sudoku_best_${diffSelect.value}`;
+    }
+
+    function updateBestUi() {
+      const saved = localStorage.getItem(getBestKey());
+      bestEl.textContent = saved ? formatTime(Number(saved)) : "--:--";
+    }
+
+    function stopTimer() {
+      clearInterval(timerId);
+      timerId = null;
+    }
+
+    function startTimer() {
+      if (timerId || solved) return;
+      timerId = setInterval(() => {
+        seconds += 1;
+        timerEl.textContent = formatTime(seconds);
+      }, 1000);
+    }
+
+    function shuffle(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function isSafe(board, row, col, num) {
+      for (let i = 0; i < 9; i++) {
+        if (board[row * 9 + i] === num || board[i * 9 + col] === num) {
+          return false;
+        }
+      }
+      const br = Math.floor(row / 3) * 3;
+      const bc = Math.floor(col / 3) * 3;
+      for (let r = br; r < br + 3; r++) {
+        for (let c = bc; c < bc + 3; c++) {
+          if (board[r * 9 + c] === num) return false;
+        }
+      }
+      return true;
+    }
+
+    function fillBoard(board) {
+      const emptyIdx = board.findIndex((v) => v === 0);
+      if (emptyIdx === -1) return true;
+
+      const r = Math.floor(emptyIdx / 9);
+      const c = emptyIdx % 9;
+      const nums = shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+
+      for (const n of nums) {
+        if (isSafe(board, r, c, n)) {
+          board[emptyIdx] = n;
+          if (fillBoard(board)) return true;
+          board[emptyIdx] = 0;
+        }
+      }
+      return false;
+    }
+
+    function generateSudoku(cluesTarget) {
+      const full = Array(81).fill(0);
+      fillBoard(full);
+      solution = [...full];
+
+      const nextPuzzle = [...full];
+      const indices = shuffle(Array.from({ length: 81 }, (_, i) => i));
+      let toRemove = 81 - cluesTarget;
+
+      for (const idx of indices) {
+        if (toRemove <= 0) break;
+        nextPuzzle[idx] = 0;
+        toRemove -= 1;
+      }
+
+      puzzle = nextPuzzle;
+      values = [...nextPuzzle];
+    }
+
+    function getConflicts() {
+      const conflicts = new Set();
+      for (let idx = 0; idx < 81; idx++) {
+        const val = values[idx];
+        if (!val) continue;
+        const r = Math.floor(idx / 9);
+        const c = idx % 9;
+
+        for (let i = 0; i < 9; i++) {
+          const rowPeer = r * 9 + i;
+          const colPeer = i * 9 + c;
+          if (rowPeer !== idx && values[rowPeer] === val) conflicts.add(idx);
+          if (colPeer !== idx && values[colPeer] === val) conflicts.add(idx);
+        }
+
+        const br = Math.floor(r / 3) * 3;
+        const bc = Math.floor(c / 3) * 3;
+        for (let rr = br; rr < br + 3; rr++) {
+          for (let cc = bc; cc < bc + 3; cc++) {
+            const boxPeer = rr * 9 + cc;
+            if (boxPeer !== idx && values[boxPeer] === val) conflicts.add(idx);
+          }
+        }
+      }
+      return conflicts;
+    }
+
+    function render() {
+      const conflicts = getConflicts();
+      for (let idx = 0; idx < 81; idx++) {
+        const btn = cellButtons[idx];
+        const r = Math.floor(idx / 9);
+        const c = idx % 9;
+        const isGiven = puzzle[idx] !== 0;
+
+        btn.className = "cell";
+        if (isGiven) btn.classList.add("given");
+        if (idx === selectedIdx) btn.classList.add("selected");
+        if (conflicts.has(idx)) btn.classList.add("conflict");
+        if (c === 2 || c === 5) btn.classList.add("border-right-thick");
+        if (r === 2 || r === 5) btn.classList.add("border-bottom-thick");
+
+        btn.textContent = values[idx] ? String(values[idx]) : "";
+      }
+    }
+
+    function checkCompletion() {
+      if (values.some((v) => v === 0)) return false;
+      const conflicts = getConflicts();
+      if (conflicts.size > 0) return false;
+
+      for (let i = 0; i < 81; i++) {
+        if (values[i] !== solution[i]) return false;
+      }
+
+      solved = true;
+      stopTimer();
+      const prev = Number(localStorage.getItem(getBestKey()) || Infinity);
+      if (seconds < prev) {
+        localStorage.setItem(getBestKey(), String(seconds));
+        updateBestUi();
+      }
+      statusEl.textContent = `¡Sudoku resuelto en ${formatTime(seconds)}!`;
+      return true;
+    }
+
+    function setCellValue(num) {
+      if (solved || selectedIdx === null) return;
+      if (puzzle[selectedIdx] !== 0) return;
+
+      startTimer();
+      values[selectedIdx] = num;
+      render();
+      if (!checkCompletion() && num !== 0) {
+        statusEl.textContent = "Sigue completando filas, columnas y bloques de 3×3.";
+      }
+    }
+
+    function buildUi() {
+      gridEl.innerHTML = "";
+      cellButtons = [];
+      for (let i = 0; i < 81; i++) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.addEventListener("click", () => {
+          selectedIdx = i;
+          render();
+        });
+        gridEl.appendChild(btn);
+        cellButtons.push(btn);
+      }
+
+      numpadEl.innerHTML = "";
+      for (let n = 1; n <= 9; n++) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.textContent = String(n);
+        b.addEventListener("click", () => setCellValue(n));
+        numpadEl.appendChild(b);
+      }
+      const clearBtn = document.createElement("button");
+      clearBtn.type = "button";
+      clearBtn.textContent = "✕";
+      clearBtn.title = "Borrar casilla";
+      clearBtn.addEventListener("click", () => setCellValue(0));
+      numpadEl.appendChild(clearBtn);
+    }
+
+    function startNewPuzzle() {
+      stopTimer();
+      seconds = 0;
+      solved = false;
+      timerEl.textContent = "00:00";
+      statusEl.textContent = "Selecciona una casilla y escribe un número del 1 al 9.";
+      updateBestUi();
+      const clues = CLUES_BY_DIFF[diffSelect.value] || 32;
+      generateSudoku(clues);
+      selectedIdx = puzzle.findIndex((v) => v === 0);
+      render();
+    }
+
+    checkBtn.addEventListener("click", () => {
+      const conflicts = getConflicts();
+      if (conflicts.size > 0) {
+        statusEl.textContent = "Hay números repetidos en rojo en alguna fila, columna o bloque.";
+        return;
+      }
+      let wrongCount = 0;
+      for (let i = 0; i < 81; i++) {
+        if (values[i] !== 0 && values[i] !== solution[i]) {
+          wrongCount += 1;
+        }
+      }
+      if (wrongCount > 0) {
+        statusEl.textContent = `Hay ${wrongCount} casilla${wrongCount === 1 ? "" : "s"} que no coinciden con la solución.`;
+      } else if (values.some((v) => v === 0)) {
+        statusEl.textContent = "Todo lo escrito hasta ahora va bien. ¡Aún faltan casillas!";
+      } else {
+        checkCompletion();
+      }
+    });
+
+    newBtn.addEventListener("click", startNewPuzzle);
+    diffSelect.addEventListener("change", startNewPuzzle);
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key >= "1" && e.key <= "9") {
+        setCellValue(Number(e.key));
+      } else if (e.key === "0" || e.key === "Backspace" || e.key === "Delete") {
+        setCellValue(0);
+      } else if (selectedIdx !== null) {
+        const r = Math.floor(selectedIdx / 9);
+        const c = selectedIdx % 9;
+        if (e.key === "ArrowUp" && r > 0) {
+          e.preventDefault();
+          selectedIdx = (r - 1) * 9 + c;
+          render();
+        } else if (e.key === "ArrowDown" && r < 8) {
+          e.preventDefault();
+          selectedIdx = (r + 1) * 9 + c;
+          render();
+        } else if (e.key === "ArrowLeft" && c > 0) {
+          e.preventDefault();
+          selectedIdx = r * 9 + (c - 1);
+          render();
+        } else if (e.key === "ArrowRight" && c < 8) {
+          e.preventDefault();
+          selectedIdx = r * 9 + (c + 1);
+          render();
+        }
+      }
+    });
+
+    buildUi();
+    startNewPuzzle();
+  </script>
+</body>
+</html>

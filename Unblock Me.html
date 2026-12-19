@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Unblock Me</title>
+  <style>
+    :root {
+      --bg: #17120e;
+      --panel: #261e17;
+      --border: #4a3a2c;
+      --text: #fef3c7;
+      --muted: #d6b88c;
+      --accent: #f59e0b;
+      --target: #ef4444;
+      --ok: #22c55e;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      user-select: none;
+    }
+
+    body {
+      background: radial-gradient(circle at top, #36291e 0%, var(--bg) 75%);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 14px;
+      gap: 12px;
+    }
+
+    header {
+      width: 100%;
+      max-width: 760px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    header h1 {
+      font-size: 1.4rem;
+    }
+
+    .lvl-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .lvl-btn {
+      background: var(--panel);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 5px 12px;
+      font-size: 0.78rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .lvl-btn.active {
+      background: rgba(245, 158, 11, 0.24);
+      border-color: var(--accent);
+      color: #fffbeb;
+    }
+
+    .lvl-btn.solved {
+      border-color: var(--ok);
+      color: #86efac;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 760px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 12px;
+      box-shadow: 0 22px 50px rgba(0, 0, 0, 0.55);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .hud {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 2px 6px;
+      font-size: 0.88rem;
+      font-weight: 800;
+    }
+
+    .hud strong {
+      color: var(--accent);
+    }
+
+    .btns {
+      display: flex;
+      gap: 8px;
+    }
+
+    button.ctrl {
+      background: #382c21;
+      color: var(--text);
+      border: 1px solid #5c4836;
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    button.ctrl:hover {
+      border-color: var(--accent);
+    }
+
+    .canvas-wrap {
+      max-width: 520px;
+      width: 100%;
+      margin: 0 auto;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 3px solid #574332;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      background: #1c1510;
+      cursor: grab;
+      touch-action: none;
+    }
+
+    canvas:active {
+      cursor: grabbing;
+    }
+
+    .hint {
+      font-size: 0.78rem;
+      color: var(--muted);
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>🧱 Unblock Me</h1>
+    <div id="lvlPills" class="lvl-pills"></div>
+  </header>
+
+  <main class="card">
+    <div class="hud">
+      <span id="puzzleTitle">Puzzle 1</span>
+      <span>Movimientos: <strong id="movesVal">0</strong></span>
+      <div class="btns">
+        <button id="undoBtn" class="ctrl">↩️ Deshacer (Z)</button>
+        <button id="resetBtn" class="ctrl">🔄 Reiniciar</button>
+      </div>
+    </div>
+
+    <div class="canvas-wrap">
+      <canvas id="unblockCanvas" width="480" height="480"></canvas>
+    </div>
+
+    <div class="hint">
+      Arrastra los bloques de madera para abrir paso y saca el bloque rojo por la ranura derecha
+    </div>
+  </main>
+
+  <script>
+    const canvas = document.getElementById("unblockCanvas");
+    const ctx = canvas.getContext("2d");
+
+    const lvlPillsEl = document.getElementById("lvlPills");
+    const puzzleTitleEl = document.getElementById("puzzleTitle");
+    const movesValEl = document.getElementById("movesVal");
+    const undoBtn = document.getElementById("undoBtn");
+    const resetBtn = document.getElementById("resetBtn");
+
+    const GRID = 6;
+    const CELL = canvas.width / GRID;
+    const EXIT_ROW = 2;
+
+    // Cada bloque: { id, r, c, len, orient: "h"|"v", isTarget?: boolean }
+    const PUZZLES = [
+      {
+        name: "Apertura simple",
+        blocks: [
+          { id: "target", r: 2, c: 1, len: 2, orient: "h", isTarget: true },
+          { id: "a", r: 0, c: 3, len: 3, orient: "v" },
+          { id: "b", r: 1, c: 1, len: 2, orient: "v" },
+          { id: "c", r: 3, c: 1, len: 2, orient: "h" }
+        ]
+      },
+      {
+        name: "Paso estrecho",
+        blocks: [
+          { id: "target", r: 2, c: 0, len: 2, orient: "h", isTarget: true },
+          { id: "a", r: 1, c: 2, len: 3, orient: "v" },
+          { id: "b", r: 0, c: 0, len: 2, orient: "h" },
+          { id: "c", r: 4, c: 1, len: 2, orient: "h" },
+          { id: "d", r: 2, c: 4, len: 2, orient: "v" }
+        ]
+      },
+      {
+        name: "Cruce central",
+        blocks: [
+          { id: "target", r: 2, c: 1, len: 2, orient: "h", isTarget: true },
+          { id: "a", r: 0, c: 2, len: 2, orient: "v" },
+          { id: "b", r: 1, c: 3, len: 3, orient: "v" },
+          { id: "c", r: 3, c: 0, len: 2, orient: "h" },
+          { id: "d", r: 4, c: 2, len: 2, orient: "h" },
+          { id: "e", r: 0, c: 4, len: 2, orient: "v" }
+        ]
+      },
+      {
+        name: "Cerrojo de madera",
+        blocks: [
+          { id: "target", r: 2, c: 0, len: 2, orient: "h", isTarget: true },
+          { id: "a", r: 0, c: 2, len: 2, orient: "v" },
+          { id: "b", r: 2, c: 2, len: 2, orient: "v" },
+          { id: "c", r: 1, c: 3, len: 2, orient: "h" },
+          { id: "d", r: 3, c: 3, len: 3, orient: "v" },
+          { id: "e", r: 4, c: 0, len: 2, orient: "h" }
+        ]
+      },
+      {
+        name: "Desafío final",
+        blocks: [
+          { id: "target", r: 2, c: 1, len: 2, orient: "h", isTarget: true },
+          { id: "a", r: 0, c: 1, len: 2, orient: "v" },
+          { id: "b", r: 1, c: 3, len: 3, orient: "v" },
+          { id: "c", r: 0, c: 4, len: 2, orient: "v" },
+          { id: "d", r: 3, c: 0, len: 2, orient: "v" },
+          { id: "e", r: 4, c: 1, len: 2, orient: "h" },
+          { id: "f", r: 4, c: 4, len: 2, orient: "h" }
+        ]
+      }
+    ];
+
+    let currentIdx = 0;
+    let solvedSet = new Set();
+    let blocks = [];
+    let moves = 0;
+    let history = [];
+    let wonCurrent = false;
+
+    let drag = null; // { block, startPointer, origR, origC, minPos, maxPos, moved }
+
+    function cloneBlocks(list) {
+      return list.map((b) => ({ ...b }));
+    }
+
+    function snapshot() {
+      history.push({ blocks: cloneBlocks(blocks), moves });
+      if (history.length > 60) history.shift();
+    }
+
+    function undo() {
+      if (history.length === 0) return;
+      const prev = history.pop();
+      blocks = prev.blocks;
+      moves = prev.moves;
+      wonCurrent = false;
+      updateHud();
+      render();
+    }
+
+    function renderPills() {
+      lvlPillsEl.innerHTML = "";
+      PUZZLES.forEach((p, idx) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "lvl-btn";
+        if (solvedSet.has(idx)) btn.classList.add("solved");
+        else if (idx === currentIdx) btn.classList.add("active");
+        btn.textContent = `${idx + 1}. ${p.name}`;
+        btn.addEventListener("click", () => loadPuzzle(idx));
+        lvlPillsEl.appendChild(btn);
+      });
+    }
+
+    function updateHud() {
+      puzzleTitleEl.textContent = `Puzzle ${currentIdx + 1}: ${PUZZLES[currentIdx].name}`;
+      movesValEl.textContent = moves;
+    }
+
+    function loadPuzzle(idx) {
+      currentIdx = idx;
+      blocks = cloneBlocks(PUZZLES[idx].blocks);
+      moves = 0;
+      history = [];
+      wonCurrent = false;
+      drag = null;
+      updateHud();
+      renderPills();
+      render();
+    }
+
+    function getBoundsForBlock(targetBlock) {
+      const occupied = Array.from({ length: GRID }, () => Array(GRID).fill(false));
+      for (const b of blocks) {
+        if (b === targetBlock) continue;
+        for (let i = 0; i < b.len; i++) {
+          const r = b.orient === "v" ? b.r + i : b.r;
+          const c = b.orient === "h" ? b.c + i : b.c;
+          if (r >= 0 && r < GRID && c >= 0 && c < GRID) occupied[r][c] = true;
+        }
+      }
+
+      if (targetBlock.orient === "h") {
+        const r = targetBlock.r;
+        let minC = targetBlock.c;
+        while (minC - 1 >= 0 && !occupied[r][minC - 1]) minC--;
+
+        let maxStartC = targetBlock.c;
+        while (maxStartC + targetBlock.len < GRID && !occupied[r][maxStartC + targetBlock.len]) {
+          maxStartC++;
+        }
+        return { min: minC, max: maxStartC };
+      } else {
+        const c = targetBlock.c;
+        let minR = targetBlock.r;
+        while (minR - 1 >= 0 && !occupied[minR - 1][c]) minR--;
+
+        let maxStartR = targetBlock.r;
+        while (maxStartR + targetBlock.len < GRID && !occupied[maxStartR + targetBlock.len][c]) {
+          maxStartR++;
+        }
+        return { min: minR, max: maxStartR };
+      }
+    }
+
+    function getCanvasPos(e) {
+      const rect = canvas.getBoundingClientRect();
+      return {
+        x: ((e.clientX - rect.left) / rect.width) * canvas.width,
+        y: ((e.clientY - rect.top) / rect.height) * canvas.height
+      };
+    }
+
+    function findBlockAt(px, py) {
+      for (const b of blocks) {
+        const x = b.c * CELL + 4;
+        const y = b.r * CELL + 4;
+        const w = (b.orient === "h" ? b.len : 1) * CELL - 8;
+        const h = (b.orient === "v" ? b.len : 1) * CELL - 8;
+        if (px >= x && px <= x + w && py >= y && py <= y + h) return b;
+      }
+      return null;
+    }
+
+    canvas.addEventListener("pointerdown", (e) => {
+      if (wonCurrent) return;
+      const pt = getCanvasPos(e);
+      const b = findBlockAt(pt.x, pt.y);
+      if (!b) return;
+
+      const bounds = getBoundsForBlock(b);
+      drag = {
+        block: b,
+        startPointer: pt,
+        origR: b.r,
+        origC: b.c,
+        minPos: bounds.min,
+        maxPos: bounds.max,
+        moved: false
+      };
+    });
+
+    canvas.addEventListener("pointermove", (e) => {
+      if (!drag) return;
+      const pt = getCanvasPos(e);
+      const b = drag.block;
+
+      if (b.orient === "h") {
+        const deltaCells = (pt.x - drag.startPointer.x) / CELL;
+        const nextC = Math.max(drag.minPos, Math.min(drag.maxPos, drag.origC + deltaCells));
+        b.c = nextC;
+      } else {
+        const deltaCells = (pt.y - drag.startPointer.y) / CELL;
+        const nextR = Math.max(drag.minPos, Math.min(drag.maxPos, drag.origR + deltaCells));
+        b.r = nextR;
+      }
+
+      render();
+    });
+
+    window.addEventListener("pointerup", () => {
+      if (!drag) return;
+      const b = drag.block;
+      const snappedC = b.orient === "h" ? Math.round(b.c) : drag.origC;
+      const snappedR = b.orient === "v" ? Math.round(b.r) : drag.origR;
+
+      const changed = snappedC !== drag.origC || snappedR !== drag.origR;
+      if (changed) {
+        const prevSnapshot = {
+          blocks: blocks.map((item) => ({
+            ...item,
+            c: item === b ? drag.origC : item.c,
+            r: item === b ? drag.origR : item.r
+          })),
+          moves
+        };
+        history.push(prevSnapshot);
+        b.c = snappedC;
+        b.r = snappedR;
+        moves++;
+        updateHud();
+
+        if (b.isTarget && b.r === EXIT_ROW && b.c + b.len >= GRID) {
+          wonCurrent = true;
+          solvedSet.add(currentIdx);
+          renderPills();
+        }
+      } else {
+        b.c = drag.origC;
+        b.r = drag.origR;
+      }
+
+      drag = null;
+      render();
+    });
+
+    function render() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Celdas del tablero
+      for (let r = 0; r < GRID; r++) {
+        for (let c = 0; c < GRID; c++) {
+          ctx.fillStyle = (r + c) % 2 === 0 ? "#241b14" : "#1e1611";
+          ctx.fillRect(c * CELL, r * CELL, CELL, CELL);
+          ctx.strokeStyle = "rgba(254, 243, 199, 0.08)";
+          ctx.lineWidth = 1;
+          ctx.strokeRect(c * CELL, r * CELL, CELL, CELL);
+        }
+      }
+
+      // Marcador de salida en fila 2 derecha
+      const exitY = EXIT_ROW * CELL + 6;
+      ctx.fillStyle = "rgba(34, 197, 94, 0.25)";
+      ctx.fillRect(canvas.width - 8, exitY, 8, CELL - 12);
+
+      // Bloques
+      for (const b of blocks) {
+        const pad = 5;
+        const x = b.c * CELL + pad;
+        const y = b.r * CELL + pad;
+        const w = (b.orient === "h" ? b.len : 1) * CELL - pad * 2;
+        const h = (b.orient === "v" ? b.len : 1) * CELL - pad * 2;
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.roundRect(x, y, w, h, 10);
+
+        if (b.isTarget) {
+          ctx.fillStyle = "#dc2626";
+          ctx.fill();
+          ctx.lineWidth = 2.5;
+          ctx.strokeStyle = "#fca5a5";
+          ctx.stroke();
+        } else {
+          ctx.fillStyle = "#b47b44";
+          ctx.fill();
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = "#f3d2a2";
+          ctx.stroke();
+        }
+
+        // Pequeña ranura decorativa en el centro
+        ctx.fillStyle = "rgba(0, 0, 0, 0.22)";
+        if (b.orient === "h") {
+          ctx.fillRect(x + w * 0.2, y + h * 0.42, w * 0.6, h * 0.16);
+        } else {
+          ctx.fillRect(x + w * 0.42, y + h * 0.2, w * 0.16, h * 0.6);
+        }
+        ctx.restore();
+      }
+
+      if (wonCurrent) {
+        ctx.save();
+        ctx.fillStyle = "rgba(23, 18, 14, 0.72)";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = "#fde68a";
+        ctx.font = "900 26px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("¡Bloque liberado! 🎉", canvas.width / 2, canvas.height / 2 - 8);
+        ctx.font = "700 15px system-ui, sans-serif";
+        ctx.fillStyle = "#86efac";
+        ctx.fillText(`Resuelto en ${moves} movimientos`, canvas.width / 2, canvas.height / 2 + 22);
+        ctx.restore();
+      }
+    }
+
+    undoBtn.addEventListener("click", undo);
+    resetBtn.addEventListener("click", () => loadPuzzle(currentIdx));
+
+    window.addEventListener("keydown", (e) => {
+      if (e.key.toLowerCase() === "z") undo();
+    });
+
+    loadPuzzle(0);
+  </script>
+</body>
+</html>

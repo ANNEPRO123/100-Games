@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cara Interactiva</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #10141c;
+      color: #e6edf3;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      user-select: none;
+    }
+
+    canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      touch-action: none;
+      cursor: grab;
+    }
+
+    canvas:active {
+      cursor: grabbing;
+    }
+
+    .hud {
+      position: fixed;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(18, 24, 36, 0.86);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 12px;
+      padding: 8px 16px;
+      font-size: 12px;
+      color: #c9d1d9;
+      pointer-events: none;
+      text-align: center;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    }
+
+    .hud strong {
+      color: #ffd43b;
+    }
+  </style>
+</head>
+<body>
+  <div class="hud">
+    <strong>Ojos:</strong> tocar = parpadea / mucho = rojo · <strong>Boca:</strong> tocar mucho = lengua · <strong>Frente:</strong> acariciar · <strong>Mejillas / Papada:</strong> estirar o presionar = moretón
+  </div>
+  <canvas id="canvas"></canvas>
+
+  <script>
+    const canvas = document.getElementById("canvas");
+    const ctx = canvas.getContext("2d");
+
+    let width = 0;
+    let height = 0;
+
+    // Geometría base de la cara (se recalcula al redimensionar)
+    const face = {
+      cx: 0,
+      cy: 0,
+      radius: 150
+    };
+
+    const pointer = {
+      x: -9999,
+      y: -9999,
+      prevX: -9999,
+      prevY: -9999,
+      down: false,
+      activeZone: null // "leftCheek" | "rightCheek" | "chin" | "forehead" | null
+    };
+
+    // Estado de los ojos
+    const eyes = {
+      left: {
+        side: -1,
+        blink: 0,          // 0 = abierto, 1 = cerrado
+        blinkVel: 0,
+        redness: 0,        // 0..1
+        touchHeat: 0,
+        lastTouchTime: 0
+      },
+      right: {
+        side: 1,
+        blink: 0,
+        blinkVel: 0,
+        redness: 0,
+        touchHeat: 0,
+        lastTouchTime: 0
+      }
+    };
+
+    // Estado de la boca y lengua
+    const mouth = {
+      pokeCount: 0,
+      lastPokeTime: 0,
+      tongueOut: 0,      // 0..1
+      tongueTarget: 0,
+      tongueTimer: 0
+    };
+
+    // Caricias en la frente
+    const forehead = {
+      rubEnergy: 0,      // 0..1
+      blush: 0,          // 0..1
+      sparkleTimer: 0
+    };
+
+    // Estiramiento elástico de mejillas y moretones (mejillas + papada)
+    const softParts = {
+      leftCheek: {
+        stretchX: 0, stretchY: 0,
+        velX: 0, velY: 0,
+        bruise: 0,
+        pressAccum: 0
+      },
+      rightCheek: {
+        stretchX: 0, stretchY: 0,
+        velX: 0, velY: 0,
+        bruise: 0,
+        pressAccum: 0
+      },
+      chin: {
+        stretchX: 0, stretchY: 0,
+        velX: 0, velY: 0,
+        bruise: 0,
+        pressAccum: 0
+      }
+    };
+
+    function resize() {
+      const dpr = window.devicePixelRatio || 1;
+      width = window.innerWidth;
+      height = window.innerHeight;
+      canvas.width = Math.floor(width * dpr);
+      canvas.height = Math.floor(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      face.cx = width * 0.5;
+      face.cy = height * 0.48;
+      face.radius = Math.max(95, Math.min(185, Math.min(width, height) * 0.24));
+    }
+
+    function getEyeCenter(eye) {
+      return {
+        x: face.cx + eye.side * face.radius * 0.36,
+        y: face.cy - face.radius * 0.18
+      };
+    }
+
+    function getEyeRadius() {
+      return face.radius * 0.16;
+    }
+
+    function getMouthCenter() {
+      return {
+        x: face.cx,
+        y: face.cy + face.radius * 0.34
+      };
+    }
+
+    function getCheekAnchor(side) {
+      return {
+        x: face.cx + side * face.radius * 0.64,
+        y: face.cy + face.radius * 0.14
+      };
+    }
+
+    function getChinAnchor() {
+      return {
+        x: face.cx,
+        y: face.cy + face.radius * 0.96
+      };
+    }
+
+    function getForeheadBounds() {
+      return {
+        x: face.cx,
+        y: face.cy - face.radius * 0.64,
+        rx: face.radius * 0.52,
+        ry: face.radius * 0.28
+      };
+    }
+
+    function triggerBlink(eye, strength = 1) {
+      eye.blink = Math.max(eye.blink, 0.85 * strength);
+      eye.blinkVel = 9;
+    }
+
+    function pokeEye(eye, nowSec) {
+      triggerBlink(eye, 1);
+      const sinceLast = nowSec - eye.lastTouchTime;
+      eye.lastTouchTime = nowSec;
+
+      // Si toca repetidamente en poco tiempo, sube el calor y se pone rojo
+      const heatGain = sinceLast < 0.75 ? 0.34 : 0.18;
+      eye.touchHeat = Math.min(1.4, eye.touchHeat + heatGain);
+      if (eye.touchHeat >= 0.55) {
+        eye.redness = Math.min(1, eye.redness + 0.45);
+      }
+    }
+
+    function pokeMouth(nowSec) {
+      if (nowSec - mouth.lastPokeTime > 1.4) {
+        mouth.pokeCount = 0;
+      }
+      mouth.lastPokeTime = nowSec;
+      mouth.pokeCount++;
+      mouth.tongueTarget = Math.min(1, mouth.tongueTarget + 0.35);
+
+      if (mouth.pokeCount >= 3) {
+        mouth.tongueTarget = 1;
+        mouth.tongueTimer = 1.6;
+        mouth.pokeCount = 0;
+      }
+    }
+
+    function addBruise(part, amount) {
+      part.bruise = Math.min(1, part.bruise + amount);
+    }
+
+    function detectZone(x, y) {
+      const r = face.radius;
+      const leftCheekPos = getCheekAnchor(-1);
+      const rightCheekPos = getCheekAnchor(1);
+      const chinPos = getChinAnchor();
+      const fh = getForeheadBounds();
+
+      if (Math.hypot(x - leftCheekPos.x, y - leftCheekPos.y) <= r * 0.34) {
+        return "leftCheek";
+      }
+      if (Math.hypot(x - rightCheekPos.x, y - rightCheekPos.y) <= r * 0.34) {
+        return "rightCheek";
+      }
+      if (Math.hypot(x - chinPos.x, y - chinPos.y) <= r * 0.34) {
+        return "chin";
+      }
+
+      const normFx = (x - fh.x) / fh.rx;
+      const normFy = (y - fh.y) / fh.ry;
+      if (normFx * normFx + normFy * normFy <= 1.1) {
+        return "forehead";
+      }
+
+      return null;
+    }
+
+    function handleTapOrPress(x, y) {
+      const nowSec = performance.now() / 1000;
+      const eyeR = getEyeRadius();
+
+      // Revisar ojo izquierdo y derecho
+      for (const key of ["left", "right"]) {
+        const eye = eyes[key];
+        const center = getEyeCenter(eye);
+        if (Math.hypot(x - center.x, y - center.y) <= eyeR * 1.45) {
+          pokeEye(eye, nowSec);
+          return;
+        }
+      }
+
+      // Revisar boca
+      const m = getMouthCenter();
+      if (
+        Math.abs(x - m.x) <= face.radius * 0.42 &&
+        Math.abs(y - m.y) <= face.radius * 0.24
+      ) {
+        pokeMouth(nowSec);
+        return;
+      }
+
+      // Revisar mejillas o papada para golpe/presión inmediata
+      const zone = detectZone(x, y);
+      if (zone === "leftCheek") {
+        addBruise(softParts.leftCheek, 0.24);
+        softParts.leftCheek.pressAccum += 0.35;
+      } else if (zone === "rightCheek") {
+        addBruise(softParts.rightCheek, 0.24);
+        softParts.rightCheek.pressAccum += 0.35;
+      } else if (zone === "chin") {
+        addBruise(softParts.chin, 0.28);
+        softParts.chin.pressAccum += 0.4;
+      }
+    }
+
+    canvas.addEventListener("pointerdown", (e) => {
+      pointer.down = true;
+      pointer.x = e.clientX;
+      pointer.y = e.clientY;
+      pointer.prevX = e.clientX;
+      pointer.prevY = e.clientY;
+      pointer.activeZone = detectZone(e.clientX, e.clientY);
+      handleTapOrPress(e.clientX, e.clientY);
+    });
+
+    canvas.addEventListener("pointermove", (e) => {
+      const nx = e.clientX;
+      const ny = e.clientY;
+
+      if (pointer.prevX < -1000) {
+        pointer.prevX = nx;
+        pointer.prevY = ny;
+      }
+
+      const dx = nx - pointer.prevX;
+      const dy = ny - pointer.prevY;
+      const moveDist = Math.hypot(dx, dy);
+
+      // Acariciar la frente al pasar el puntero por encima
+      const fh = getForeheadBounds();
+      const normFx = (nx - fh.x) / fh.rx;
+      const normFy = (ny - fh.y) / fh.ry;
+      if (normFx * normFx + normFy * normFy <= 1.25 && moveDist > 1.5) {
+        forehead.rubEnergy = Math.min(1, forehead.rubEnergy + moveDist * 0.012);
+        forehead.blush = Math.min(1, forehead.blush + moveDist * 0.008);
+        forehead.sparkleTimer = 0.35;
+      }
+
+      // Estirar mejillas o papada al arrastrar presionando
+      if (pointer.down) {
+        const maxPull = face.radius * 0.42;
+        if (pointer.activeZone === "leftCheek") {
+          const part = softParts.leftCheek;
+          part.stretchX = Math.max(-maxPull, Math.min(maxPull, part.stretchX + dx * 0.85));
+          part.stretchY = Math.max(-maxPull, Math.min(maxPull, part.stretchY + dy * 0.85));
+          part.pressAccum += moveDist * 0.004;
+          if (part.pressAccum >= 0.45) {
+            addBruise(part, 0.16);
+            part.pressAccum = 0;
+          }
+        } else if (pointer.activeZone === "rightCheek") {
+          const part = softParts.rightCheek;
+          part.stretchX = Math.max(-maxPull, Math.min(maxPull, part.stretchX + dx * 0.85));
+          part.stretchY = Math.max(-maxPull, Math.min(maxPull, part.stretchY + dy * 0.85));
+          part.pressAccum += moveDist * 0.004;
+          if (part.pressAccum >= 0.45) {
+            addBruise(part, 0.16);
+            part.pressAccum = 0;
+          }
+        } else if (pointer.activeZone === "chin") {
+          const part = softParts.chin;
+          part.stretchX = Math.max(-maxPull * 0.7, Math.min(maxPull * 0.7, part.stretchX + dx * 0.65));
+          part.stretchY = Math.max(-maxPull * 0.5, Math.min(maxPull, part.stretchY + dy * 0.85));
+          part.pressAccum += moveDist * 0.0045;
+          if (part.pressAccum >= 0.45) {
+            addBruise(part, 0.18);
+            part.pressAccum = 0;
+          }
+        }
+      }
+
+      pointer.x = nx;
+      pointer.y = ny;
+      pointer.prevX = nx;
+      pointer.prevY = ny;
+    });
+
+    function releasePointer() {
+      pointer.down = false;
+      pointer.activeZone = null;
+      softParts.leftCheek.pressAccum = 0;
+      softParts.rightCheek.pressAccum = 0;
+      softParts.chin.pressAccum = 0;
+    }
+
+    window.addEventListener("pointerup", releasePointer);
+    window.addEventListener("pointercancel", releasePointer);
+
+    function updateSpring(part, isDragged, dt) {
+      if (!isDragged) {
+        const stiffness = 140;
+        const damping = 12;
+        const ax = -stiffness * part.stretchX - damping * part.velX;
+        const ay = -stiffness * part.stretchY - damping * part.velY;
+        part.velX += ax * dt;
+        part.velY += ay * dt;
+        part.stretchX += part.velX * dt;
+        part.stretchY += part.velY * dt;
+      } else {
+        part.velX = 0;
+        part.velY = 0;
+      }
+
+      // Los moretones se van curando poco a poco con el tiempo
+      part.bruise = Math.max(0, part.bruise - dt * 0.085);
+    }
+
+    function updateEye(eye, dt) {
+      eye.touchHeat = Math.max(0, eye.touchHeat - dt * 0.22);
+      // El ojo rojo tarda un poco más en recuperarse
+      const recoveryRate = eye.touchHeat > 0.35 ? 0.03 : 0.16;
+      eye.redness = Math.max(0, eye.redness - dt * recoveryRate);
+
+      if (eye.blink > 0 || eye.blinkVel !== 0) {
+        const springK = 220;
+        const damp = 18;
+        const accel = -springK * eye.blink - damp * eye.blinkVel;
+        eye.blinkVel += accel * dt;
+        eye.blink += eye.blinkVel * dt;
+
+        if (eye.blink <= 0 && Math.abs(eye.blinkVel) < 0.2) {
+          eye.blink = 0;
+          eye.blinkVel = 0;
+        }
+      }
+    }
+
+    function update(dt) {
+      updateSpring(softParts.leftCheek, pointer.down && pointer.activeZone === "leftCheek", dt);
+      updateSpring(softParts.rightCheek, pointer.down && pointer.activeZone === "rightCheek", dt);
+      updateSpring(softParts.chin, pointer.down && pointer.activeZone === "chin", dt);
+
+      updateEye(eyes.left, dt);
+      updateEye(eyes.right, dt);
+
+      // Lengua
+      if (mouth.tongueTimer > 0) {
+        mouth.tongueTimer = Math.max(0, mouth.tongueTimer - dt);
+        if (mouth.tongueTimer === 0) {
+          mouth.tongueTarget = 0;
+        }
+      } else {
+        mouth.tongueTarget = Math.max(0, mouth.tongueTarget - dt * 0.45);
+      }
+      mouth.tongueOut += (mouth.tongueTarget - mouth.tongueOut) * Math.min(1, dt * 12);
+
+      // Frente acariciada
+      forehead.rubEnergy = Math.max(0, forehead.rubEnergy - dt * 1.4);
+      forehead.blush = Math.max(0, forehead.blush - dt * 0.14);
+      forehead.sparkleTimer = Math.max(0, forehead.sparkleTimer - dt);
+    }
+
+    function drawHeadWithDeformation() {
+      const { cx, cy, radius } = face;
+      const lc = softParts.leftCheek;
+      const rc = softParts.rightCheek;
+      const ch = softParts.chin;
+
+      // Deformación sutil en el contorno para que estirar mejillas o papada se note en la silueta
+      const leftBulgeX = Math.min(0, lc.stretchX) * 0.65;
+      const rightBulgeX = Math.max(0, rc.stretchX) * 0.65;
+      const chinBulgeY = Math.max(0, ch.stretchY) * 0.75 + ch.bruise * 8;
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - radius);
+
+      // Lado derecho y mejilla derecha
+      ctx.bezierCurveTo(
+        cx + radius * 0.65, cy - radius,
+        cx + radius + rightBulgeX, cy - radius * 0.25 + rc.stretchY * 0.35,
+        cx + radius + rightBulgeX, cy + radius * 0.22 + rc.stretchY * 0.55
+      );
+
+      // Bajada hacia la papada
+      ctx.bezierCurveTo(
+        cx + radius * 0.92 + rightBulgeX * 0.5, cy + radius * 0.78,
+        cx + radius * 0.52 + ch.stretchX * 0.4, cy + radius + chinBulgeY,
+        cx + ch.stretchX * 0.5, cy + radius + chinBulgeY
+      );
+
+      // Subida por papada y mejilla izquierda
+      ctx.bezierCurveTo(
+        cx - radius * 0.52 + ch.stretchX * 0.4, cy + radius + chinBulgeY,
+        cx - radius * 0.92 + leftBulgeX * 0.5, cy + radius * 0.78,
+        cx - radius + leftBulgeX, cy + radius * 0.22 + lc.stretchY * 0.55
+      );
+
+      // Lado izquierdo hacia arriba
+      ctx.bezierCurveTo(
+        cx - radius + leftBulgeX, cy - radius * 0.25 + lc.stretchY * 0.35,
+        cx - radius * 0.65, cy - radius,
+        cx, cy - radius
+      );
+
+      ctx.closePath();
+
+      // Gradiente amarillo tipo cara sonriente
+      const grad = ctx.createRadialGradient(
+        cx - radius * 0.25,
+        cy - radius * 0.3,
+        radius * 0.1,
+        cx,
+        cy,
+        radius * 1.15
+      );
+      grad.addColorStop(0, "#ffe066");
+      grad.addColorStop(0.75, "#ffd43b");
+      grad.addColorStop(1, "#f59f00");
+
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      // Recortar interior de la cara para pintar rubor y moretones encima
+      ctx.save();
+      ctx.clip();
+
+      // Rubor cálido en frente/mejillas al acariciar la frente
+      if (forehead.blush > 0.02) {
+        ctx.fillStyle = `rgba(255, 110, 110, ${forehead.blush * 0.28})`;
+        ctx.beginPath();
+        ctx.ellipse(cx - radius * 0.46, cy + radius * 0.06, radius * 0.22, radius * 0.13, 0, 0, Math.PI * 2);
+        ctx.ellipse(cx + radius * 0.46, cy + radius * 0.06, radius * 0.22, radius * 0.13, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Moretón morado mejilla izquierda
+      if (lc.bruise > 0.01) {
+        const bx = cx - radius * 0.62 + lc.stretchX * 0.7;
+        const by = cy + radius * 0.16 + lc.stretchY * 0.7;
+        const br = radius * (0.22 + lc.bruise * 0.12);
+        const bg = ctx.createRadialGradient(bx, by, 2, bx, by, br);
+        bg.addColorStop(0, `rgba(112, 34, 158, ${lc.bruise * 0.78})`);
+        bg.addColorStop(0.65, `rgba(88, 28, 135, ${lc.bruise * 0.45})`);
+        bg.addColorStop(1, "rgba(88, 28, 135, 0)");
+        ctx.fillStyle = bg;
+        ctx.beginPath();
+        ctx.arc(bx, by, br, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Moretón morado mejilla derecha
+      if (rc.bruise > 0.01) {
+        const bx = cx + radius * 0.62 + rc.stretchX * 0.7;
+        const by = cy + radius * 0.16 + rc.stretchY * 0.7;
+        const br = radius * (0.22 + rc.bruise * 0.12);
+        const bg = ctx.createRadialGradient(bx, by, 2, bx, by, br);
+        bg.addColorStop(0, `rgba(112, 34, 158, ${rc.bruise * 0.78})`);
+        bg.addColorStop(0.65, `rgba(88, 28, 135, ${rc.bruise * 0.45})`);
+        bg.addColorStop(1, "rgba(88, 28, 135, 0)");
+        ctx.fillStyle = bg;
+        ctx.beginPath();
+        ctx.arc(bx, by, br, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Moretón morado en la papada
+      if (ch.bruise > 0.01) {
+        const bx = cx + ch.stretchX * 0.6;
+        const by = cy + radius * 0.84 + ch.stretchY * 0.6;
+        const br = radius * (0.24 + ch.bruise * 0.14);
+        const bg = ctx.createRadialGradient(bx, by, 2, bx, by, br);
+        bg.addColorStop(0, `rgba(102, 26, 150, ${ch.bruise * 0.82})`);
+        bg.addColorStop(0.65, `rgba(76, 20, 120, ${ch.bruise * 0.48})`);
+        bg.addColorStop(1, "rgba(76, 20, 120, 0)");
+        ctx.fillStyle = bg;
+        ctx.beginPath();
+        ctx.arc(bx, by, br, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.restore();
+
+      // Borde de la cara
+      ctx.lineWidth = Math.max(3, radius * 0.032);
+      ctx.strokeStyle = "#b57600";
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawEyes() {
+      const r = getEyeRadius();
+
+      for (const key of ["left", "right"]) {
+        const eye = eyes[key];
+        const center = getEyeCenter(eye);
+        const closedFactor = Math.max(0, Math.min(1, eye.blink));
+
+        ctx.save();
+        ctx.translate(center.x, center.y);
+
+        // Esclerótica (se torna roja temporalmente si lo tocas mucho)
+        const redAmount = eye.redness;
+        const redChannel = 255;
+        const greenChannel = Math.round(250 - redAmount * 155);
+        const blueChannel = Math.round(240 - redAmount * 155);
+
+        ctx.fillStyle = `rgb(${redChannel}, ${greenChannel}, ${blueChannel})`;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, r * 0.85, r * 1.05, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Venitas sutiles cuando está rojo
+        if (redAmount > 0.25) {
+          ctx.strokeStyle = `rgba(210, 25, 45, ${redAmount * 0.7})`;
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.moveTo(-r * 0.65, -r * 0.2);
+          ctx.lineTo(-r * 0.2, -r * 0.05);
+          ctx.moveTo(r * 0.65, r * 0.15);
+          ctx.lineTo(r * 0.22, r * 0.05);
+          ctx.stroke();
+        }
+
+        // Pupila oscura
+        ctx.fillStyle = "#1b1f2a";
+        ctx.beginPath();
+        ctx.arc(0, r * 0.06, r * 0.42, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Brillo del ojo
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(-r * 0.14, -r * 0.15, r * 0.15, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Párpado superior que baja al parpadear
+        if (closedFactor > 0.02) {
+          ctx.fillStyle = "#f5b014";
+          ctx.beginPath();
+          ctx.ellipse(
+            0,
+            -r * 1.05 + r * 2.1 * closedFactor,
+            r * 0.92,
+            r * 1.08,
+            0,
+            0,
+            Math.PI * 2
+          );
+          ctx.fill();
+
+          ctx.strokeStyle = "#5c3d00";
+          ctx.lineWidth = Math.max(2, r * 0.14);
+          ctx.beginPath();
+          ctx.moveTo(-r * 0.85, -r * 1.05 + r * 2.1 * closedFactor + r * 0.85);
+          ctx.quadraticCurveTo(
+            0,
+            -r * 1.05 + r * 2.1 * closedFactor + r * 1.15,
+            r * 0.85,
+            -r * 1.05 + r * 2.1 * closedFactor + r * 0.85
+          );
+          ctx.stroke();
+        }
+
+        // Borde del ojo
+        ctx.strokeStyle = "#5c3d00";
+        ctx.lineWidth = Math.max(2, r * 0.12);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, r * 0.85, r * 1.05, 0, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.restore();
+      }
+    }
+
+    function drawMouthAndTongue() {
+      const m = getMouthCenter();
+      const w = face.radius * 0.42;
+      const smileDepth = face.radius * 0.22;
+
+      ctx.save();
+      ctx.translate(m.x, m.y);
+
+      // Lengua saliendo por debajo de la sonrisa
+      if (mouth.tongueOut > 0.03) {
+        const tLen = face.radius * 0.34 * mouth.tongueOut;
+        const tWidth = face.radius * 0.15 * Math.min(1, 0.5 + mouth.tongueOut * 0.7);
+
+        ctx.fillStyle = "#ff6b81";
+        ctx.strokeStyle = "#6e1b2a";
+        ctx.lineWidth = Math.max(2, face.radius * 0.02);
+
+        ctx.beginPath();
+        ctx.moveTo(-tWidth, smileDepth * 0.65);
+        ctx.quadraticCurveTo(-tWidth * 1.05, smileDepth * 0.65 + tLen, 0, smileDepth * 0.65 + tLen + tWidth * 0.35);
+        ctx.quadraticCurveTo(tWidth * 1.05, smileDepth * 0.65 + tLen, tWidth, smileDepth * 0.65);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Surco central de la lengua
+        ctx.beginPath();
+        ctx.moveTo(0, smileDepth * 0.65 + tLen * 0.15);
+        ctx.lineTo(0, smileDepth * 0.65 + tLen * 0.82);
+        ctx.stroke();
+      }
+
+      // Sonrisa
+      ctx.strokeStyle = "#4a2c00";
+      ctx.lineWidth = Math.max(3, face.radius * 0.036);
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(-w, -smileDepth * 0.2);
+      ctx.quadraticCurveTo(0, smileDepth * 1.35, w, -smileDepth * 0.2);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    function drawForeheadEffect() {
+      if (forehead.rubEnergy <= 0.05 && forehead.sparkleTimer <= 0) return;
+
+      const fh = getForeheadBounds();
+      const alpha = Math.max(forehead.rubEnergy, forehead.sparkleTimer * 2.2);
+
+      ctx.save();
+      ctx.strokeStyle = `rgba(255, 255, 255, ${Math.min(0.85, alpha)})`;
+      ctx.lineWidth = 2;
+      ctx.lineCap = "round";
+
+      // Pequeñas líneas/destellos de caricia en la frente
+      const yTop = fh.y - fh.ry * 0.35;
+      ctx.beginPath();
+      ctx.moveTo(fh.x - fh.rx * 0.45, yTop);
+      ctx.quadraticCurveTo(fh.x, yTop - 10, fh.x + fh.rx * 0.45, yTop);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    function render() {
+      ctx.clearRect(0, 0, width, height);
+      drawHeadWithDeformation();
+      drawForeheadEffect();
+      drawEyes();
+      drawMouthAndTongue();
+    }
+
+    let lastTime = performance.now();
+    function loop(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      update(dt);
+      render();
+      requestAnimationFrame(loop);
+    }
+
+    window.addEventListener("resize", resize);
+    resize();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>

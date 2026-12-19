@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sandbox de Elementos</title>
+  <style>
+    :root {
+      --bg: #0f1217;
+      --panel: #181d26;
+      --border: rgba(255, 255, 255, 0.09);
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --accent: #38bdf8;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 0.9rem;
+      padding: 1rem;
+      background: radial-gradient(circle at top, #1b2230, var(--bg));
+      color: var(--text);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      background: var(--panel);
+      padding: 0.65rem 0.9rem;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.35);
+    }
+
+    .tool-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      padding: 0.45rem 0.75rem;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text);
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.06s ease, background 0.12s ease, border-color 0.12s ease;
+    }
+
+    .tool-btn:hover {
+      background: rgba(255, 255, 255, 0.09);
+    }
+
+    .tool-btn:active {
+      transform: scale(0.97);
+    }
+
+    .tool-btn.active {
+      background: rgba(56, 189, 248, 0.16);
+      border-color: var(--accent);
+      color: #e0f2fe;
+    }
+
+    .swatch {
+      width: 13px;
+      height: 13px;
+      border-radius: 3px;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      flex-shrink: 0;
+    }
+
+    .sub-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 1rem;
+      background: var(--panel);
+      padding: 0.55rem 1rem;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    label {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+    }
+
+    input[type="range"] {
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .action-btn {
+      padding: 0.38rem 0.7rem;
+      border-radius: 7px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text);
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .action-btn:hover {
+      background: rgba(255, 255, 255, 0.12);
+    }
+
+    .canvas-wrap {
+      border-radius: 14px;
+      overflow: hidden;
+      border: 2px solid rgba(255, 255, 255, 0.12);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+      background: #090b0f;
+      max-width: 100%;
+    }
+
+    canvas {
+      display: block;
+      width: 720px;
+      max-width: 100%;
+      height: auto;
+      aspect-ratio: 4 / 3;
+      image-rendering: pixelated;
+      touch-action: none;
+      cursor: crosshair;
+    }
+
+    .hint {
+      margin: 0;
+      font-size: 0.82rem;
+      color: var(--muted);
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar" id="toolbar">
+    <button class="tool-btn active" data-tool="water">
+      <span class="swatch" style="background:#38bdf8;"></span>Agua
+    </button>
+    <button class="tool-btn" data-tool="wood">
+      <span class="swatch" style="background:#8b5a2b;"></span>Madera
+    </button>
+    <button class="tool-btn" data-tool="fire">
+      <span class="swatch" style="background:#ff5a1f;"></span>Fuego
+    </button>
+    <button class="tool-btn" data-tool="smoke">
+      <span class="swatch" style="background:#6b7280;"></span>Humo
+    </button>
+    <button class="tool-btn" data-tool="brick">
+      <span class="swatch" style="background:#b94a3e;"></span>Ladrillo
+    </button>
+    <button class="tool-btn" data-tool="eraser">
+      <span class="swatch" style="background:#111827;"></span>Borrador
+    </button>
+  </div>
+
+  <div class="sub-controls">
+    <label>
+      Pincel: <strong id="brushValue">4</strong>
+      <input id="brushSize" type="range" min="1" max="12" value="4" />
+    </label>
+    <button class="action-btn" id="clearBtn" type="button">Limpiar todo</button>
+  </div>
+
+  <div class="canvas-wrap">
+    <canvas id="world" width="240" height="180"></canvas>
+  </div>
+
+  <p class="hint">
+    Arrastra para pintar. El fuego quema la madera, genera humo y se apaga con el agua.
+  </p>
+
+  <script>
+    const EMPTY = 0;
+    const WATER = 1;
+    const WOOD  = 2;
+    const FIRE  = 3;
+    const SMOKE = 4;
+    const BRICK = 5;
+
+    const canvas = document.getElementById("world");
+    const ctx = canvas.getContext("2d");
+    const width = canvas.width;
+    const height = canvas.height;
+    const size = width * height;
+
+    let grid = new Uint8Array(size);
+    let life = new Uint8Array(size);
+    let updated = new Uint8Array(size);
+
+    const imgData = ctx.createImageData(width, height);
+    const pixels = imgData.data;
+
+    let currentTool = WATER;
+    let brushSize = 4;
+    let isDrawing = false;
+    let lastPos = null;
+
+    const toolMap = {
+      water: WATER,
+      wood: WOOD,
+      fire: FIRE,
+      smoke: SMOKE,
+      brick: BRICK,
+      eraser: EMPTY
+    };
+
+    document.querySelectorAll(".tool-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tool-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        currentTool = toolMap[btn.dataset.tool];
+      });
+    });
+
+    const brushInput = document.getElementById("brushSize");
+    const brushValue = document.getElementById("brushValue");
+    brushInput.addEventListener("input", () => {
+      brushSize = parseInt(brushInput.value, 10);
+      brushValue.textContent = brushSize;
+    });
+
+    document.getElementById("clearBtn").addEventListener("click", () => {
+      grid.fill(EMPTY);
+      life.fill(0);
+    });
+
+    function idx(x, y) {
+      return y * width + x;
+    }
+
+    function inBounds(x, y) {
+      return x >= 0 && x < width && y >= 0 && y < height;
+    }
+
+    function swap(i, j) {
+      const tmpType = grid[i];
+      const tmpLife = life[i];
+      grid[i] = grid[j];
+      life[i] = life[j];
+      grid[j] = tmpType;
+      life[j] = tmpLife;
+      updated[i] = 1;
+      updated[j] = 1;
+    }
+
+    function setCell(x, y, type) {
+      if (!inBounds(x, y)) return;
+      const i = idx(x, y);
+
+      if (type === EMPTY) {
+        grid[i] = EMPTY;
+        life[i] = 0;
+        return;
+      }
+
+      if (type === FIRE) {
+        // El fuego no reemplaza ladrillo; sobre agua se extingue
+        if (grid[i] === BRICK) return;
+        if (grid[i] === WATER) {
+          grid[i] = SMOKE;
+          life[i] = 45 + Math.floor(Math.random() * 35);
+          return;
+        }
+        grid[i] = FIRE;
+        life[i] = 22 + Math.floor(Math.random() * 28);
+        return;
+      }
+
+      if (type === SMOKE) {
+        if (grid[i] === EMPTY || grid[i] === FIRE) {
+          grid[i] = SMOKE;
+          life[i] = 55 + Math.floor(Math.random() * 55);
+        }
+        return;
+      }
+
+      // Agua, madera o ladrillo se colocan si está vacío (o agua sobre fuego/humo)
+      if (grid[i] === EMPTY || (type === WATER && (grid[i] === FIRE || grid[i] === SMOKE))) {
+        grid[i] = type;
+        life[i] = 0;
+      }
+    }
+
+    function paintAt(cx, cy) {
+      const r = brushSize;
+      const r2 = r * r;
+      for (let dy = -r; dy <= r; dy++) {
+        for (let dx = -r; dx <= r; dx++) {
+          if (dx * dx + dy * dy <= r2) {
+            if (currentTool === WATER && Math.random() < 0.72) continue;
+            if (currentTool === FIRE && Math.random() < 0.55) continue;
+            if (currentTool === SMOKE && Math.random() < 0.65) continue;
+            setCell(cx + dx, cy + dy, currentTool);
+          }
+        }
+      }
+    }
+
+    function paintLine(from, to) {
+      const dx = to.x - from.x;
+      const dy = to.y - from.y;
+      const steps = Math.max(Math.abs(dx), Math.abs(dy), 1);
+      for (let s = 0; s <= steps; s++) {
+        const x = Math.round(from.x + (dx * s) / steps);
+        const y = Math.round(from.y + (dy * s) / steps);
+        paintAt(x, y);
+      }
+    }
+
+    function getCanvasCoords(e) {
+      const rect = canvas.getBoundingClientRect();
+      const x = Math.floor(((e.clientX - rect.left) / rect.width) * width);
+      const y = Math.floor(((e.clientY - rect.top) / rect.height) * height);
+      return { x, y };
+    }
+
+    canvas.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      canvas.setPointerCapture(e.pointerId);
+      isDrawing = true;
+      const pos = getCanvasCoords(e);
+      lastPos = pos;
+      paintAt(pos.x, pos.y);
+    });
+
+    canvas.addEventListener("pointermove", (e) => {
+      if (!isDrawing) return;
+      const pos = getCanvasCoords(e);
+      paintLine(lastPos, pos);
+      lastPos = pos;
+    });
+
+    const stopDrawing = () => {
+      isDrawing = false;
+      lastPos = null;
+    };
+
+    canvas.addEventListener("pointerup", stopDrawing);
+    canvas.addEventListener("pointercancel", stopDrawing);
+
+    function stepSimulation() {
+      updated.fill(0);
+
+      // Recorrer de abajo hacia arriba para líquidos/caída
+      for (let y = height - 1; y >= 0; y--) {
+        const leftToRight = Math.random() < 0.5;
+        for (let stepX = 0; stepX < width; stepX++) {
+          const x = leftToRight ? stepX : width - 1 - stepX;
+          const i = idx(x, y);
+          if (updated[i]) continue;
+
+          const type = grid[i];
+          if (type === EMPTY || type === WOOD || type === BRICK) continue;
+
+          if (type === WATER) {
+            // 1. Caer hacia abajo
+            if (inBounds(x, y + 1)) {
+              const down = idx(x, y + 1);
+              if (grid[down] === EMPTY || grid[down] === SMOKE) {
+                swap(i, down);
+                continue;
+              }
+              if (grid[down] === FIRE) {
+                grid[down] = SMOKE;
+                life[down] = 45;
+                swap(i, down);
+                continue;
+              }
+            }
+
+            // 2. Diagonal abajo
+            const dir = Math.random() < 0.5 ? -1 : 1;
+            const diag1X = x + dir;
+            const diag2X = x - dir;
+            if (inBounds(diag1X, y + 1) && (grid[idx(diag1X, y + 1)] === EMPTY || grid[idx(diag1X, y + 1)] === FIRE)) {
+              const target = idx(diag1X, y + 1);
+              if (grid[target] === FIRE) {
+                grid[target] = SMOKE;
+                life[target] = 45;
+              }
+              swap(i, target);
+              continue;
+            }
+            if (inBounds(diag2X, y + 1) && (grid[idx(diag2X, y + 1)] === EMPTY || grid[idx(diag2X, y + 1)] === FIRE)) {
+              const target = idx(diag2X, y + 1);
+              if (grid[target] === FIRE) {
+                grid[target] = SMOKE;
+                life[target] = 45;
+              }
+              swap(i, target);
+              continue;
+            }
+
+            // 3. Fluir a los lados
+            const spread = 1 + Math.floor(Math.random() * 2);
+            for (let s = spread; s >= 1; s--) {
+              const side1X = x + dir * s;
+              if (inBounds(side1X, y) && grid[idx(side1X, y)] === EMPTY) {
+                swap(i, idx(side1X, y));
+                break;
+              }
+              const side2X = x - dir * s;
+              if (inBounds(side2X, y) && grid[idx(side2X, y)] === EMPTY) {
+                swap(i, idx(side2X, y));
+                break;
+              }
+            }
+          } else if (type === FIRE) {
+            if (life[i] <= 1) {
+              grid[i] = Math.random() < 0.45 ? SMOKE : EMPTY;
+              life[i] = grid[i] === SMOKE ? 40 + Math.floor(Math.random() * 35) : 0;
+              updated[i] = 1;
+              continue;
+            }
+            life[i]--;
+
+            // Interacción con vecinos: agua apaga, madera se quema
+            let extinguished = false;
+            for (let dy = -1; dy <= 1 && !extinguished; dy++) {
+              for (let dx = -1; dx <= 1; dx++) {
+                if (dx === 0 && dy === 0) continue;
+                const nx = x + dx;
+                const ny = y + dy;
+                if (!inBounds(nx, ny)) continue;
+                const ni = idx(nx, ny);
+
+                if (grid[ni] === WATER) {
+                  grid[i] = SMOKE;
+                  life[i] = 45;
+                  updated[i] = 1;
+                  extinguished = true;
+                  break;
+                }
+
+                if (grid[ni] === WOOD && Math.random() < 0.08) {
+                  grid[ni] = FIRE;
+                  life[ni] = 35 + Math.floor(Math.random() * 30);
+                  updated[ni] = 1;
+                }
+              }
+            }
+            if (extinguished) continue;
+
+            // Subir / parpadear hacia arriba
+            const driftX = x + (Math.floor(Math.random() * 3) - 1);
+            const targetY = y - 1;
+            if (inBounds(driftX, targetY)) {
+              const ti = idx(driftX, targetY);
+              if (grid[ti] === EMPTY || grid[ti] === SMOKE) {
+                swap(i, ti);
+              }
+            }
+          } else if (type === SMOKE) {
+            if (life[i] <= 1) {
+              grid[i] = EMPTY;
+              life[i] = 0;
+              updated[i] = 1;
+              continue;
+            }
+            life[i]--;
+
+            const driftX = x + (Math.floor(Math.random() * 3) - 1);
+            const targetY = y - 1;
+            if (inBounds(driftX, targetY) && grid[idx(driftX, targetY)] === EMPTY) {
+              swap(i, idx(driftX, targetY));
+            } else if (inBounds(driftX, y) && grid[idx(driftX, y)] === EMPTY && Math.random() < 0.5) {
+              swap(i, idx(driftX, y));
+            }
+          }
+        }
+      }
+    }
+
+    function render() {
+      for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+          const i = y * width + x;
+          const p = i * 4;
+          const type = grid[i];
+
+          if (type === EMPTY) {
+            pixels[p] = 9;
+            pixels[p + 1] = 11;
+            pixels[p + 2] = 15;
+            pixels[p + 3] = 255;
+          } else if (type === WATER) {
+            const wave = ((x + y) & 1) * 10;
+            pixels[p] = 24;
+            pixels[p + 1] = 155 + wave;
+            pixels[p + 2] = 235;
+            pixels[p + 3] = 255;
+          } else if (type === WOOD) {
+            const grain = (((x * 3 + y * 7) % 11) - 5) * 4;
+            pixels[p] = 139 + grain;
+            pixels[p + 1] = 90 + grain;
+            pixels[p + 2] = 43 + Math.floor(grain * 0.5);
+            pixels[p + 3] = 255;
+          } else if (type === FIRE) {
+            const flicker = Math.floor(Math.random() * 65);
+            pixels[p] = 255;
+            pixels[p + 1] = Math.min(255, 95 + flicker * 2);
+            pixels[p + 2] = Math.floor(flicker * 0.6);
+            pixels[p + 3] = 255;
+          } else if (type === SMOKE) {
+            const shade = 88 + ((x * 5 + y * 13) % 28);
+            pixels[p] = shade;
+            pixels[p + 1] = shade + 3;
+            pixels[p + 2] = shade + 8;
+            pixels[p + 3] = 255;
+          } else if (type === BRICK) {
+            const row = Math.floor(y / 6);
+            const offsetX = (row % 2) * 6;
+            const isMortar = (y % 6 === 0) || ((x + offsetX) % 12 === 0);
+            if (isMortar) {
+              pixels[p] = 148;
+              pixels[p + 1] = 152;
+              pixels[p + 2] = 158;
+            } else {
+              const varTone = (((x * 7 + y * 3) % 9) - 4) * 4;
+              pixels[p] = 185 + varTone;
+              pixels[p + 1] = 74 + Math.floor(varTone * 0.6);
+              pixels[p + 2] = 62 + Math.floor(varTone * 0.5);
+            }
+            pixels[p + 3] = 255;
+          }
+        }
+      }
+
+      ctx.putImageData(imgData, 0, 0);
+    }
+
+    function loop() {
+      stepSimulation();
+      render();
+      requestAnimationFrame(loop);
+    }
+
+    loop();
+  </script>
+</body>
+</html>

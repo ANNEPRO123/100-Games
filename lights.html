@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lights Out Retro</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: #0c1017;
+      color: #f3f4f6;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      padding: 16px;
+      gap: 12px;
+    }
+
+    .hud {
+      width: 420px;
+      max-width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      background: #151b26;
+      border: 1px solid #293448;
+      border-radius: 10px;
+      padding: 10px 16px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .hud div strong {
+      color: #facc15;
+      font-size: 16px;
+    }
+
+    button {
+      background: #38bdf8;
+      color: #082f49;
+      border: none;
+      border-radius: 8px;
+      padding: 7px 13px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: #7dd3fc;
+    }
+
+    .status {
+      width: 420px;
+      max-width: 100%;
+      text-align: center;
+      font-size: 14px;
+      font-weight: 700;
+      color: #e2e8f0;
+      min-height: 20px;
+    }
+
+    .board-wrapper {
+      width: 420px;
+      max-width: 100%;
+      aspect-ratio: 1 / 1;
+      background: #151b26;
+      border: 2px solid #293448;
+      border-radius: 14px;
+      padding: 14px;
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.58);
+    }
+
+    .grid {
+      width: 100%;
+      height: 100%;
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      grid-template-rows: repeat(5, 1fr);
+      gap: 10px;
+    }
+
+    .light-btn {
+      border-radius: 12px;
+      border: 2px solid #273449;
+      background: #0b1018;
+      cursor: pointer;
+      user-select: none;
+      transition: transform 0.08s ease, background 0.12s ease, box-shadow 0.12s ease;
+    }
+
+    .light-btn.on {
+      background: #facc15;
+      border-color: #fef08a;
+      box-shadow: 0 0 18px rgba(250, 204, 21, 0.45);
+    }
+
+    .light-btn:active {
+      transform: scale(0.95);
+    }
+
+    .controls-hint {
+      font-size: 12.5px;
+      color: #9ca3af;
+      text-align: center;
+      line-height: 1.45;
+    }
+  </style>
+</head>
+<body>
+  <div class="hud">
+    <div>Nivel: <strong id="level">1</strong></div>
+    <div>Movimientos: <strong id="moves">0</strong></div>
+    <div>Mejor: <strong id="best">--</strong></div>
+    <button id="resetBtn" type="button">Reiniciar</button>
+  </div>
+
+  <div id="status" class="status">Apaga todas las luces del tablero.</div>
+
+  <div class="board-wrapper">
+    <div id="grid" class="grid"></div>
+  </div>
+
+  <p class="controls-hint">
+    Alternar luces: <strong>Clic en casilla</strong> · Reiniciar nivel: <strong>R</strong>
+  </p>
+
+  <script>
+    const SIZE = 5;
+    const gridEl = document.getElementById("grid");
+    const levelEl = document.getElementById("level");
+    const movesEl = document.getElementById("moves");
+    const bestEl = document.getElementById("best");
+    const resetBtn = document.getElementById("resetBtn");
+    const statusEl = document.getElementById("status");
+
+    let board = [];
+    let initialBoard = [];
+    let level = 1;
+    let moves = 0;
+    let bestMoves = localStorage.getItem("lights_out_best")
+      ? Number(localStorage.getItem("lights_out_best"))
+      : null;
+    let solved = false;
+    let buttons = [];
+
+    function updateHud() {
+      levelEl.textContent = String(level);
+      movesEl.textContent = String(moves);
+      bestEl.textContent = bestMoves !== null ? String(bestMoves) : "--";
+    }
+
+    function toggleAt(r, c, targetBoard) {
+      const dirs = [
+        [0, 0],
+        [-1, 0],
+        [1, 0],
+        [0, -1],
+        [0, 1]
+      ];
+      for (const [dr, dc] of dirs) {
+        const nr = r + dr;
+        const nc = c + dc;
+        if (nr >= 0 && nr < SIZE && nc >= 0 && nc < SIZE) {
+          targetBoard[nr][nc] = !targetBoard[nr][nc];
+        }
+      }
+    }
+
+    function isAllOff(targetBoard) {
+      for (let r = 0; r < SIZE; r++) {
+        for (let c = 0; c < SIZE; c++) {
+          if (targetBoard[r][c]) return false;
+        }
+      }
+      return true;
+    }
+
+    function render() {
+      for (let r = 0; r < SIZE; r++) {
+        for (let c = 0; c < SIZE; c++) {
+          const btn = buttons[r * SIZE + c];
+          btn.className = board[r][c] ? "light-btn on" : "light-btn";
+        }
+      }
+    }
+
+    function generateLevel(lvl) {
+      // Generación partiendo de apagado y aplicando pulsaciones aleatorias garantiza solución
+      let grid = Array.from({ length: SIZE }, () => Array(SIZE).fill(false));
+      const presses = Math.min(12, 3 + lvl);
+      for (let i = 0; i < presses; i++) {
+        const r = Math.floor(Math.random() * SIZE);
+        const c = Math.floor(Math.random() * SIZE);
+        toggleAt(r, c, grid);
+      }
+      if (isAllOff(grid)) {
+        toggleAt(2, 2, grid);
+      }
+      initialBoard = grid.map((row) => [...row]);
+      board = grid.map((row) => [...row]);
+      moves = 0;
+      solved = false;
+      statusEl.textContent = `Nivel ${level}: apaga todas las luces.`;
+      updateHud();
+      render();
+    }
+
+    function restartCurrentLevel() {
+      board = initialBoard.map((row) => [...row]);
+      moves = 0;
+      solved = false;
+      statusEl.textContent = `Nivel ${level}: apaga todas las luces.`;
+      updateHud();
+      render();
+    }
+
+    function handleCellClick(r, c) {
+      if (solved) return;
+      toggleAt(r, c, board);
+      moves += 1;
+      updateHud();
+      render();
+
+      if (isAllOff(board)) {
+        solved = true;
+        if (bestMoves === null || moves < bestMoves) {
+          bestMoves = moves;
+          localStorage.setItem("lights_out_best", String(bestMoves));
+          updateHud();
+        }
+        statusEl.textContent = `¡Nivel ${level} resuelto en ${moves} movimientos!`;
+        setTimeout(() => {
+          if (solved) {
+            level += 1;
+            generateLevel(level);
+          }
+        }, 900);
+      }
+    }
+
+    function buildButtons() {
+      gridEl.innerHTML = "";
+      buttons = [];
+      for (let r = 0; r < SIZE; r++) {
+        for (let c = 0; c < SIZE; c++) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.addEventListener("click", () => handleCellClick(r, c));
+          gridEl.appendChild(btn);
+          buttons.push(btn);
+        }
+      }
+    }
+
+    resetBtn.addEventListener("click", restartCurrentLevel);
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key.toLowerCase() === "r") {
+        restartCurrentLevel();
+      }
+    });
+
+    buildButtons();
+    generateLevel(1);
+  </script>
+</body>
+</html>

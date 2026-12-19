@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dino Runner Retro</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: #0c1017;
+      color: #f3f4f6;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      padding: 16px;
+      gap: 12px;
+    }
+
+    .hud {
+      width: 640px;
+      max-width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      background: #151b26;
+      border: 1px solid #293448;
+      border-radius: 10px;
+      padding: 10px 16px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .hud div strong {
+      color: #4ade80;
+      font-size: 16px;
+    }
+
+    .board-wrapper {
+      position: relative;
+      width: 640px;
+      max-width: 100%;
+      aspect-ratio: 16 / 6;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 2px solid #293448;
+      background: #080d14;
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.58);
+    }
+
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(8, 13, 20, 0.85);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 20px;
+      gap: 12px;
+    }
+
+    .overlay.hidden {
+      display: none;
+    }
+
+    .overlay h1 {
+      font-size: 28px;
+      letter-spacing: 0.8px;
+    }
+
+    .overlay p {
+      font-size: 14px;
+      color: #cbd5e1;
+      max-width: 360px;
+      line-height: 1.45;
+    }
+
+    button {
+      background: #4ade80;
+      color: #052e16;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 20px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.08s ease, background 0.15s ease;
+    }
+
+    button:hover {
+      background: #86efac;
+    }
+
+    button:active {
+      transform: scale(0.97);
+    }
+
+    .controls-hint {
+      font-size: 12.5px;
+      color: #9ca3af;
+      text-align: center;
+      line-height: 1.45;
+    }
+  </style>
+</head>
+<body>
+  <div class="hud">
+    <div>Puntos: <strong id="score">0</strong></div>
+    <div>Récord: <strong id="best">0</strong></div>
+    <div>Velocidad: <strong id="speedLabel">1.0x</strong></div>
+  </div>
+
+  <div class="board-wrapper">
+    <canvas id="game" width="640" height="240"></canvas>
+    <div id="overlay" class="overlay">
+      <h1 id="titleText">DINO RUNNER</h1>
+      <p id="subtitleText">
+        Salta los obstáculos terrestres y agáchate si vienen amenazas a media altura.
+      </p>
+      <button id="startBtn" type="button">Jugar</button>
+    </div>
+  </div>
+
+  <p class="controls-hint">
+    Saltar: <strong>Espacio / ↑ / W</strong> · Agacharse: <strong>↓ / S</strong> · Pausar: <strong>P</strong> · Reiniciar: <strong>Enter</strong>
+  </p>
+
+  <script>
+    const canvas = document.getElementById("game");
+    const ctx = canvas.getContext("2d");
+    const scoreEl = document.getElementById("score");
+    const bestEl = document.getElementById("best");
+    const speedLabelEl = document.getElementById("speedLabel");
+    const overlay = document.getElementById("overlay");
+    const titleText = document.getElementById("titleText");
+    const subtitleText = document.getElementById("subtitleText");
+    const startBtn = document.getElementById("startBtn");
+
+    const GROUND_Y = 196;
+    const GRAVITY = 2250;
+    const JUMP_VEL = -740;
+    const BASE_SPEED = 320;
+    const MAX_SPEED = 740;
+
+    let dino = {
+      x: 74,
+      y: GROUND_Y,
+      w: 34,
+      h: 44,
+      crouchH: 26,
+      vy: 0,
+      onGround: true,
+      crouching: false,
+      runPhase: 0
+    };
+
+    let obstacles = [];
+    let groundOffset = 0;
+    let spawnTimer = 0.8;
+    let distancePx = 0;
+    let score = 0;
+    let speed = BASE_SPEED;
+    let bestScore = Number(localStorage.getItem("dino_runner_best") || 0);
+
+    let running = false;
+    let paused = false;
+    let gameOver = false;
+    let lastTime = 0;
+
+    bestEl.textContent = String(bestScore);
+
+    function updateHud() {
+      scoreEl.textContent = String(score);
+      speedLabelEl.textContent = `${(speed / BASE_SPEED).toFixed(1)}x`;
+      if (score > bestScore) {
+        bestScore = score;
+        bestEl.textContent = String(bestScore);
+        localStorage.setItem("dino_runner_best", String(bestScore));
+      }
+    }
+
+    function startNewGame() {
+      obstacles = [];
+      groundOffset = 0;
+      spawnTimer = 0.7;
+      distancePx = 0;
+      score = 0;
+      speed = BASE_SPEED;
+      gameOver = false;
+      paused = false;
+      running = true;
+
+      dino.y = GROUND_Y;
+      dino.vy = 0;
+      dino.onGround = true;
+      dino.crouching = false;
+      dino.runPhase = 0;
+
+      updateHud();
+      overlay.classList.add("hidden");
+      lastTime = performance.now();
+    }
+
+    function finishGame() {
+      gameOver = true;
+      running = false;
+      titleText.textContent = "GAME OVER";
+      subtitleText.textContent = `Puntuación final: ${score} · Récord: ${bestScore}`;
+      startBtn.textContent = "Jugar de nuevo";
+      overlay.classList.remove("hidden");
+    }
+
+    function togglePause() {
+      if (!running || gameOver) return;
+      paused = !paused;
+      if (paused) {
+        titleText.textContent = "PAUSA";
+        subtitleText.textContent = "Pulsa P o Continuar para seguir corriendo.";
+        startBtn.textContent = "Continuar";
+        overlay.classList.remove("hidden");
+      } else {
+        overlay.classList.add("hidden");
+        lastTime = performance.now();
+      }
+    }
+
+    function triggerJump() {
+      if (!running || paused || gameOver) return;
+      if (dino.onGround) {
+        dino.vy = JUMP_VEL;
+        dino.onGround = false;
+        dino.crouching = false;
+      }
+    }
+
+    function spawnObstacle() {
+      const highChance = score > 120 ? 0.32 : 0.12;
+      const isHigh = Math.random() < highChance;
+
+      if (isHigh) {
+        const w = 38;
+        const h = 24;
+        // A media altura: se puede saltar o pasar agachado
+        const y = GROUND_Y - 34;
+        obstacles.push({ x: canvas.width + 20, y, w, h, kind: "drone", wingPhase: 0 });
+      } else {
+        const tall = Math.random() < 0.45;
+        const w = tall ? 24 : 28;
+        const h = tall ? 44 : 30;
+        const y = GROUND_Y - h;
+        obstacles.push({ x: canvas.width + 20, y, w, h, kind: "cactus" });
+      }
+    }
+
+    function getDinoHitbox() {
+      const activeH = dino.crouching && dino.onGround ? dino.crouchH : dino.h;
+      const activeW = dino.crouching && dino.onGround ? 42 : dino.w;
+      const padX = 5;
+      const padTop = 4;
+      const padBottom = 3;
+      return {
+        left: dino.x - activeW / 2 + padX,
+        right: dino.x + activeW / 2 - padX,
+        top: dino.y - activeH + padTop,
+        bottom: dino.y - padBottom
+      };
+    }
+
+    function update(dt) {
+      speed = Math.min(MAX_SPEED, BASE_SPEED + score * 0.42);
+      distancePx += speed * dt;
+      score = Math.floor(distancePx / 18);
+      groundOffset = (groundOffset + speed * dt) % 32;
+
+      if (!dino.onGround) {
+        dino.vy += GRAVITY * dt;
+        dino.y += dino.vy * dt;
+        if (dino.y >= GROUND_Y) {
+          dino.y = GROUND_Y;
+          dino.vy = 0;
+          dino.onGround = true;
+        }
+      } else {
+        dino.runPhase += dt * (speed / 28);
+      }
+
+      spawnTimer -= dt;
+      if (spawnTimer <= 0) {
+        spawnObstacle();
+        const minGapTime = Math.max(0.62, 1.15 - (speed - BASE_SPEED) / 850);
+        spawnTimer = minGapTime + Math.random() * 0.55;
+      }
+
+      const hb = getDinoHitbox();
+
+      for (let i = obstacles.length - 1; i >= 0; i--) {
+        const ob = obstacles[i];
+        ob.x -= speed * dt;
+        if (ob.kind === "drone") {
+          ob.wingPhase += dt * 16;
+        }
+
+        const obLeft = ob.x + 2;
+        const obRight = ob.x + ob.w - 2;
+        const obTop = ob.y + 2;
+        const obBottom = ob.y + ob.h - 2;
+
+        const overlap =
+          hb.right > obLeft && hb.left < obRight && hb.bottom > obTop && hb.top < obBottom;
+
+        if (overlap) {
+          finishGame();
+          return;
+        }
+
+        if (ob.x + ob.w < -30) {
+          obstacles.splice(i, 1);
+        }
+      }
+
+      updateHud();
+    }
+
+    function draw() {
+      ctx.fillStyle = "#080d14";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Suelo
+      ctx.strokeStyle = "#334155";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, GROUND_Y);
+      ctx.lineTo(canvas.width, GROUND_Y);
+      ctx.stroke();
+
+      ctx.fillStyle = "#475569";
+      for (let x = -groundOffset; x < canvas.width; x += 32) {
+        ctx.fillRect(x, GROUND_Y + 6, 12, 2);
+        ctx.fillRect(x + 18, GROUND_Y + 12, 6, 2);
+      }
+
+      // Obstáculos
+      for (const ob of obstacles) {
+        if (ob.kind === "drone") {
+          ctx.fillStyle = "#fb7185";
+          ctx.beginPath();
+          ctx.roundRect(ob.x, ob.y, ob.w, ob.h, 6);
+          ctx.fill();
+
+          const wingY = ob.y + Math.sin(ob.wingPhase) * 6;
+          ctx.fillStyle = "#fda4af";
+          ctx.fillRect(ob.x + 6, wingY, 12, 4);
+        } else {
+          ctx.fillStyle = "#4ade80";
+          ctx.beginPath();
+          ctx.roundRect(ob.x, ob.y, ob.w, ob.h, 5);
+          ctx.fill();
+        }
+      }
+
+      // Dino
+      const activeH = dino.crouching && dino.onGround ? dino.crouchH : dino.h;
+      const activeW = dino.crouching && dino.onGround ? 42 : dino.w;
+      const topY = dino.y - activeH;
+
+      ctx.fillStyle = "#38bdf8";
+      ctx.beginPath();
+      ctx.roundRect(dino.x - activeW / 2, topY, activeW, activeH, 7);
+      ctx.fill();
+
+      // Ojo
+      ctx.fillStyle = "#080d14";
+      ctx.beginPath();
+      ctx.arc(dino.x + activeW / 2 - 9, topY + 8, 2.8, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Patas animadas en suelo
+      if (dino.onGround) {
+        const legShift = Math.sin(dino.runPhase) * 4;
+        ctx.fillStyle = "#7dd3fc";
+        ctx.fillRect(dino.x - 10, dino.y - 2, 6, 4 + (legShift > 0 ? 2 : 0));
+        ctx.fillRect(dino.x + 4, dino.y - 2, 6, 4 + (legShift <= 0 ? 2 : 0));
+      }
+    }
+
+    function loop(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+
+      if (running && !paused && !gameOver) {
+        update(dt);
+      }
+
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    document.addEventListener("keydown", (e) => {
+      const k = e.key.toLowerCase();
+      if (["arrowup", "arrowdown", " "].includes(k)) {
+        e.preventDefault();
+      }
+
+      if (k === " " || k === "arrowup" || k === "w") {
+        if (!running || gameOver) startNewGame();
+        else triggerJump();
+      } else if (k === "arrowdown" || k === "s") {
+        dino.crouching = true;
+      } else if (k === "p") {
+        togglePause();
+      } else if (k === "enter" && (!running || gameOver)) {
+        startNewGame();
+      }
+    });
+
+    document.addEventListener("keyup", (e) => {
+      const k = e.key.toLowerCase();
+      if (k === "arrowdown" || k === "s") {
+        dino.crouching = false;
+      }
+    });
+
+    startBtn.addEventListener("click", () => {
+      if (paused && !gameOver) togglePause();
+      else startNewGame();
+    });
+
+    draw();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>

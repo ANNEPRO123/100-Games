@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pinball Retro</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: #0c1017;
+      color: #f3f4f6;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      padding: 16px;
+      gap: 12px;
+    }
+
+    .hud {
+      width: 420px;
+      max-width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      background: #151b26;
+      border: 1px solid #293448;
+      border-radius: 10px;
+      padding: 10px 16px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .hud div strong {
+      color: #38bdf8;
+      font-size: 16px;
+    }
+
+    .board-wrapper {
+      position: relative;
+      width: 420px;
+      max-width: 100%;
+      aspect-ratio: 7 / 10;
+      border-radius: 16px;
+      overflow: hidden;
+      border: 2px solid #293448;
+      background: #070b12;
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.62);
+    }
+
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: pointer;
+    }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(7, 11, 18, 0.86);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 20px;
+      gap: 12px;
+    }
+
+    .overlay.hidden {
+      display: none;
+    }
+
+    .overlay h1 {
+      font-size: 28px;
+      letter-spacing: 0.8px;
+    }
+
+    .overlay p {
+      font-size: 14px;
+      color: #cbd5e1;
+      max-width: 330px;
+      line-height: 1.45;
+    }
+
+    button {
+      background: #38bdf8;
+      color: #082f49;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 20px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.08s ease, background 0.15s ease;
+    }
+
+    button:hover {
+      background: #7dd3fc;
+    }
+
+    button:active {
+      transform: scale(0.97);
+    }
+
+    .controls-hint {
+      font-size: 12.5px;
+      color: #9ca3af;
+      text-align: center;
+      line-height: 1.45;
+    }
+  </style>
+</head>
+<body>
+  <div class="hud">
+    <div>Puntos: <strong id="score">0</strong></div>
+    <div>Bolas: <strong id="balls">3</strong></div>
+    <div>Récord: <strong id="best">0</strong></div>
+  </div>
+
+  <div class="board-wrapper">
+    <canvas id="game" width="420" height="600"></canvas>
+    <div id="overlay" class="overlay">
+      <h1 id="titleText">PINBALL</h1>
+      <p id="subtitleText">
+        Golpea los topes para sumar puntos y usa las aletas para mantener la bola en juego.
+      </p>
+      <button id="startBtn" type="button">Jugar</button>
+    </div>
+  </div>
+
+  <p class="controls-hint">
+    Aleta izq: <strong>← / A / Z</strong> · Aleta der: <strong>→ / D / /</strong> · Lanzar: <strong>Espacio</strong> · Pausa: <strong>P</strong>
+  </p>
+
+  <script>
+    const canvas = document.getElementById("game");
+    const ctx = canvas.getContext("2d");
+    const scoreEl = document.getElementById("score");
+    const ballsEl = document.getElementById("balls");
+    const bestEl = document.getElementById("best");
+    const overlay = document.getElementById("overlay");
+    const titleText = document.getElementById("titleText");
+    const subtitleText = document.getElementById("subtitleText");
+    const startBtn = document.getElementById("startBtn");
+
+    const GRAVITY = 560;
+    const BALL_R = 10;
+    const FLIPPER_LEN = 74;
+    const FLIPPER_R = 7;
+
+    const BUMPERS = [
+      { x: 145, y: 185, r: 24, pts: 100, color: "#f43f5e", pulse: 0 },
+      { x: 275, y: 185, r: 24, pts: 100, color: "#facc15", pulse: 0 },
+      { x: 210, y: 275, r: 28, pts: 150, color: "#4ade80", pulse: 0 }
+    ];
+
+    let ball = {
+      x: 210,
+      y: 95,
+      vx: 110,
+      vy: 0,
+      active: true
+    };
+
+    let leftFlipper = {
+      pivotX: 115,
+      pivotY: 525,
+      restAngle: 0.44,
+      upAngle: -0.46,
+      angle: 0.44,
+      prevAngle: 0.44,
+      pressed: false
+    };
+
+    let rightFlipper = {
+      pivotX: 305,
+      pivotY: 525,
+      restAngle: Math.PI - 0.44,
+      upAngle: Math.PI + 0.46,
+      angle: Math.PI - 0.44,
+      prevAngle: Math.PI - 0.44,
+      pressed: false
+    };
+
+    let score = 0;
+    let ballsLeft = 3;
+    let bestScore = Number(localStorage.getItem("pinball_retro_best") || 0);
+
+    let running = false;
+    let paused = false;
+    let gameOver = false;
+    let lastTime = 0;
+
+    bestEl.textContent = String(bestScore);
+
+    function updateHud() {
+      scoreEl.textContent = String(score);
+      ballsEl.textContent = String(ballsLeft);
+      if (score > bestScore) {
+        bestScore = score;
+        bestEl.textContent = String(bestScore);
+        localStorage.setItem("pinball_retro_best", String(bestScore));
+      }
+    }
+
+    function launchBall() {
+      const jitter = (Math.random() - 0.5) * 140;
+      ball.x = 210 + (Math.random() - 0.5) * 40;
+      ball.y = 95;
+      ball.vx = jitter;
+      ball.vy = -80;
+      ball.active = true;
+    }
+
+    function startNewGame() {
+      score = 0;
+      ballsLeft = 3;
+      gameOver = false;
+      paused = false;
+      running = true;
+      leftFlipper.pressed = false;
+      rightFlipper.pressed = false;
+      leftFlipper.angle = leftFlipper.restAngle;
+      rightFlipper.angle = rightFlipper.restAngle;
+      launchBall();
+      updateHud();
+      overlay.classList.add("hidden");
+      lastTime = performance.now();
+    }
+
+    function finishGame() {
+      gameOver = true;
+      running = false;
+      titleText.textContent = "FIN DE PARTIDA";
+      subtitleText.textContent = `Puntuación final: ${score} · Récord: ${bestScore}`;
+      startBtn.textContent = "Jugar de nuevo";
+      overlay.classList.remove("hidden");
+    }
+
+    function togglePause() {
+      if (!running || gameOver) return;
+      paused = !paused;
+      if (paused) {
+        titleText.textContent = "PAUSA";
+        subtitleText.textContent = "Pulsa P o Continuar para seguir jugando.";
+        startBtn.textContent = "Continuar";
+        overlay.classList.remove("hidden");
+      } else {
+        overlay.classList.add("hidden");
+        lastTime = performance.now();
+      }
+    }
+
+    function updateFlipper(fl, dt) {
+      fl.prevAngle = fl.angle;
+      const target = fl.pressed ? fl.upAngle : fl.restAngle;
+      const speed = fl.pressed ? 19 : 13;
+      const diff = target - fl.angle;
+      const step = Math.sign(diff) * Math.min(Math.abs(diff), speed * dt);
+      fl.angle += step;
+    }
+
+    function resolveFlipperCollision(fl) {
+      const dx = Math.cos(fl.angle);
+      const dy = Math.sin(fl.angle);
+      const relX = ball.x - fl.pivotX;
+      const relY = ball.y - fl.pivotY;
+      const proj = Math.max(0, Math.min(FLIPPER_LEN, relX * dx + relY * dy));
+      const closestX = fl.pivotX + dx * proj;
+      const closestY = fl.pivotY + dy * proj;
+
+      const nxRaw = ball.x - closestX;
+      const nyRaw = ball.y - closestY;
+      const dist = Math.hypot(nxRaw, nyRaw);
+      const minDist = BALL_R + FLIPPER_R;
+
+      if (dist < minDist && dist > 0.0001) {
+        const nx = nxRaw / dist;
+        const ny = nyRaw / dist;
+        const overlap = minDist - dist;
+        ball.x += nx * overlap;
+        ball.y += ny * overlap;
+
+        // Velocidad tangencial de la aleta en el punto de impacto
+        const omega = (fl.angle - fl.prevAngle) / 0.016;
+        const tx = -dy * proj * omega;
+        const ty = dx * proj * omega;
+
+        const vn = ball.vx * nx + ball.vy * ny;
+        if (vn < 0) {
+          ball.vx -= 1.72 * vn * nx;
+          ball.vy -= 1.72 * vn * ny;
+        }
+        if (fl.pressed) {
+          ball.vx += tx * 0.28 + nx * 95;
+          ball.vy += ty * 0.28 - 220;
+        }
+      }
+    }
+
+    function update(dt) {
+      updateFlipper(leftFlipper, dt);
+      updateFlipper(rightFlipper, dt);
+
+      for (const b of BUMPERS) {
+        if (b.pulse > 0) b.pulse = Math.max(0, b.pulse - dt * 4);
+      }
+
+      if (!ball.active) return;
+
+      ball.vy += GRAVITY * dt;
+      ball.x += ball.vx * dt;
+      ball.y += ball.vy * dt;
+
+      // Paredes laterales y techo
+      if (ball.x - BALL_R < 16) {
+        ball.x = 16 + BALL_R;
+        ball.vx = Math.abs(ball.vx) * 0.85;
+      } else if (ball.x + BALL_R > canvas.width - 16) {
+        ball.x = canvas.width - 16 - BALL_R;
+        ball.vx = -Math.abs(ball.vx) * 0.85;
+      }
+
+      if (ball.y - BALL_R < 16) {
+        ball.y = 16 + BALL_R;
+        ball.vy = Math.abs(ball.vy) * 0.82;
+      }
+
+      // Guías inclinadas superiores hacia las aletas
+      const guideSegments = [
+        { x1: 16, y1: 420, x2: leftFlipper.pivotX, y2: leftFlipper.pivotY },
+        { x1: canvas.width - 16, y1: 420, x2: rightFlipper.pivotX, y2: rightFlipper.pivotY }
+      ];
+
+      for (const seg of guideSegments) {
+        const vx = seg.x2 - seg.x1;
+        const vy = seg.y2 - seg.y1;
+        const lenSq = vx * vx + vy * vy;
+        const t = Math.max(0, Math.min(1, ((ball.x - seg.x1) * vx + (ball.y - seg.y1) * vy) / lenSq));
+        const cx = seg.x1 + t * vx;
+        const cy = seg.y1 + t * vy;
+        const dx = ball.x - cx;
+        const dy = ball.y - cy;
+        const d = Math.hypot(dx, dy);
+        if (d < BALL_R + 3 && d > 0.0001) {
+          const nx = dx / d;
+          const ny = dy / d;
+          ball.x += nx * (BALL_R + 3 - d);
+          ball.y += ny * (BALL_R + 3 - d);
+          const vn = ball.vx * nx + ball.vy * ny;
+          if (vn < 0) {
+            ball.vx -= 1.65 * vn * nx;
+            ball.vy -= 1.65 * vn * ny;
+          }
+        }
+      }
+
+      // Topes circulares
+      for (const b of BUMPERS) {
+        const dx = ball.x - b.x;
+        const dy = ball.y - b.y;
+        const d = Math.hypot(dx, dy);
+        const minD = BALL_R + b.r;
+        if (d < minD && d > 0.0001) {
+          const nx = dx / d;
+          const ny = dy / d;
+          ball.x = b.x + nx * minD;
+          ball.y = b.y + ny * minD;
+          const speedMag = Math.max(360, Math.hypot(ball.vx, ball.vy) * 1.12);
+          ball.vx = nx * speedMag;
+          ball.vy = ny * speedMag;
+          b.pulse = 1;
+          score += b.pts;
+          updateHud();
+        }
+      }
+
+      // Aletas
+      resolveFlipperCollision(leftFlipper);
+      resolveFlipperCollision(rightFlipper);
+
+      // Límite de velocidad máxima para estabilidad física
+      const maxSpd = 880;
+      const curSpd = Math.hypot(ball.vx, ball.vy);
+      if (curSpd > maxSpd) {
+        ball.vx = (ball.vx / curSpd) * maxSpd;
+        ball.vy = (ball.vy / curSpd) * maxSpd;
+      }
+
+      // Bola perdida por abajo
+      if (ball.y - BALL_R > canvas.height + 10) {
+        ball.active = false;
+        ballsLeft -= 1;
+        updateHud();
+        if (ballsLeft <= 0) {
+          finishGame();
+        } else {
+          launchBall();
+        }
+      }
+    }
+
+    function drawFlipper(fl) {
+      const tipX = fl.pivotX + Math.cos(fl.angle) * FLIPPER_LEN;
+      const tipY = fl.pivotY + Math.sin(fl.angle) * FLIPPER_LEN;
+
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = FLIPPER_R * 2;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(fl.pivotX, fl.pivotY);
+      ctx.lineTo(tipX, tipY);
+      ctx.stroke();
+
+      ctx.fillStyle = "#e0f2fe";
+      ctx.beginPath();
+      ctx.arc(fl.pivotX, fl.pivotY, 5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    function draw() {
+      ctx.fillStyle = "#070b12";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Marco y guías
+      ctx.strokeStyle = "#334155";
+      ctx.lineWidth = 4;
+      ctx.strokeRect(14, 14, canvas.width - 28, canvas.height - 20);
+
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(16, 420);
+      ctx.lineTo(leftFlipper.pivotX, leftFlipper.pivotY);
+      ctx.moveTo(canvas.width - 16, 420);
+      ctx.lineTo(rightFlipper.pivotX, rightFlipper.pivotY);
+      ctx.stroke();
+
+      // Topes
+      for (const b of BUMPERS) {
+        const extra = b.pulse * 4;
+        ctx.fillStyle = "#111827";
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.r + extra, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = b.color;
+        ctx.lineWidth = 4;
+        ctx.stroke();
+      }
+
+      drawFlipper(leftFlipper);
+      drawFlipper(rightFlipper);
+
+      // Bola
+      if (ball.active) {
+        ctx.fillStyle = "#f8fafc";
+        ctx.beginPath();
+        ctx.arc(ball.x, ball.y, BALL_R, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    function loop(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+
+      if (running && !paused && !gameOver) {
+        update(dt);
+      }
+
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    document.addEventListener("keydown", (e) => {
+      const k = e.key.toLowerCase();
+      if (["arrowleft", "arrowright", " "].includes(k)) {
+        e.preventDefault();
+      }
+
+      if (k === "arrowleft" || k === "a" || k === "z") {
+        leftFlipper.pressed = true;
+      } else if (k === "arrowright" || k === "d" || k === "/") {
+        rightFlipper.pressed = true;
+      } else if (k === " " && running && !paused && !gameOver && !ball.active) {
+        launchBall();
+      } else if (k === "p") {
+        togglePause();
+      } else if (k === "enter" && (!running || gameOver)) {
+        startNewGame();
+      }
+    });
+
+    document.addEventListener("keyup", (e) => {
+      const k = e.key.toLowerCase();
+      if (k === "arrowleft" || k === "a" || k === "z") {
+        leftFlipper.pressed = false;
+      } else if (k === "arrowright" || k === "d" || k === "/") {
+        rightFlipper.pressed = false;
+      }
+    });
+
+    canvas.addEventListener("click", () => {
+      if (running && !paused && !gameOver && !ball.active) {
+        launchBall();
+      }
+    });
+
+    startBtn.addEventListener("click", () => {
+      if (paused && !gameOver) togglePause();
+      else startNewGame();
+    });
+
+    draw();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>

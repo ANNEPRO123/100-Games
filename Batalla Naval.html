@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Batalla Naval</title>
+  <style>
+    :root {
+      --bg: #0b1320;
+      --panel: #132238;
+      --panel-border: #233b5d;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --water: #1d4ed8;
+      --water-hover: #2563eb;
+      --ship: #64748b;
+      --hit: #ef4444;
+      --sunk: #991b1b;
+      --miss: #38bdf8;
+      --accent: #22c55e;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    body {
+      background: radial-gradient(circle at top, #13294b 0%, var(--bg) 65%);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 18px;
+      gap: 16px;
+    }
+
+    header {
+      width: 100%;
+      max-width: 1020px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    header h1 {
+      font-size: 1.4rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .status-banner {
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      padding: 8px 14px;
+      border-radius: 10px;
+      font-size: 0.92rem;
+      color: #e2e8f0;
+    }
+
+    .controls {
+      width: 100%;
+      max-width: 1020px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      padding: 12px 14px;
+      border-radius: 12px;
+    }
+
+    .btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    button {
+      background: #1e3a5f;
+      color: var(--text);
+      border: 1px solid #335c8d;
+      border-radius: 8px;
+      padding: 8px 13px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease, transform 0.08s ease;
+    }
+
+    button:hover:not(:disabled) {
+      background: #294e7d;
+    }
+
+    button:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    button.primary {
+      background: #15803d;
+      border-color: var(--accent);
+    }
+
+    button.primary:hover:not(:disabled) {
+      background: #16a34a;
+    }
+
+    .placement-info {
+      font-size: 0.86rem;
+      color: var(--muted);
+    }
+
+    .placement-info strong {
+      color: #fbbf24;
+    }
+
+    .boards-wrapper {
+      width: 100%;
+      max-width: 1020px;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(280px, 1fr));
+      gap: 20px;
+    }
+
+    @media (max-width: 780px) {
+      .boards-wrapper {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .board-card {
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      border-radius: 14px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      box-shadow: 0 14px 30px rgba(0, 0, 0, 0.35);
+    }
+
+    .board-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.98rem;
+      font-weight: 700;
+    }
+
+    .fleet-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      font-size: 0.75rem;
+    }
+
+    .pill {
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.16);
+      color: #cbd5e1;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+    }
+
+    .pill.sunk {
+      background: rgba(239, 68, 68, 0.2);
+      color: #fca5a5;
+      border-color: rgba(239, 68, 68, 0.45);
+      text-decoration: line-through;
+    }
+
+    .grid-container {
+      display: grid;
+      grid-template-columns: 24px repeat(10, 1fr);
+      grid-template-rows: 24px repeat(10, 1fr);
+      gap: 3px;
+      aspect-ratio: 1 / 1;
+      user-select: none;
+    }
+
+    .coord {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.72rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .cell {
+      background: var(--water);
+      border-radius: 4px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.95rem;
+      cursor: pointer;
+      transition: background 0.12s ease, transform 0.08s ease;
+    }
+
+    .player-board .cell {
+      cursor: default;
+    }
+
+    .placement-mode .player-board .cell {
+      cursor: pointer;
+    }
+
+    .placement-mode .player-board .cell:hover {
+      background: var(--water-hover);
+    }
+
+    .enemy-board.active-turn .cell:not(.hit):not(.miss):not(.sunk):hover {
+      background: var(--water-hover);
+      transform: scale(1.03);
+    }
+
+    .cell.preview-valid {
+      background: rgba(34, 197, 94, 0.55);
+      border-color: #86efac;
+    }
+
+    .cell.preview-invalid {
+      background: rgba(239, 68, 68, 0.55);
+      border-color: #fca5a5;
+    }
+
+    .cell.ship {
+      background: var(--ship);
+      border-color: #cbd5e1;
+    }
+
+    .cell.miss {
+      background: #0f294a;
+      color: var(--miss);
+      cursor: default;
+    }
+
+    .cell.hit {
+      background: var(--hit);
+      color: #ffffff;
+      cursor: default;
+    }
+
+    .cell.sunk {
+      background: var(--sunk);
+      color: #fef08a;
+      border-color: #f87171;
+      cursor: default;
+    }
+
+    .log-box {
+      width: 100%;
+      max-width: 1020px;
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      border-radius: 12px;
+      padding: 10px 14px;
+      font-size: 0.85rem;
+      color: #cbd5e1;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 10px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>⚓ Batalla Naval</h1>
+    <div id="statusBanner" class="status-banner">Coloca tus barcos para comenzar.</div>
+  </header>
+
+  <section class="controls">
+    <div class="btn-group">
+      <button id="rotateBtn">🔄 Rotar (R): <span id="orientationLabel">Horizontal</span></button>
+      <button id="randomBtn">🎲 Colocar aleatoriamente</button>
+      <button id="startBtn" class="primary" disabled>🚀 Iniciar batalla</button>
+      <button id="resetBtn">♻️ Nueva partida</button>
+    </div>
+    <div id="placementInfo" class="placement-info">
+      Colocando: <strong>Portaaviones (5)</strong>
+    </div>
+  </section>
+
+  <main id="boardsWrapper" class="boards-wrapper placement-mode">
+    <div class="board-card">
+      <div class="board-header">
+        <span>🛡️ Tu Flota</span>
+        <span id="playerAliveCount" style="font-size:0.82rem;color:#94a3b8;">5/5 activos</span>
+      </div>
+      <div id="playerFleetPills" class="fleet-pills"></div>
+      <div id="playerGrid" class="grid-container player-board"></div>
+    </div>
+
+    <div class="board-card">
+      <div class="board-header">
+        <span>🎯 Radar Enemigo</span>
+        <span id="enemyAliveCount" style="font-size:0.82rem;color:#94a3b8;">5/5 activos</span>
+      </div>
+      <div id="enemyFleetPills" class="fleet-pills"></div>
+      <div id="enemyGrid" class="grid-container enemy-board"></div>
+    </div>
+  </main>
+
+  <footer class="log-box">
+    <div id="lastEvent">Consejo: haz clic en tu tablero para ubicar cada barco o pulsa "Colocar aleatoriamente".</div>
+    <div id="scoreStats">Tus aciertos: 0 · IA aciertos: 0</div>
+  </footer>
+
+  <script>
+    const SIZE = 10;
+    const LETTERS = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J"];
+    const SHIP_SPECS = [
+      { name: "Portaaviones", length: 5 },
+      { name: "Acorazado", length: 4 },
+      { name: "Crucero", length: 3 },
+      { name: "Submarino", length: 3 },
+      { name: "Destructor", length: 2 }
+    ];
+
+    const playerGridEl = document.getElementById("playerGrid");
+    const enemyGridEl = document.getElementById("enemyGrid");
+    const boardsWrapperEl = document.getElementById("boardsWrapper");
+    const statusBannerEl = document.getElementById("statusBanner");
+    const placementInfoEl = document.getElementById("placementInfo");
+    const orientationLabelEl = document.getElementById("orientationLabel");
+    const rotateBtn = document.getElementById("rotateBtn");
+    const randomBtn = document.getElementById("randomBtn");
+    const startBtn = document.getElementById("startBtn");
+    const resetBtn = document.getElementById("resetBtn");
+    const lastEventEl = document.getElementById("lastEvent");
+    const scoreStatsEl = document.getElementById("scoreStats");
+
+    let phase = "placement"; // "placement" | "player_turn" | "ai_turn" | "gameover"
+    let horizontal = true;
+    let currentShipIndex = 0;
+
+    let playerBoard = [];
+    let enemyBoard = [];
+    let playerShips = [];
+    let enemyShips = [];
+
+    let playerHits = 0;
+    let aiHits = 0;
+    let aiTargetQueue = [];
+    let aiTried = new Set();
+
+    function createEmptyBoard() {
+      return Array.from({ length: SIZE }, () =>
+        Array.from({ length: SIZE }, () => ({
+          shipId: null,
+          shot: false
+        }))
+      );
+    }
+
+    function createFleet() {
+      return SHIP_SPECS.map((spec, idx) => ({
+        id: idx,
+        name: spec.name,
+        length: spec.length,
+        coords: [],
+        hits: 0,
+        sunk: false
+      }));
+    }
+
+    function canPlaceShip(board, r, c, length, isHoriz) {
+      for (let i = 0; i < length; i++) {
+        const nr = isHoriz ? r : r + i;
+        const nc = isHoriz ? c + i : c;
+        if (nr < 0 || nr >= SIZE || nc < 0 || nc >= SIZE) return false;
+        if (board[nr][nc].shipId !== null) return false;
+      }
+      return true;
+    }
+
+    function placeShip(board, ships, shipIndex, r, c, isHoriz) {
+      const ship = ships[shipIndex];
+      ship.coords = [];
+      for (let i = 0; i < ship.length; i++) {
+        const nr = isHoriz ? r : r + i;
+        const nc = isHoriz ? c + i : c;
+        board[nr][nc].shipId = ship.id;
+        ship.coords.push({ r: nr, c: nc });
+      }
+    }
+
+    function placeFleetRandomly(board, ships) {
+      for (let r = 0; r < SIZE; r++) {
+        for (let c = 0; c < SIZE; c++) {
+          board[r][c].shipId = null;
+          board[r][c].shot = false;
+        }
+      }
+      ships.forEach((s) => {
+        s.coords = [];
+        s.hits = 0;
+        s.sunk = false;
+      });
+
+      for (let i = 0; i < ships.length; i++) {
+        let placed = false;
+        let guard = 0;
+        while (!placed && guard < 1000) {
+          guard++;
+          const isHoriz = Math.random() < 0.5;
+          const r = Math.floor(Math.random() * SIZE);
+          const c = Math.floor(Math.random() * SIZE);
+          if (canPlaceShip(board, r, c, ships[i].length, isHoriz)) {
+            placeShip(board, ships, i, r, c, isHoriz);
+            placed = true;
+          }
+        }
+      }
+    }
+
+    function buildGridDOM(container, isEnemy) {
+      container.innerHTML = "";
+      // Esquina superior izquierda
+      const corner = document.createElement("div");
+      corner.className = "coord";
+      container.appendChild(corner);
+
+      // Columnas 1-10
+      for (let c = 0; c < SIZE; c++) {
+        const colLabel = document.createElement("div");
+        colLabel.className = "coord";
+        colLabel.textContent = c + 1;
+        container.appendChild(colLabel);
+      }
+
+      // Filas A-J + celdas
+      for (let r = 0; r < SIZE; r++) {
+        const rowLabel = document.createElement("div");
+        rowLabel.className = "coord";
+        rowLabel.textContent = LETTERS[r];
+        container.appendChild(rowLabel);
+
+        for (let c = 0; c < SIZE; c++) {
+          const cell = document.createElement("div");
+          cell.className = "cell";
+          cell.dataset.r = r;
+          cell.dataset.c = c;
+
+          if (!isEnemy) {
+            cell.addEventListener("mouseenter", () => handlePlacementHover(r, c));
+            cell.addEventListener("mouseleave", clearPlacementPreview);
+            cell.addEventListener("click", () => handlePlayerPlacementClick(r, c));
+          } else {
+            cell.addEventListener("click", () => handleEnemyCellClick(r, c));
+          }
+
+          container.appendChild(cell);
+        }
+      }
+    }
+
+    function clearPlacementPreview() {
+      playerGridEl.querySelectorAll(".cell").forEach((el) => {
+        el.classList.remove("preview-valid", "preview-invalid");
+      });
+    }
+
+    function handlePlacementHover(r, c) {
+      clearPlacementPreview();
+      if (phase !== "placement" || currentShipIndex >= playerShips.length) return;
+      const len = playerShips[currentShipIndex].length;
+      const valid = canPlaceShip(playerBoard, r, c, len, horizontal);
+      for (let i = 0; i < len; i++) {
+        const nr = horizontal ? r : r + i;
+        const nc = horizontal ? c + i : c;
+        if (nr >= 0 && nr < SIZE && nc >= 0 && nc < SIZE) {
+          const idx = nr * SIZE + nc;
+          const cells = playerGridEl.querySelectorAll(".cell");
+          cells[idx].classList.add(valid ? "preview-valid" : "preview-invalid");
+        }
+      }
+    }
+
+    function handlePlayerPlacementClick(r, c) {
+      if (phase !== "placement" || currentShipIndex >= playerShips.length) return;
+      const ship = playerShips[currentShipIndex];
+      if (!canPlaceShip(playerBoard, r, c, ship.length, horizontal)) {
+        lastEventEl.textContent = `No cabe ${ship.name} (${ship.length}) ahí. Prueba otra casilla o rota con R.`;
+        return;
+      }
+      placeShip(playerBoard, playerShips, currentShipIndex, r, c, horizontal);
+      currentShipIndex++;
+      clearPlacementPreview();
+      updatePlacementUI();
+      renderBoards();
+    }
+
+    function updatePlacementUI() {
+      if (currentShipIndex < playerShips.length) {
+        const next = playerShips[currentShipIndex];
+        placementInfoEl.innerHTML = `Colocando: <strong>${next.name} (${next.length})</strong>`;
+        startBtn.disabled = true;
+      } else {
+        placementInfoEl.innerHTML = `¡Todos los barcos colocados! Pulsa <strong>Iniciar batalla</strong>.`;
+        startBtn.disabled = false;
+      }
+    }
+
+    function renderFleetPills(containerId, countId, ships) {
+      const container = document.getElementById(containerId);
+      const countEl = document.getElementById(countId);
+      container.innerHTML = "";
+      let alive = 0;
+      for (const s of ships) {
+        if (!s.sunk) alive++;
+        const pill = document.createElement("span");
+        pill.className = "pill" + (s.sunk ? " sunk" : "");
+        pill.textContent = `${s.name} (${s.length})`;
+        container.appendChild(pill);
+      }
+      countEl.textContent = `${alive}/${ships.length} activos`;
+    }
+
+    function renderSingleBoard(gridEl, board, ships, revealShips) {
+      const cells = gridEl.querySelectorAll(".cell");
+      for (let r = 0; r < SIZE; r++) {
+        for (let c = 0; c < SIZE; c++) {
+          const cellData = board[r][c];
+          const el = cells[r * SIZE + c];
+          el.className = "cell";
+          el.textContent = "";
+
+          const ship = cellData.shipId !== null ? ships[cellData.shipId] : null;
+          if (ship && revealShips && !cellData.shot) {
+            el.classList.add("ship");
+          }
+
+          if (cellData.shot) {
+            if (ship) {
+              el.classList.add(ship.sunk ? "sunk" : "hit");
+              el.textContent = ship.sunk ? "💥" : "🔥";
+            } else {
+              el.classList.add("miss");
+              el.textContent = "•";
+            }
+          }
+        }
+      }
+    }
+
+    function renderBoards() {
+      renderSingleBoard(playerGridEl, playerBoard, playerShips, true);
+      renderSingleBoard(enemyGridEl, enemyBoard, enemyShips, phase === "gameover");
+      renderFleetPills("playerFleetPills", "playerAliveCount", playerShips);
+      renderFleetPills("enemyFleetPills", "enemyAliveCount", enemyShips);
+      scoreStatsEl.textContent = `Tus aciertos: ${playerHits} · IA aciertos: ${aiHits}`;
+
+      boardsWrapperEl.classList.toggle("placement-mode", phase === "placement");
+      enemyGridEl.classList.toggle("active-turn", phase === "player_turn");
+    }
+
+    function applyShot(board, ships, r, c) {
+      const cell = board[r][c];
+      if (cell.shot) return { valid: false };
+      cell.shot = true;
+
+      if (cell.shipId === null) {
+        return { valid: true, hit: false, sunkShip: null };
+      }
+
+      const ship = ships[cell.shipId];
+      ship.hits++;
+      let sunkShip = null;
+      if (ship.hits >= ship.length) {
+        ship.sunk = true;
+        sunkShip = ship;
+      }
+      return { valid: true, hit: true, sunkShip };
+    }
+
+    function allSunk(ships) {
+      return ships.every((s) => s.sunk);
+    }
+
+    function handleEnemyCellClick(r, c) {
+      if (phase !== "player_turn") return;
+      const result = applyShot(enemyBoard, enemyShips, r, c);
+      if (!result.valid) return;
+
+      const coordLabel = `${LETTERS[r]}${c + 1}`;
+      if (result.hit) {
+        playerHits++;
+        if (result.sunkShip) {
+          lastEventEl.textContent = `¡Impacto en ${coordLabel}! Hundiste el ${result.sunkShip.name} enemigo.`;
+        } else {
+          lastEventEl.textContent = `¡Impacto directo en ${coordLabel}!`;
+        }
+      } else {
+        lastEventEl.textContent = `Disparo en ${coordLabel}: agua.`;
+      }
+
+      if (allSunk(enemyShips)) {
+        phase = "gameover";
+        statusBannerEl.textContent = "🏆 ¡Victoria! Hundiste toda la flota enemiga.";
+        renderBoards();
+        return;
+      }
+
+      phase = "ai_turn";
+      statusBannerEl.textContent = "Turno de la computadora...";
+      renderBoards();
+
+      setTimeout(runAiTurn, 520);
+    }
+
+    function enqueueNeighbors(r, c) {
+      const dirs = [
+        [-1, 0],
+        [1, 0],
+        [0, -1],
+        [0, 1]
+      ];
+      for (const [dr, dc] of dirs) {
+        const nr = r + dr;
+        const nc = c + dc;
+        const key = `${nr},${nc}`;
+        if (nr >= 0 && nr < SIZE && nc >= 0 && nc < SIZE && !aiTried.has(key)) {
+          aiTargetQueue.push({ r: nr, c: nc });
+        }
+      }
+    }
+
+    function pickAiCoord() {
+      while (aiTargetQueue.length > 0) {
+        const next = aiTargetQueue.shift();
+        const key = `${next.r},${next.c}`;
+        if (!aiTried.has(key) && !playerBoard[next.r][next.c].shot) {
+          return next;
+        }
+      }
+
+      const available = [];
+      for (let r = 0; r < SIZE; r++) {
+        for (let c = 0; c < SIZE; c++) {
+          if (!playerBoard[r][c].shot && !aiTried.has(`${r},${c}`)) {
+            available.push({ r, c });
+          }
+        }
+      }
+      return available[Math.floor(Math.random() * available.length)];
+    }
+
+    function runAiTurn() {
+      if (phase !== "ai_turn") return;
+      const target = pickAiCoord();
+      if (!target) return;
+
+      aiTried.add(`${target.r},${target.c}`);
+      const res = applyShot(playerBoard, playerShips, target.r, target.c);
+      const coordLabel = `${LETTERS[target.r]}${target.c + 1}`;
+
+      if (res.hit) {
+        aiHits++;
+        enqueueNeighbors(target.r, target.c);
+        if (res.sunkShip) {
+          lastEventEl.textContent = `💥 La IA impactó en ${coordLabel} y hundió tu ${res.sunkShip.name}.`;
+        } else {
+          lastEventEl.textContent = `🔥 La IA impactó en ${coordLabel}.`;
+        }
+      } else {
+        lastEventEl.textContent = `💧 La IA disparó a ${coordLabel} y falló.`;
+      }
+
+      if (allSunk(playerShips)) {
+        phase = "gameover";
+        statusBannerEl.textContent = "💀 Derrota: la computadora hundió todos tus barcos.";
+        renderBoards();
+        return;
+      }
+
+      phase = "player_turn";
+      statusBannerEl.textContent = "Tu turno: haz clic en el Radar Enemigo para disparar.";
+      renderBoards();
+    }
+
+    function toggleOrientation() {
+      horizontal = !horizontal;
+      orientationLabelEl.textContent = horizontal ? "Horizontal" : "Vertical";
+    }
+
+    function initGame() {
+      phase = "placement";
+      horizontal = true;
+      orientationLabelEl.textContent = "Horizontal";
+      currentShipIndex = 0;
+      playerHits = 0;
+      aiHits = 0;
+      aiTargetQueue = [];
+      aiTried = new Set();
+
+      playerBoard = createEmptyBoard();
+      enemyBoard = createEmptyBoard();
+      playerShips = createFleet();
+      enemyShips = createFleet();
+      placeFleetRandomly(enemyBoard, enemyShips);
+
+      rotateBtn.disabled = false;
+      randomBtn.disabled = false;
+      statusBannerEl.textContent = "Coloca tus barcos para comenzar.";
+      lastEventEl.textContent = "Haz clic en tu tablero para ubicar cada barco o pulsa 'Colocar aleatoriamente'.";
+
+      updatePlacementUI();
+      renderBoards();
+    }
+
+    rotateBtn.addEventListener("click", toggleOrientation);
+
+    randomBtn.addEventListener("click", () => {
+      if (phase !== "placement") return;
+      placeFleetRandomly(playerBoard, playerShips);
+      currentShipIndex = playerShips.length;
+      updatePlacementUI();
+      renderBoards();
+      lastEventEl.textContent = "Tu flota fue colocada aleatoriamente. ¡Listo para iniciar!";
+    });
+
+    startBtn.addEventListener("click", () => {
+      if (currentShipIndex < playerShips.length) return;
+      phase = "player_turn";
+      rotateBtn.disabled = true;
+      randomBtn.disabled = true;
+      startBtn.disabled = true;
+      placementInfoEl.textContent = "Batalla en curso";
+      statusBannerEl.textContent = "Tu turno: haz clic en el Radar Enemigo para disparar.";
+      lastEventEl.textContent = "¡Que comience la batalla naval!";
+      renderBoards();
+    });
+
+    resetBtn.addEventListener("click", initGame);
+
+    window.addEventListener("keydown", (e) => {
+      if (e.key.toLowerCase() === "r" && phase === "placement") {
+        toggleOrientation();
+      }
+    });
+
+    buildGridDOM(playerGridEl, false);
+    buildGridDOM(enemyGridEl, true);
+    initGame();
+  </script>
+</body>
+</html>
